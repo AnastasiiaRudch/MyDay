@@ -94,15 +94,45 @@ function migrate(){const B=S.blog;if(!B.mig){for(const wk in B.plan)for(const p 
  if(!S.day.log)S.day.log={};if(!S.day.routines)S.day.routines=[]}
 migrate();
 
-const DB={ready:false,col:null,t:{},busy:{},again:{}},dirty=new Set();
+const DB={ready:false,col:null,t:{},busy:{},again:{},sent:{}},dirty=new Set();
 function prune(){const lim=addD(today(),-400);for(const o of [S.day.days,S.day.focus,S.day.log])for(const d in o)if(d<lim)delete o[d];
  for(const d in S.day.days){const x=S.day.days[d];if(!x.tasks.length&&!x.main&&!x.win&&!x.energy&&!x.mood&&!(x.rdone||[]).length&&!x.rest)delete S.day.days[d]}}
-function save(k){fromSeed.delete(k);if(k==='day')prune();try{localStorage.setItem('kab:'+k,JSON.stringify(S[k]))}catch{}
+function save(k){fromSeed.delete(k);if(k==='day')prune();try{localStorage.setItem('kab:'+k,JSON.stringify(S[k]));localStorage.setItem('kab:t:'+k,String(Date.now()))}catch{}
  if(DB.ready){clearTimeout(DB.t[k]);DB.t[k]=setTimeout(()=>push(k),700)}else dirty.add(k)}
 async function push(k){if(DB.busy[k]){DB.again[k]=true;return}DB.busy[k]=true;
- try{await DB.col.doc(k).set({v:JSON.stringify(S[k]),t:Date.now()});setSync(1)}catch{setSync(0)}
+ try{const t=Date.now();DB.sent[k]=t;await DB.col.doc(k).set({v:JSON.stringify(S[k]),t});setSync(1)}catch{setSync(0)}
  DB.busy[k]=false;if(DB.again[k]){DB.again[k]=false;push(k)}}
-let SYNC=0;function setSync(ok){SYNC=ok;const e=$('#syncbox');if(e){e.className='sync'+(ok?' ok':'');e.lastChild.textContent=ok?'Все збережено в хмарі, доступно з будь-якого пристрою':'Збережено в цьому браузері'}}
+let SYNC=0;function setSync(ok){SYNC=ok;const e=$('#syncbox');if(e){e.className='sync'+(ok?' ok':'');e.lastChild.textContent=syncText()}}
+const syncText=()=>FBH?(FB.user?(SYNC?`Синхронізовано · ${FB.user.email||''}`:'Синхронізую…'):'Збережено лише в цьому браузері'):(SYNC?'Все збережено в хмарі, доступно з будь-якого пристрою':'Збережено в цьому браузері');
+
+/* ---------- Firebase: вхід через Google і синхронізація (для сайту на GitHub Pages) ---------- */
+const FBH=!window.claude&&/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
+const FBCFG={apiKey:"AIzaSyAEoVYsMZcf4VR5Byzu9Q9PhVCNIfkwJMs",authDomain:"myday-a8f3f.firebaseapp.com",projectId:"myday-a8f3f",storageBucket:"myday-a8f3f.firebasestorage.app",messagingSenderId:"489744734911",appId:"1:489744734911:web:0f37080e8108f20adf440a"};
+const FB={user:null,auth:null,fs:null,unsub:[],pendingRender:false,err:''};
+const loadJs=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+async function initFB(){try{const v='10.14.1',b=`https://www.gstatic.com/firebasejs/${v}/`;await loadJs(b+'firebase-app-compat.js');await Promise.all([loadJs(b+'firebase-auth-compat.js'),loadJs(b+'firebase-firestore-compat.js')]);
+  firebase.initializeApp(FBCFG);FB.auth=firebase.auth();FB.fs=firebase.firestore();
+  FB.auth.onAuthStateChanged(u=>{FB.user=u;if(u)fbConnect(u);else{fbStop();setSync(0);renderAll()}})}
+ catch(e){FB.err='Не вдалося завантажити Firebase';setSync(0)}}
+function fbStop(){FB.unsub.forEach(f=>{try{f()}catch{}});FB.unsub=[];DB.ready=false;DB.col=null}
+async function fbConnect(u){fbStop();setSync(0);renderAll();
+ try{const col=FB.fs.collection('users').doc(u.uid).collection('data');const prevUid=localStorage.getItem('kab:uid'),mine=!prevUid||prevUid===u.uid;const toPush=[];
+  for(const k of KEYS){const s=await col.doc(k).get({source:'server'});const lt=mine?(+localStorage.getItem('kab:t:'+k)||0):0,rt=s.exists?(s.data().t||0):0;
+   if(s.exists&&rt>=lt){try{S[k]={...DEF[k](),...JSON.parse(s.data().v)};fromSeed.delete(k);localStorage.setItem('kab:'+k,JSON.stringify(S[k]));localStorage.setItem('kab:t:'+k,String(rt))}catch{}}
+   else if(lt>0)toPush.push(k)}
+  localStorage.setItem('kab:uid',u.uid);DB.col=col;DB.ready=true;migrate();applyTheme();toPush.forEach(push);dirty.clear();
+  for(const k of KEYS)FB.unsub.push(col.doc(k).onSnapshot(s=>{if(!s.exists||s.metadata.hasPendingWrites)return;const d=s.data();if(!d||d.t===DB.sent[k]||d.t<=(+localStorage.getItem('kab:t:'+k)||0))return;
+   try{S[k]={...DEF[k](),...JSON.parse(d.v)};localStorage.setItem('kab:'+k,JSON.stringify(S[k]));localStorage.setItem('kab:t:'+k,String(d.t));if(k==='set')applyTheme();fbRender()}catch{}}));
+  setSync(1);renderAll();toast('Синхронізацію увімкнено')}
+ catch(e){FB.err='Немає доступу до бази — перевір правила Firestore';setSync(0);renderAll()}}
+function fbRender(){const a=document.activeElement;if(a&&a.matches('input,textarea,select')){FB.pendingRender=true;return}renderAll()}
+document.addEventListener('focusout',()=>{if(FB.pendingRender){FB.pendingRender=false;setTimeout(()=>{const a=document.activeElement;if(!a||!a.matches('input,textarea,select'))renderAll();else FB.pendingRender=true},50)}});
+async function fbSignIn(){if(!FB.auth)return toast(FB.err||'Firebase ще завантажується…');const p=new firebase.auth.GoogleAuthProvider();
+ try{await FB.auth.signInWithPopup(p)}catch(e){if(e&&/popup|cancel|operation-not-supported/.test(e.code||'')){try{await FB.auth.signInWithRedirect(p)}catch{toast('Не вдалося увійти')}}else toast('Не вдалося увійти: '+(e&&e.code||''))}}
+const fbCard=()=>FBH?`<div class="card"><div class="ch"><span class="eb"><i>(07)</i> Акаунт і синхронізація</span><span class="sp"></span><small>${FB.user?'дані однакові на всіх пристроях':'зараз дані лише в цьому браузері'}</small></div>
+ ${FB.user?`<div class="row">${FB.user.photoURL?`<img src="${esc(FB.user.photoURL)}" alt="" style="width:40px;height:40px;border-radius:50%" referrerpolicy="no-referrer">`:''}<div style="flex:1"><b>${esc(FB.user.displayName||'')}</b><div class="hint" style="margin:0">${esc(FB.user.email||'')} · ${SYNC?'синхронізовано':'синхронізую…'}</div></div><button class="btn gh sm" data-a="fbOut">Вийти</button></div>`
+ :`<p style="margin:0 0 12px">Увійди через Google, щоб кабінет був однаковим на комп'ютері й телефоні. Під час першого входу дані з цього пристрою збережуться в хмару.</p><button class="btn" data-a="fbIn">Увійти через Google</button>${FB.err?`<p class="hint" style="color:var(--redt)">${esc(FB.err)}</p>`:''}`}</div>`:'';
+
 async function initDB(){if(!window.claude||!window.claude.use){setSync(0);return}
  const to=setTimeout(()=>setSync(0),10000);
  try{const db=await claude.use('db'),u=await claude.use('user');if(!db||!u){clearTimeout(to);setSync(0);return}
@@ -224,7 +254,7 @@ function pHome(){const d=today(),D=getDay(d),h=new Date().getHours(),now=new Dat
  const W=S.lang.words,wd=WT==='d'?(W.length?W[Math.floor(pd(d)/864e5)%W.length]:null):(()=>{const n=W.filter(w=>!w.box);return n.length?n[Math.floor(pd(d)/864e5)%n.length]:null})();
  return `<section class="jr"><div class="top"><span class="eb"><i>(${pd(d).getDate()})</i> Журнал ${esc(S.set.name.journal)}</span><span class="eb" style="color:var(--mut)">${WD[now.getDay()]}</span></div>
  <div class="scr">hello, beautiful</div><h1>${g}${S.set.name.greet?', '+esc(S.set.name.greet):''}</h1><p>${sumTxt}</p>
- <div class="jchips"><button class="jc" data-a="toSum">🌙 ${h>=20?'підсумок дня':'підсумок дня з 20:00'}</button><button class="jc" data-a="prevDay">📅 минулий день</button><button class="jc" data-a="waterPlus">💧 ${wa}/${S.health.goal} +</button></div></section>
+ <div class="jchips"><button class="jc" data-a="toSum">🌙 ${h>=20?'підсумок дня':'підсумок дня з 20:00'}</button><button class="jc" data-a="prevDay">📅 минулий день</button><button class="jc" data-a="waterPlus">💧 ${wa}/${S.health.goal} +</button>${FBH&&!FB.user?`<button class="jc" data-a="fbIn">☁️ увійти, щоб синхронізувати</button>`:''}</div></section>
  ${fromSeed.size===KEYS.length?'<p class="hint" style="margin:-8px 6px 0">Тут приклади для старту — редагуй або видаляй, усе збережеться.</p>':''}
  <div class="card"><div class="row"><i style="font-family:var(--serif);font-size:19px">${catMsg}</i><span class="sp"></span><button class="pill" data-a="pathNext" title="Інший шлях дня">↻ інший</button><span class="cnt">${st.done}/${st.tot} · ${pct}%</span></div>
   <div class="cat">${PT.t(!st.done).replace('class="kit"',`class="kit" style="left:calc((100% - 126px) * ${pct/100})"`)}${PT.g}</div>
@@ -589,7 +619,7 @@ function pSet(){const act=palOf(S.set.active),p=palOf(SEL||S.set.active),ro=p.bu
  <div class="card"><div class="ch"><span class="eb"><i>(06)</i> Профіль</span><span class="sp"></span><small>Як кабінет звертається до тебе</small></div>
  <div class="g3"><label class="hint" style="display:grid;gap:4px;margin:0">Звертання в привітанні<input class="in" data-i="nm" data-k="greet" value="${esc(N.greet)}" placeholder="Анастасіє"></label>
  <label class="hint" style="display:grid;gap:4px;margin:0">«Журнал …»<input class="in" data-i="nm" data-k="journal" value="${esc(N.journal)}" placeholder="Анастасії"></label>
- <label class="hint" style="display:grid;gap:4px;margin:0">Логотип у меню<input class="in" data-i="nm" data-k="logo" value="${esc(N.logo)}" placeholder="anastasiia"></label></div></div>`}
+ <label class="hint" style="display:grid;gap:4px;margin:0">Логотип у меню<input class="in" data-i="nm" data-k="logo" value="${esc(N.logo)}" placeholder="anastasiia"></label></div></div>${fbCard()}`}
 const editPal=()=>{const p=palOf(SEL||S.set.active);return p.builtin?null:p};
 function afterPal(p,full=true){save('set');if(p.id===S.set.active)applyTheme();if(full)render()}
 
@@ -600,7 +630,7 @@ const PRJ=()=>[['lang','Мови','lang'],['blog','Блог і контент','
 function renderNav(){const r=route(),t0=today(),und=dayStat(t0).tot-dayStat(t0).done,due=dueWords().length;
  const bd={week:und,lang:due};
  const a=([k,n,ic])=>`<a href="#${k}" class="${r===k?'on':''}">${svg(ic)}<span>${esc(n)}</span>${bd[k]?`<span class="badge">${bd[k]}</span>`:''}</a>`;
- $('#side').innerHTML=`<div class="logo">${esc(S.set.name.logo)}<b>●</b></div><div class="sg">Загальне</div>${GEN().map(a).join('')}<div class="sg">Проєкти</div>${PRJ().map(a).join('')}<div class="sync ${SYNC?'ok':''}" id="syncbox"><i></i><span>${SYNC?'Все збережено в хмарі, доступно з будь-якого пристрою':'Збережено в цьому браузері'}</span></div>`;
+ $('#side').innerHTML=`<div class="logo">${esc(S.set.name.logo)}<b>●</b></div><div class="sg">Загальне</div>${GEN().map(a).join('')}<div class="sg">Проєкти</div>${PRJ().map(a).join('')}${FBH&&!FB.user?`<button class="btn sm" data-a="fbIn" style="margin-top:auto;margin-bottom:8px">Увійти через Google</button>`:''}<div class="sync ${SYNC?'ok':''}" id="syncbox" style="${FBH&&!FB.user?'margin-top:0':''}"><i></i><span>${syncText()}</span></div>`;
  const main=['home','week','lang','health'];
  $('#bot').innerHTML=[['home','Головна'],['week','Тиждень'],['lang','Мови'],['health',"Здоров'я"]].map(([k,n])=>`<a href="#${k}" class="${r===k?'on':''}">${svg(k)}${n}</a>`).join('')+`<button data-a="more" class="${main.includes(r)?'':'on'}">${svg('more')}Ще</button>`;
  $('#sheetin').innerHTML=[...GEN(),...PRJ()].map(([k,n,ic])=>`<a href="#${k}">${svg(ic)}${esc(n)}</a>`).join('');
@@ -745,6 +775,8 @@ heUpdate:async b=>{b.disabled=true;b.textContent='Оновлюю…';try{const l
  S.lang.imp={...(S.lang.imp||{}),he2:true};save('lang');toast(`Огласовки: ${n}, нових емодзі: ${e}`);render()}catch{b.disabled=false;toast('Не вдалося завантажити оновлення')}},
 emoAuto:async()=>{await loadEmo();const L=S.lang.cur;let n=0,m=0;for(const w of S.lang.words){if(w.lang!==L||w.emo)continue;const e=pickEmo(w.tr);if(e){w.emo=e;n++}else m++}save('lang');toast(`Підібрано ${n} емодзі${m?`, для ${m} пари не знайшлося — постав вручну через ✎`:''}`);render()},
 stf:b=>{STF=STF===b.dataset.k?null:b.dataset.k;render();setTimeout(()=>document.getElementById('mem')?.scrollIntoView({behavior:'smooth',block:'start'}),30)},
+fbIn:()=>fbSignIn(),
+fbOut:async()=>{if(FB.auth){await FB.auth.signOut();toast('Ти вийшла з акаунта. Дані лишились у цьому браузері')}},
 selMode:()=>{SELM=!SELM;SELW.clear();DEL=null;render()},
 selAll:()=>{const L=S.lang.cur,dq=norm(DQ);S.lang.words.filter(w=>w.lang===L&&(!dq||norm(w.w).includes(dq)||norm(w.tr).includes(dq))).forEach(w=>SELW.add(w.id));render()},
 selDel:b=>{if(!SELW.size)return;if(DEL!=='wsel'){DEL='wsel';return render()}DEL=null;const n=SELW.size;S.lang.words=S.lang.words.filter(w=>!SELW.has(w.id));SELW.clear();SELM=false;save('lang');toast(`Видалено ${n} ${pl(n,['слово','слова','слів'])}`);renderAll()},
@@ -827,7 +859,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){cons
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')e.currentTarget.classList.remove('open')});
 try{speechSynthesis.getVoices()}catch{}
 
-applyTheme();renderAll();initDB();
+applyTheme();renderAll();FBH?initFB():initDB();
 let lastH=new Date().getHours(),lastD=today();
 setInterval(()=>{const h=new Date().getHours();if((h!==lastH||today()!==lastD)&&!document.activeElement.matches('input,textarea,select')){lastH=h;if(today()!==lastD){lastD=today();PD=today()}renderAll()}},60000);
 })();
