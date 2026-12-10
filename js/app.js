@@ -356,7 +356,7 @@ function pRew(){const b=balance(),th=S.rew.items.filter(i=>i.kind==='thing'),sf=
  <p class="hint">Вже витрачено на радощі: ${S.rew.spent||0} ${pl(S.rew.spent||0,['бал','бали','балів'])}</p></div>`}
 
 /* ---------- МОВИ ---------- */
-let EX=null,FC={show:false},PRE={w:''},DQ='';
+let EX=null,FC={show:false},PRE={w:''},DQ='',DLIM=200;const HE_PER_DAY=20;
 const WRX=/(\p{L}[\p{L}\p{M}'’-]*)/u;
 const norm=s=>s.toLowerCase().replace(/[’']/g,"'");
 function known(lang){return new Set(S.lang.words.filter(w=>w.lang===lang).map(w=>norm(w.w)))}
@@ -372,10 +372,10 @@ function pLang(){const L=S.lang.cur,W=S.lang.words,LW=W.filter(w=>w.lang===L),t0
  const fresh=LW.filter(w=>(w.added||'')>=addD(t0,-6)).length;
  if(EX&&EX.lang!==L)EX=null;const txt=S.lang.texts[L]||'';
  const hl=txt.split(WRX).map((p,i)=>i%2?`<span class="w ${K.has(norm(p))?'kn':'new'}" ${K.has(norm(p))?'':`data-a="pick" data-w="${esc(p)}"`}>${esc(p)}</span>`:esc(p)).join('');
- const card=due[0];const dq=norm(DQ);const shown=LW.filter(w=>!dq||norm(w.w).includes(dq)||norm(w.tr).includes(dq)).slice().reverse();
+ const card=due[0];const dq=norm(DQ);const found=LW.filter(w=>!dq||norm(w.w).includes(dq)||norm(w.tr).includes(dq)||(w.pg&&('стор. '+w.pg).includes(dq))).slice().reverse(),shown=found.slice(0,DLIM);
  return hero('<i>(04)</i> Проєкт','Мови','Англійська, іврит, українська: текст → вправи, словник і картки',[[LW.length,'слів у словнику'],[due.length,'на повторення'],[fresh,'нових за тиждень']])
  +`<div class="tabs">${['en','he','uk'].map(k=>`<button class="${k===L?'on':''}" data-a="lang" data-l="${k}">${LN[k]}</button>`).join('')}</div>
- <div class="card"><div class="ch"><span class="eb"><i>(01)</i> Текст → вправи</span></div><textarea data-i="ltext" dir="${rtl}" placeholder="Встав будь-який текст: пісню, статтю, діалог…">${esc(txt)}</textarea>
+ ${L==='he'&&!(S.lang.imp||{}).he1?`<div class="card" style="background:linear-gradient(118deg,color-mix(in srgb,var(--lime) 30%,var(--card)),var(--cream))"><div class="ch"><span class="eb"><i>(★)</i> Словник з твого конспекту</span></div><p style="margin:0 0 6px;font-size:17px"><b>1 283 слова й вирази</b> (1 426 записів, сторінки 1–121), переклад українською, ${'з емодзі там, де є картинка'}.</p><p class="hint" style="margin:0 0 12px">Однакові слова з кількох сторінок об'єднані, усі значення збережені. На картки слова приходитимуть по ${HE_PER_DAY} на день, у порядку конспекту.</p><button class="btn" data-a="heImport">Додати в мій словник</button></div>`:''}<div class="card"><div class="ch"><span class="eb"><i>(01)</i> Текст → вправи</span></div><textarea data-i="ltext" dir="${rtl}" placeholder="Встав будь-який текст: пісню, статтю, діалог…">${esc(txt)}</textarea>
   <div class="row" style="margin-top:10px"><button class="btn" data-a="mkex">${EX?'Нові вправи':'Зробити вправи'}</button><span class="hint" style="margin:0"><span class="w new">нове слово</span> — натисни, щоб додати у словник · <span class="w kn">вже знаю</span></span></div>
   ${txt.trim()?`<div class="txt" dir="${rtl}">${hl}</div>`:''}
   ${EX?`<div class="g3" style="margin-top:8px;gap:24px">
@@ -387,7 +387,7 @@ function pLang(){const L=S.lang.cur,W=S.lang.words,LW=W.filter(w=>w.lang===L),t0
   <div class="row" style="margin-top:8px"><input class="in" id="nem" placeholder="Емодзі" style="flex:0 0 90px;text-align:center;font-size:20px"><button class="btn" data-a="addWord">Додати слово</button></div>
   <div class="emos">${'🍎📖💧☀️🌙🏠❤️🐱🌸☕🎹🧶🎨💻🚶✨🧭🦁'.match(/\p{Extended_Pictographic}️?/gu).map(e=>`<button data-a="emo" data-e="${e}">${e}</button>`).join('')}</div>
   <input class="in" style="margin:14px 0 10px" data-i="dq" value="${esc(DQ)}" placeholder="Пошук у словнику">
-  <div class="dict">${shown.map(w=>`<div class="dw"><div class="e">${esc(w.emo||'·')}</div><div><b dir="auto">${esc(w.w)}</b><span>${esc(w.tr)}</span></div><button class="spk" data-a="say" data-w="${esc(w.w)}" data-l="${w.lang}" aria-label="Озвучити">${SPK}</button>${delBtn('w:'+w.id,'delWord')}</div>`).join('')||'<p class="empty">Слів поки немає</p>'}</div></div>
+  ${found.length>shown.length?`<p class="hint" style="margin:-4px 0 8px">Показано ${shown.length} з ${found.length} — уточни пошук або <button class="mini" data-a="dmore">показати ще</button></p>`:''}<div class="dict">${shown.map(w=>`<div class="dw"><div class="e">${esc(w.emo||'·')}</div><div><b dir="auto">${esc(w.w)}</b><span>${esc(w.tr)}${w.pg?` · <small style="opacity:.75">стор. ${esc(w.pg)}</small>`:''}</span></div><button class="spk" data-a="say" data-w="${esc(w.w)}" data-l="${w.lang}" aria-label="Озвучити">${SPK}</button>${delBtn('w:'+w.id,'delWord')}</div>`).join('')||'<p class="empty">Слів поки немає</p>'}</div></div>
  <div class="card"><div class="ch"><span class="eb"><i>(03)</i> Картки на повторення</span><span class="sp"></span><span class="cnt">${due.length} сьогодні</span></div>
   ${card?`<div class="fc" data-a="flip"><div><div class="e">${esc(card.emo||'✨')}</div><b dir="auto">${esc(card.w)}</b>${FC.show?`<p>${esc(card.tr)}</p>`:'<p class="hint">натисни, щоб побачити переклад</p>'}</div></div>
   <div class="row" style="margin-top:12px;justify-content:center"><button class="spk" data-a="say" data-w="${esc(card.w)}" data-l="${card.lang}" aria-label="Озвучити">${SPK}</button><button class="btn acc" data-a="fcAns" data-n="0" data-id="${card.id}">Ще раз</button><button class="btn" data-a="fcAns" data-n="1" data-id="${card.id}">Знаю</button></div>
@@ -662,6 +662,10 @@ unpick:b=>{const a=EX.asm[+b.dataset.n];a.picked.splice(+b.dataset.j,1);a.ok=nul
 chkasm:()=>{EX.asm.forEach(a=>a.ok=a.picked.map(i=>a.ws[i]).join(' ')===a.ws.join(' '));toast(`${EX.asm.filter(a=>a.ok).length} з ${EX.asm.length} зібрано`);render()},
 pick:b=>{PRE.w=b.dataset.w;render();const tr=document.getElementById('ntr');tr.scrollIntoView({behavior:'smooth',block:'center'});tr.focus()},
 emo:b=>{document.getElementById('nem').value=b.dataset.e},
+heImport:async b=>{b.disabled=true;b.textContent='Додаю…';try{const r=await fetch('data/hebrew.json');if(!r.ok)throw 0;const list=await r.json();const t0=today(),have=new Map(S.lang.words.filter(w=>w.lang==='he').map(w=>[norm(w.w),w]));let n=0,m=0,k=0;
+ for(const x of list){const ex=have.get(norm(x.w));if(ex){if(!norm(ex.tr).includes(norm(x.tr)))ex.tr=ex.tr+'; '+x.tr;if(!ex.emo&&x.emo)ex.emo=x.emo;ex.pg=x.pg;m++;continue}S.lang.words.push({id:uid(),w:x.w,tr:x.tr,emo:x.emo||'',lang:'he',box:0,next:addD(t0,Math.floor(k/HE_PER_DAY)),added:t0,pg:x.pg});k++;n++}
+ S.lang.imp={...(S.lang.imp||{}),he1:true};S.lang.cur='he';save('lang');toast(`Додано ${n} слів${m?`, ще ${m} об'єднано з наявними`:''}`);renderAll()}catch{b.disabled=false;b.textContent='Додати в мій словник';toast('Не вдалося завантажити словник — спробуй ще раз')}},
+dmore:()=>{DLIM+=300;render()},
 addWord:()=>{const w=v('nw').trim(),tr=v('ntr').trim(),emo=v('nem').trim();
  if(!w||!tr)return toast('Потрібні слово і переклад');S.lang.words.push({id:uid(),w,tr,emo,lang:S.lang.cur,box:0,next:today(),added:today()});PRE.w='';save('lang');toast('Додано в словник');renderAll()},
 delWord:b=>{if(DEL!==b.dataset.key){DEL=b.dataset.key;return render()}DEL=null;S.lang.words=S.lang.words.filter(w=>w.id!==b.dataset.key.slice(2));save('lang');renderAll()},
@@ -719,7 +723,7 @@ main:i=>{getDay(today()).main=i.value;save('day')},
 win:i=>{getDay(today()).win=i.value;save('day')},
 ltext:i=>{S.lang.texts[S.lang.cur]=i.value;save('lang')},
 gap:i=>{EX.gaps[+i.dataset.n].val=i.value},
-dq:i=>{DQ=i.value;const p=i.selectionStart;render();const n=document.querySelector('[data-i=dq]');n.focus();n.setSelectionRange(p,p)},
+dq:i=>{DQ=i.value;DLIM=200;const p=i.selectionStart;render();const n=document.querySelector('[data-i=dq]');n.focus();n.setSelectionRange(p,p)},
 wo:i=>{const wk=monday(today()),w=S.health.work[wk]||(S.health.work[wk]=[...Array(7)].map(()=>({t:'',done:false})));w[+i.dataset.n].t=i.value;save('health')},
 snote:i=>{const s=S.sec.list.find(x=>x.id===i.dataset.s),sub=s.subs.find(x=>x.id===SUB[s.id])||s.subs[0];sub.notes=i.value;save('sec')}
 };
