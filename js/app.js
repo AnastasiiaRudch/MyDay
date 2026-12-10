@@ -412,10 +412,17 @@ const WRX=/(\p{L}[\p{L}\p{M}'’-]*)/u;
 const norm=s=>String(s||'').toLowerCase().replace(/[֑-ׇ]/g,'').replace(/[’']/g,"'");
 const ww=w=>w.nq||w.w;
 let EMO=null,EMOS=null;
-async function loadEmo(){if(EMO)return EMO;try{const r=await fetch('data/emoji.json');EMO=await r.json()}catch{EMO={}}EMOS={};for(const k in EMO){const s=k.slice(0,5);if(k.length>=4&&!(s in EMOS))EMOS[s]=EMO[k]}return EMO}
+let EKW=null;const cp2e=c=>{try{return String.fromCodePoint(...c.split('-').map(x=>parseInt(x,16)))}catch{return''}};
+async function loadEKW(){if(EKW)return EKW;EKW={w:{},p:{}};try{const idx=await stkIndex();for(const[c,k]of idx){const e=cp2e(c);for(const t of k.split(' ')){if(t.length<3)continue;if(!(t in EKW.w))EKW.w[t]=e;const p=t.slice(0,5);if(t.length>=4&&!(p in EKW.p))EKW.p[p]=e}}}catch{}return EKW}
+function emoCands(tr,n=10){const out=[];const add=e=>{if(e&&!out.includes(e))out.push(e)};const ts=(String(tr||'').toLowerCase().replace(/\([^)]*\)/g,'').match(/[a-zа-яіїєґё'-]+/g)||[]).filter(x=>x.length>2);
+ if(EMO)for(const x of ts){add(EMO[x]);add(EMOS[x.slice(0,5)])}
+ if(EKW&&STK.idx)for(const x of ts){add(EKW.w[x]);for(const[c,k]of STK.idx){if(out.length>=n)break;if(k.split(' ').some(t=>t===x||(x.length>=5&&t.startsWith(x.slice(0,5)))))add(cp2e(c))}}
+ return out.slice(0,n)}
+async function loadEmo(){if(EMO)return EMO;try{const r=await fetch('data/emoji.json');EMO=await r.json()}catch{EMO={}}loadEKW();EMOS={};for(const k in EMO){const s=k.slice(0,5);if(k.length>=4&&!(s in EMOS))EMOS[s]=EMO[k]}return EMO}
 function pickEmo(tr){if(!EMO)return'';const segs=String(tr||'').toLowerCase().replace(/\([^)]*\)/g,'').replace(/[’ʼ]/g,"'").split(/[;,/]/);
  for(const seg of segs){const t=(seg.match(/[a-zа-яіїєґё'-]+/g)||[]).filter(x=>x.length>2);for(const x of t)if(EMO[x])return EMO[x]}
- for(const seg of segs){const t=(seg.match(/[a-zа-яіїєґё'-]+/g)||[]).filter(x=>x.length>=4);for(const x of t){const e=EMOS[x.slice(0,5)];if(e)return e}}return''}
+ for(const seg of segs){const t=(seg.match(/[a-zа-яіїєґё'-]+/g)||[]).filter(x=>x.length>=4);for(const x of t){const e=EMOS[x.slice(0,5)];if(e)return e}}
+ if(EKW){for(const seg of segs){const t=(seg.match(/[a-zа-яіїєґё'-]+/g)||[]).filter(x=>x.length>2);for(const x of t)if(EKW.w[x])return EKW.w[x];for(const x of t)if(x.length>=4&&EKW.p[x.slice(0,5)])return EKW.p[x.slice(0,5)]}}return''}
 let SELM=false,SELW=new Set(),EDW=null;
 function known(lang){return new Set(S.lang.words.filter(w=>w.lang===lang).map(w=>norm(w.w)))}
 function makeEx(){const L=S.lang.cur,txt=(S.lang.texts[L]||'').replace(/\s+/g,' ').trim(),K=known(L);
@@ -662,6 +669,18 @@ function pLang(){if(S.lang.words.some(w=>/\*|`|^\s*[-•·]\s/.test(w.w)||/\*|`/
  ${body}`}
 
 /* ---------- ресурси: книги, статті, відео ---------- */
+const HEBW=/^[א-תװ-״'"׳״\-\s]+$/;
+async function nakdanOne(t){const r=await fetch('https://nakdan-2-0.loadbalancer.dicta.org.il/api',{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({task:'nakdan',data:t,genre:'modern',addmorph:false,keepqq:false,nodageshdefmem:false,patachma:false,keepmetagim:true})});
+ const j=await r.json(),arr=Array.isArray(j)?j:(j.data||[]);let out='';for(const x of arr){if(x.sep||!x.options||!x.options.length){out+=x.word||x.w||'';continue}let o=x.options[0];if(Array.isArray(o))o=o[0];if(o&&typeof o==='object')o=o.w||o.word||'';out+=String(o||x.word||'').replace(/\|/g,'')}
+ return out.trim()}
+let NAKBUSY=false;
+async function nakdanFill(words){if(NAKBUSY)return 0;const todo=words.filter(w=>w.lang==='he'&&!w.nq&&HEBW.test(w.w)&&!w.nqx);if(!todo.length)return 0;NAKBUSY=true;let n=0;
+ try{for(let i=0;i<todo.length;i+=6){const part=todo.slice(i,i+6);const res=await Promise.all(part.map(w=>nakdanOne(w.w).catch(()=>null)));
+  part.forEach((w,k)=>{const q=res[k];if(q&&q!==w.w&&norm(q)===norm(w.w)){w.nq=q;n++}else if(res[k]!==null)w.nqx=1});if(res.every(x=>x===null))break}}finally{NAKBUSY=false}
+ if(n)save('lang');return n}
+async function enrichRes(r){if(r.L!=='he')return;await loadHeb();const W=rWords(r);let ch=heEnrich();await loadEmo();await loadEKW();for(const w of W)if(!w.emo){const e=pickEmo(w.tr);if(e){w.emo=e;ch++}}
+ if(ch)save('lang');if(ch)render();const n=await nakdanFill(W);if(n){render()}}
+
 let RK='book',RSEL=null,RD=null,RFC=false,RB=null;
 const resName=id=>{const r=S.res.items.find(x=>x.id===id);return r?'📚 '+r.t:'📚 ресурс'};
 const rKind=id=>S.res.kinds.find(k=>k.id===id)||{id,n:'Інше',e:'📎'};
@@ -712,7 +731,7 @@ function pRes(L){const R=S.res,items=R.items.filter(r=>r.L===L);
  ${!kItems.length&&!RD?`<p class="hint">Тут будуть ${esc(rKind(RK).n.toLowerCase())} мовою «${LN[L]}». Слова з них потрапляють у словник як додаткові — вони не змішуються з основними картками, поки ти сама їх туди не перенесеш.</p>`:''}
  ${R.kinds.find(k=>k.id===RK)&&!['book','art','vid','pod'].includes(RK)?`<div class="row" style="justify-content:flex-end">${DEL==='rk:'+RK?`<button class="btn acc sm" data-a="rkDel">Так, видалити підрозділ і його ресурси</button>`:`<button class="btn gh sm" data-a="rkDel">Видалити підрозділ</button>`}</div>`:''}`}
 
-let RQW=null,RQE=null;
+let RQW=null,RQE=null,EED=null;
 function resQs(r){const Q=r.qs||[],done=Q.filter(x=>x.said||x.a).length,dir=r.L==='he'?'rtl':'auto';
  return `<div class="card"><div class="ch"><span class="eb"><i>(03)</i> Питання</span><span class="sp"></span><span class="cnt">${done}/${Q.length}</span></div>
  <textarea id="rq-n" dir="auto" style="min-height:64px" placeholder="Нове питання… Кілька — кожне з нового рядка"></textarea><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn sm" data-a="rqAdd" data-id="${r.id}">Додати питання</button></div>
@@ -725,7 +744,7 @@ function resQs(r){const Q=r.qs||[],done=Q.filter(x=>x.said||x.a).length,dir=r.L=
  </div>`}).join('')||'<p class="empty">Додай питання до цього ресурсу — а потім відповідай на них вголос або письмово.</p>'}</div>
  ${Q.length&&done?`<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn gh sm" data-a="rqReset" data-id="${r.id}">↺ Пройти питання знову</button></div>`:''}</div>`}
 const fmtD=d=>{const[y,m,dd]=d.split('-');return `${+dd}.${m}`};
-function resView(r){const L=r.L,st=rST(r.k),W=rWords(r),t0=today(),due=W.filter(w=>!MW(w)&&(w.next||'')<=t0),c=due[0],rtl=L==='he'?'rtl':'auto',ex=W.filter(w=>!MW(w)).length;
+let ENR={};function resView(r){if(!ENR[r.id]){ENR[r.id]=1;setTimeout(()=>enrichRes(r),0)}const L=r.L,st=rST(r.k),W=rWords(r),t0=today(),due=W.filter(w=>!MW(w)&&(w.next||'')<=t0),c=due[0],rtl=L==='he'?'rtl':'auto',ex=W.filter(w=>!MW(w)).length;
  return `<div class="row" style="margin-bottom:12px"><button class="pill" data-a="resBack">${svg('l')} ${esc(rKind(r.k).n)}</button></div>
  <div class="rview"><div class="rcol"><div class="card rhead">${resCover(r,'rbig')}
   <div style="min-width:0"><span class="eb">${rKind(r.k).e} ${esc(rKind(r.k).n)} · ${LN[L]}</span>
@@ -747,7 +766,7 @@ function resView(r){const L=r.L,st=rST(r.k),W=rWords(r),t0=today(),due=W.filter(
     ${RB.bad.length?`<p class="hint" style="margin:6px 0 0">Не розпізнано: ${RB.bad.slice(0,5).map(esc).join(' · ')}${RB.bad.length>5?' …':''}</p>`:''}
     ${RB.rows.length?`<button class="btn" style="margin-top:10px" data-a="rbAdd" data-id="${r.id}">Додати ${RB.rows.length} ${pl(RB.rows.length,['слово','слова','слів'])}</button>`:''}</div>`})():''}</div>`:''}
   ${ex?`<div class="row" style="margin:4px 0 10px"><button class="pill" data-a="rwAllMain" data-id="${r.id}">⇪ Перенести всі ${ex} в основні</button></div>`:''}
-  <div class="dict">${W.slice().reverse().map(w=>`<div class="dw"><div class="e">${esc(w.emo||'·')}</div><div style="flex:1"><b dir="auto">${esc(ww(w))}</b><small>${esc(w.tr)}${w.pg?` · ${r.k==='vid'?'хв':'стор.'} ${esc(w.pg)}`:''}</small></div>
+  <div class="dict">${W.slice().reverse().map(w=>`<div class="dw"><button class="e eb2" data-a="emoEd" data-id="${w.id}" title="Змінити емодзі">${esc(w.emo||'＋')}</button><div style="flex:1"><b dir="auto">${esc(ww(w))}</b><small>${esc(w.tr)}${w.pg?` · ${r.k==='vid'?'хв':'стор.'} ${esc(w.pg)}`:''}</small>${EED===w.id?`<div class="emoed">${emoCands(w.tr).map(e=>`<button data-a="emoSet" data-id="${w.id}" data-e="${e}">${e}</button>`).join('')}<input class="in" id="emo-in" placeholder="свій" data-enter="emoIn" data-id="${w.id}" maxlength="8"></div>`:''}</div>
    <button class="spk" data-a="say" data-w="${esc(ww(w))}" data-l="${w.lang}" aria-label="Озвучити">${SPK}</button>
    ${MW(w)?'<span class="rtag on">в основних</span>':`<button class="pill" data-a="rwMain" data-id="${w.id}" title="Додати в щоденні картки">→ в основні</button>`}
    ${w.src===r.id?(DEL==='rw:'+w.id?`<button class="btn acc sm" data-a="rwDel" data-id="${w.id}">Видалити?</button>`:`<button class="ic" data-a="rwDel" data-id="${w.id}" aria-label="Видалити">×</button>`):''}</div>`).join('')||'<p class="empty">Поки порожньо</p>'}</div></div></div>
@@ -1022,8 +1041,11 @@ rwAdd:async b=>{const id=b.dataset.id,r=S.res.items.find(x=>x.id===id),w=v('rw-w
  await loadEmo();if(r.L==='he')await loadHeb();const ex=S.lang.words.find(x=>x.lang===r.L&&norm(x.w)===norm(w));
  if(ex){if(ex.src!==id&&!(ex.rs||[]).includes(id))(ex.rs||(ex.rs=[])).push(id);if(!norm(ex.tr).includes(norm(tr)))ex.tr+='; '+tr;toast('Це слово вже є у словнику — привʼязала його до книги')}
  else{const o={id:uid(),w,tr,emo:pickEmo(tr),lang:r.L,box:0,next:today(),added:today(),src:id};if(pg)o.pg=pg;S.lang.words.push(o);if(r.L==='he')heEnrich();toast('Додано у слова з «'+r.t+'»')}
- save('lang');render();setTimeout(()=>document.getElementById('rw-w')?.focus(),30)},
+ save('lang');render();ENR[id]=0;setTimeout(()=>document.getElementById('rw-w')?.focus(),30)},
 
+emoEd:async b=>{EED=EED===b.dataset.id?null:b.dataset.id;await loadEmo();await loadEKW();await stkIndex();render();setTimeout(()=>document.getElementById('emo-in')?.focus(),30)},
+emoSet:b=>{const w=S.lang.words.find(x=>x.id===b.dataset.id);w.emo=b.dataset.e;EED=null;save('lang');render()},
+emoIn:i=>{const e=(i.value.match(/\p{Extended_Pictographic}[️‍\p{Extended_Pictographic}\p{Emoji_Modifier}]*/u)||[])[0];if(!e)return toast('Встав емодзі');const w=S.lang.words.find(x=>x.id===i.dataset.id);w.emo=e;EED=null;save('lang');render()},
 rqAdd:b=>{const r=S.res.items.find(x=>x.id===b.dataset.id),ls=v('rq-n').split(/\r?\n/).map(s=>cleanLine(s.trim())).map(s=>cleanMk(s)).filter(Boolean);if(!ls.length)return toast('Напиши питання');r.qs=r.qs||[];for(const q of ls)r.qs.push({id:uid(),q});save('res');render();setTimeout(()=>document.getElementById('rq-n')?.focus(),30)},
 rqEdit:b=>{RQE=b.dataset.q;RQW=null;render();setTimeout(()=>document.getElementById('rq-e')?.focus(),30)},
 rqEsave:b=>{const r=S.res.items.find(x=>x.id===b.dataset.id),x=r.qs.find(q=>q.id===b.dataset.q),t=v('rq-e').trim();if(t)x.q=t;RQE=null;save('res');render()},
@@ -1035,7 +1057,7 @@ rqAcancel:()=>{RQW=null;render()},
 rqReset:b=>{const r=S.res.items.find(x=>x.id===b.dataset.id);for(const x of r.qs){x.said=null}save('res');toast('Позначки «розповіла» скинуто — письмові відповіді лишились');render()},
 rbTog:()=>{RB=RB?null:{};render();if(RB)setTimeout(()=>document.getElementById('rb-t')?.focus(),30)},
 rbParse:b=>{const t=v('rb-t'),r=S.res.items.find(x=>x.id===b.dataset.id);if(!t.trim())return toast('Встав слова в поле');RB={txt:t,...parseLines(t.split(/\r?\n/),r.L,false)};render()},
-rbAdd:async b=>{const r=S.res.items.find(x=>x.id===b.dataset.id);if(!RB||!RB.rows)return;await loadEmo();if(r.L==='he')await loadHeb();const res=addWords(RB.rows,r.L,1e9,r.id);if(r.L==='he')heEnrich();save('lang');RB=null;toast(`Додано ${res.n} ${pl(res.n,['слово','слова','слів'])}${res.m?`, ще ${res.m} вже були в словнику`:''}`);render()},
+rbAdd:async b=>{const r=S.res.items.find(x=>x.id===b.dataset.id);if(!RB||!RB.rows)return;await loadEmo();if(r.L==='he')await loadHeb();const res=addWords(RB.rows,r.L,1e9,r.id);if(r.L==='he')heEnrich();save('lang');RB=null;ENR[r.id]=0;toast(`Додано ${res.n} ${pl(res.n,['слово','слова','слів'])}${res.m?`, ще ${res.m} вже були в словнику`:''}`);render()},
 rwMain:b=>{const w=S.lang.words.find(x=>x.id===b.dataset.id);w.main=true;w.next=today();save('lang');toast('Тепер це слово і в щоденних картках');renderAll()},
 rwAllMain:b=>{let n=0;for(const w of S.lang.words)if(w.src===b.dataset.id&&!w.main){w.main=true;n++}save('lang');toast(`${n} ${pl(n,['слово','слова','слів'])} перенесено в основні`);renderAll()},
 rwDel:b=>{const id=b.dataset.id;if(DEL!=='rw:'+id){DEL='rw:'+id;return render()}DEL=null;S.lang.words=S.lang.words.filter(w=>w.id!==id);save('lang');render()},

@@ -603,3 +603,8 @@ ol.ex{padding-left:1.3em;margin:0;display:grid;gap:12px;line-height:2.1}
 .rqa{margin:8px 0 0 36px;padding:10px 12px;background:var(--card);border-radius:12px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .rqb{margin:8px 0 0 36px;gap:6px}.rqb .pill{font-size:13px}.rqb .pill.on{background:var(--pri);color:var(--onpri);border-color:transparent}
 @media(max-width:860px){.rqa,.rqb{margin-left:0}}
+
+.eb2{all:unset;cursor:pointer;border-radius:12px;display:grid;place-items:center}.eb2:hover{background:var(--card)}
+.emoed{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;align-items:center}
+.emoed button{all:unset;cursor:pointer;font-size:22px;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:var(--card)}
+.emoed button:hover{background:var(--cream)}.emoed .in{width:70px;min-height:36px;padding:4px 10px}
