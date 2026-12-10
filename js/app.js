@@ -439,11 +439,16 @@ async function readDocx(file){const buf=new Uint8Array(await file.arrayBuffer())
  throw new Error('nodoc')}
 const unx=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
 const docxLines=xml=>xml.split(/<\/w:p>/).map(s=>unx(s.replace(/<w:tab\/>/g,'\t').replace(/<w:br\/>/g,' ').replace(/<[^>]+>/g,'')));
+const BUL=/^\s*(?:[-*•·◦▪▫■□●○►▸▹→⇒➤✓✔☐☑✅🔹🔸>+]+|\(?\d{1,4}[.)]|\(?[a-zа-я][.)])\s+/iu;
+function cleanMk(s){s=String(s).replace(/[\u200e\u200f\u202a-\u202e]/g,'').replace(/\*+|`+|~~|__/g,'').replace(/\s{2,}/g,' ').trim();
+ const q=s.match(/^["'«“„](.*)["'»”“]$/);if(q)s=q[1].trim();return s.replace(/[\s,;:]+$/,'').trim()}
+function cleanLine(s){let p;do{p=s;s=s.replace(BUL,'')}while(s!==p);return s}
+function fixMarks(){let n=0;for(const w of S.lang.words){const a=cleanMk(cleanLine(w.w||'')),b=cleanMk(w.tr||'');if(a&&a!==w.w){w.w=a;n++}if(b&&b!==w.tr){w.tr=b;n++}}if(n)save('lang');return n}
 function parseLines(lines,lang,csv){let pg='';const map=new Map(),bad=[];
- for(let s of lines){s=s.replace(/ /g,' ').trim();if(!s)continue;const pm=s.match(/^(сторінка|страница|стор\.?|стр\.?|page|p\.)\s*(\d+)$/i);if(pm){pg=pm[2];continue}
+ for(let s of lines){s=cleanLine(s.replace(/ /g,' ').replace(/[\u200e\u200f]/g,'').trim()).trim();if(!s||/^[-*_=•·~]{3,}$/.test(s)||/^#+\s/.test(s))continue;const pm=cleanMk(s).match(/^(сторінка|страница|стор\.?|стр\.?|page|p\.)\s*(\d+)$/i);if(pm){pg=pm[2];continue}
   if(csv&&!/\t/.test(s))s=s.replace(/[,;]/,'\t');
   const m=s.match(/^(.+?)(\t+)(.+)$/)||s.match(/^(.+?)(\s+[—–-]\s+)(.+)$/)||s.match(/^(.+?)(\s*[:=]\s+)(.+)$/);if(!m){bad.push(s);continue}
-  let a=m[1].trim(),b=m[3].trim();if(lang==='he'){if(!HEB.test(a)&&HEB.test(b))[a,b]=[b,a];if(!HEB.test(a)){bad.push(s);continue}}
+  let a=cleanMk(m[1]),b=cleanMk(m[3]);if(!a||!b){bad.push(s);continue}if(lang==='he'){if(!HEB.test(a)&&HEB.test(b))[a,b]=[b,a];if(!HEB.test(a)){bad.push(s);continue}}
   const k=norm(a),x=map.get(k);if(x){if(!x.tr.split('; ').includes(b))x.tr+='; '+b;if(pg&&!x.pg.split(', ').includes(pg))x.pg+=(x.pg?', ':'')+pg}else map.set(k,{w:a,tr:b,pg,emo:''})}
  return{rows:[...map.values()],bad}}
 function addWords(rows,lang,perDay,src){const t0=today(),have=new Map(S.lang.words.filter(w=>w.lang===lang).map(w=>[norm(w.w),w]));let n=0,m=0;
@@ -612,7 +617,7 @@ function lessonView(L,cardsCard){const st=lessonState(L),t0=today(),LW=S.lang.wo
  <div class="lsteps">${st.plan.map((k,i)=>{const[ic,nm,sub]=info(k);return `<button class="lstep ${st.done[i]?'done':''} ${LS===k?'on':''}" data-a="lstep" data-k="${k}"><span class="num">${st.done[i]?'✓':i+1}</span><span class="ic">${ic}</span><span><b>${nm}</b><small>${sub}</small></span></button>`}).join('')}</div></div>
  ${content}`}
 
-function pLang(){const L=S.lang.cur,W=S.lang.words,LWA=W.filter(w=>w.lang===L),LW=LWA.filter(MW),t0=today(),due=LW.filter(w=>(w.next||'')<=t0),K=known(L),rtl=L==='he'?'rtl':'auto';
+function pLang(){if(S.lang.words.some(w=>/\*|`|^\s*[-•·]\s/.test(w.w)||/\*|`/.test(w.tr)))fixMarks();const L=S.lang.cur,W=S.lang.words,LWA=W.filter(w=>w.lang===L),LW=LWA.filter(MW),t0=today(),due=LW.filter(w=>(w.next||'')<=t0),K=known(L),rtl=L==='he'?'rtl':'auto';
  const fresh=LW.filter(w=>(w.added||'')>=addD(t0,-6)).length;
  if(EX&&EX.lang!==L)EX=null;const txt=S.lang.texts[L]||'';
  const hl=txt.split(WRX).map((p,i)=>i%2?`<span class="w ${K.has(norm(p))?'kn':'new'}" ${K.has(norm(p))?'':`data-a="pick" data-w="${esc(p)}"`}>${esc(p)}</span>`:esc(p)).join('');
