@@ -414,6 +414,31 @@ function impCard(L){const il=IMPL||L,known=new Set(S.lang.words.filter(w=>w.lang
   <p class="hint">Слова додаються так, як написані у файлі — сам кабінет не перекладає.</p></div>`:''}
  ${L==='he'?`<p class="hint" style="margin-top:14px">Вбудований словник з твого конспекту — 1 283 слова з українським перекладом (файл <code>data/hebrew.json</code> у проєкті, зроблений з «Hebrew_Russian_vocabulary.docx»). ${heDone?'Вже доданий.':''} <button class="mini" data-a="heImport">${heDone?'Додати ще раз / оновити':'Додати'}</button></p>${heDone&&!(S.lang.imp||{}).he2?`<div class="row" style="margin-top:10px;background:color-mix(in srgb,var(--lime) 25%,var(--card));border-radius:16px;padding:12px"><span style="flex:1"><b>Нове:</b> огласовки (נִקּוּד) і емодзі для всіх 1 283 слів з конспекту.</span><button class="btn sm" data-a="heUpdate">Оновити мій словник</button></div>`:''}`:''}</div>`}
 
+
+/* ---------- прогрес запам'ятовування ---------- */
+const SRS=[0,1,2,4,8,16,30,90,180];
+const STG=[['new','Нові','ще не повторювала'],['learn','Вчу','повтор через 1–4 дні'],['fix','Закріплюю','через 8–16 днів'],['long','Довгострокові','через 1–3 місяці'],['done','Вивчено','повтор раз на пів року']];
+const stageOf=w=>{const b=w.box||0;return b===0?((w.h||[]).length?'learn':'new'):b<=3?'learn':b<=5?'fix':b<=7?'long':'done'};
+const STC={new:'var(--soft2)',learn:'color-mix(in srgb,var(--pri) 28%,var(--card))',fix:'color-mix(in srgb,var(--pri) 52%,var(--card))',long:'color-mix(in srgb,var(--pri) 76%,var(--card))',done:'var(--pri)'};
+let STF=null;
+function memCard(L,LW){const t0=today(),cnt={};STG.forEach(([k])=>cnt[k]=0);LW.forEach(w=>cnt[stageOf(w)]++);const tot=LW.length||1;
+ const days=[...Array(30)].map((_,i)=>addD(t0,i-29)),act=days.map(d=>{let k=0,a=0;LW.forEach(w=>(w.h||[]).forEach(([hd,r])=>{if(hd===d)r?k++:a++}));return{d,k,a}});
+ const mx=Math.max(1,...act.map(x=>x.k+x.a)),revs=act.reduce((s,x)=>s+x.k+x.a,0);
+ const fut=[...Array(7)].map((_,i)=>{const d=addD(t0,i);return{d,n:LW.filter(w=>(i===0?(w.next||'')<=d:(w.next||'')===d)).length}});
+ const list=STF?LW.filter(w=>stageOf(w)===STF).sort((a,b)=>(a.next||'').localeCompare(b.next||'')):[];
+ const fd=d=>{const x=pd(d);return `${x.getDate()} ${MG[x.getMonth()].slice(0,3)}`};
+ return `<div class="card" id="mem"><div class="ch"><span class="eb"><i>(04)</i> Прогрес запам'ятовування</span><span class="sp"></span><span class="cnt">${LN[L]}</span></div>
+ <div class="mstats"><div><b>${cnt.long+cnt.done}</b><span>у довгостроковій пам'яті</span></div><div><b>${cnt.fix}</b><span>закріплюю</span></div><div><b>${revs}</b><span>повторень за 30 днів</span></div><div><b>${fut[0].n}</b><span>до повторення сьогодні</span></div></div>
+ <p class="eb3">Етапи слів · натисни, щоб побачити слова</p>
+ <div class="stbar" role="img" aria-label="${STG.map(([k,n])=>n+' '+cnt[k]).join(', ')}">${STG.filter(([k])=>cnt[k]).map(([k,n])=>`<button style="flex:${cnt[k]};background:${STC[k]}" data-a="stf" data-k="${k}" title="${n}: ${cnt[k]} ${pl(cnt[k],['слово','слова','слів'])}" aria-label="${n}: ${cnt[k]}"></button>`).join('')}</div>
+ <div class="stleg">${STG.map(([k,n,s])=>`<button class="${STF===k?'on':''}" data-a="stf" data-k="${k}"><i style="background:${STC[k]}"></i><b>${cnt[k]}</b> ${n}<small>${s}</small></button>`).join('')}</div>
+ ${STF?`<div class="stlist"><p class="eb3">${STG.find(x=>x[0]===STF)[1]} · ${list.length}</p>${list.slice(0,80).map(w=>{const h=w.h||[],last=h.length?h[h.length-1][0]:'';return `<div class="sti"><span class="e">${esc(w.emo||'·')}</span><div style="flex:1;min-width:0"><b dir="auto">${esc(ww(w))}</b><small>${esc(w.tr)}</small></div><div class="hdots" aria-label="Історія повторень">${h.slice(-12).map(([d,r])=>`<i class="${r?'k':'a'}" title="${fd(d)}: ${r?'знаю':'ще раз'}"></i>`).join('')}</div><small class="stm">${h.length?`${h.length}× · ост. ${fd(last)}`:'ще не було'}<br>далі ${w.next&&w.next>t0?fd(w.next):'сьогодні'}</small></div>`}).join('')||'<p class="empty">Тут поки порожньо</p>'}${list.length>80?`<p class="hint">…і ще ${list.length-80}</p>`:''}</div>`:''}
+ <p class="eb3">Повторення за 30 днів</p>
+ <div class="leg" style="margin:0 0 8px"><span><i style="background:var(--pri)"></i>знаю</span><span><i style="background:var(--acc)"></i>ще раз</span></div>
+ ${revs?`<div class="actc">${act.map((x,i)=>`<div class="ac" title="${fd(x.d)}: знаю ${x.k}, ще раз ${x.a}"><div class="acs" style="height:${(x.k+x.a)/mx*100}%">${x.a?`<i style="flex:${x.a};background:var(--acc)"></i>`:''}${x.k?`<i style="flex:${x.k};background:var(--pri)"></i>`:''}</div><small>${i%7===2||i===29?fd(x.d):''}</small></div>`).join('')}</div>`:'<p class="empty">Тут з’явиться графік, щойно ти почнеш відповідати «Знаю» / «Ще раз» на картках.</p>'}
+ <p class="eb3">Скільки слів чекає наступні 7 днів</p>
+ <div class="fut">${fut.map((x,i)=>`<div><b>${x.n}</b><span>${i===0?'сьогодні':DN[(pd(x.d).getDay()+6)%7]+' '+pd(x.d).getDate()}</span></div>`).join('')}</div></div>`}
+
 function pLang(){const L=S.lang.cur,W=S.lang.words,LW=W.filter(w=>w.lang===L),t0=today(),due=LW.filter(w=>(w.next||'')<=t0),K=known(L),rtl=L==='he'?'rtl':'auto';
  const fresh=LW.filter(w=>(w.added||'')>=addD(t0,-6)).length;
  if(EX&&EX.lang!==L)EX=null;const txt=S.lang.texts[L]||'';
@@ -439,7 +464,7 @@ function pLang(){const L=S.lang.cur,W=S.lang.words,LW=W.filter(w=>w.lang===L),t0
  <div class="card"><div class="ch"><span class="eb"><i>(03)</i> Картки на повторення</span><span class="sp"></span><span class="cnt">${due.length} сьогодні</span></div>
   ${card?`<div class="fc" data-a="flip"><div><div class="e">${esc(card.emo||'✨')}</div><b dir="auto">${esc(ww(card))}</b>${FC.show?`<p>${esc(card.tr)}</p>`:'<p class="hint">натисни, щоб побачити переклад</p>'}</div></div>
   <div class="row" style="margin-top:12px;justify-content:center"><button class="spk" data-a="say" data-w="${esc(ww(card))}" data-l="${card.lang}" aria-label="Озвучити">${SPK}</button><button class="btn acc" data-a="fcAns" data-n="0" data-id="${card.id}">Ще раз</button><button class="btn" data-a="fcAns" data-n="1" data-id="${card.id}">Знаю</button></div>
-  <p class="hint" style="text-align:center">«Знаю» — слово повернеться через 1, 2, 4, 8, 16 днів</p>`:'<p class="empty">На сьогодні все повторено.</p>'}</div></div>`}
+  <p class="hint" style="text-align:center">«Знаю» — наступний повтор через ${SRS[Math.min((card.box||0)+1,8)]} ${dni(SRS[Math.min((card.box||0)+1,8)])}. Далі: 1, 2, 4, 8, 16, 30 днів, 3 і 6 місяців</p>`:'<p class="empty">На сьогодні все повторено.</p>'}</div></div>${memCard(L,LW)}`}
 
 /* ---------- БЛОГ ---------- */
 let BM=today().slice(0,7),BD=today();
@@ -719,6 +744,7 @@ heUpdate:async b=>{b.disabled=true;b.textContent='Оновлюю…';try{const l
  for(const w of S.lang.words){if(w.lang!=='he')continue;const x=by.get(norm(w.w));if(!x)continue;if(x.nq&&w.nq!==x.nq){w.nq=x.nq;n++}if(!w.emo&&x.emo){w.emo=x.emo;e++}}
  S.lang.imp={...(S.lang.imp||{}),he2:true};save('lang');toast(`Огласовки: ${n}, нових емодзі: ${e}`);render()}catch{b.disabled=false;toast('Не вдалося завантажити оновлення')}},
 emoAuto:async()=>{await loadEmo();const L=S.lang.cur;let n=0,m=0;for(const w of S.lang.words){if(w.lang!==L||w.emo)continue;const e=pickEmo(w.tr);if(e){w.emo=e;n++}else m++}save('lang');toast(`Підібрано ${n} емодзі${m?`, для ${m} пари не знайшлося — постав вручну через ✎`:''}`);render()},
+stf:b=>{STF=STF===b.dataset.k?null:b.dataset.k;render();setTimeout(()=>document.getElementById('mem')?.scrollIntoView({behavior:'smooth',block:'start'}),30)},
 selMode:()=>{SELM=!SELM;SELW.clear();DEL=null;render()},
 selAll:()=>{const L=S.lang.cur,dq=norm(DQ);S.lang.words.filter(w=>w.lang===L&&(!dq||norm(w.w).includes(dq)||norm(w.tr).includes(dq))).forEach(w=>SELW.add(w.id));render()},
 selDel:b=>{if(!SELW.size)return;if(DEL!=='wsel'){DEL='wsel';return render()}DEL=null;const n=SELW.size;S.lang.words=S.lang.words.filter(w=>!SELW.has(w.id));SELW.clear();SELM=false;save('lang');toast(`Видалено ${n} ${pl(n,['слово','слова','слів'])}`);renderAll()},
@@ -731,7 +757,7 @@ addWord:async()=>{await loadEmo();const w=v('nw').trim(),tr=v('ntr').trim(),emo=
  if(!w||!tr)return toast('Потрібні слово і переклад');S.lang.words.push({id:uid(),w,tr,emo,lang:S.lang.cur,box:0,next:today(),added:today()});PRE.w='';save('lang');toast('Додано в словник');renderAll()},
 delWord:b=>{if(DEL!==b.dataset.key){DEL=b.dataset.key;return render()}DEL=null;S.lang.words=S.lang.words.filter(w=>w.id!==b.dataset.key.slice(2));save('lang');renderAll()},
 flip:()=>{FC.show=!FC.show;render()},
-fcAns:b=>{const w=S.lang.words.find(x=>x.id===b.dataset.id);if(!w)return;if(+b.dataset.n){w.box=Math.min((w.box||0)+1,5);w.next=addD(today(),[1,1,2,4,8,16][w.box])}else{w.box=0;w.next=today();const L=S.lang.words;L.push(L.splice(L.indexOf(w),1)[0])}FC.show=false;save('lang');renderAll()},
+fcAns:b=>{const w=S.lang.words.find(x=>x.id===b.dataset.id);if(!w)return;(w.h||(w.h=[])).push([today(),+b.dataset.n]);if(w.h.length>60)w.h.splice(0,w.h.length-60);if(+b.dataset.n){w.box=Math.min((w.box||0)+1,8);w.next=addD(today(),SRS[w.box])}else{w.box=0;w.next=today();const L=S.lang.words;L.push(L.splice(L.indexOf(w),1)[0])}FC.show=false;save('lang');renderAll()},
 bm:b=>{const[y,m]=BM.split('-').map(Number),d=new Date(y,m-1+ +b.dataset.n,1);BM=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;render()},
 bd:b=>{BD=b.dataset.d;render()},
 addIdea:i=>{const val=i.value.trim();if(!val)return;S.blog.ideas.unshift({id:uid(),t:val,pl:v('ipl')});save('blog');render()},
