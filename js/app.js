@@ -442,13 +442,14 @@ const docxLines=xml=>xml.split(/<\/w:p>/).map(s=>unx(s.replace(/<w:tab\/>/g,'\t'
 const BUL=/^\s*(?:[-*•·◦▪▫■□●○►▸▹→⇒➤✓✔☐☑✅🔹🔸>+]+|\(?\d{1,4}[.)]|\(?[a-zа-я][.)])\s+/iu;
 function cleanMk(s){s=String(s).replace(/[\u200e\u200f\u202a-\u202e]/g,'').replace(/\*+|`+|~~|__/g,'').replace(/\s{2,}/g,' ').trim();
  const q=s.match(/^["'«“„](.*)["'»”“]$/);if(q)s=q[1].trim();return s.replace(/[\s,;:]+$/,'').trim()}
+const CYR=/[А-Яа-яЁёІіЇїЄєҐґ]/;
 function cleanLine(s){let p;do{p=s;s=s.replace(BUL,'')}while(s!==p);return s}
 function fixMarks(){let n=0;for(const w of S.lang.words){const a=cleanMk(cleanLine(w.w||'')),b=cleanMk(w.tr||'');if(a&&a!==w.w){w.w=a;n++}if(b&&b!==w.tr){w.tr=b;n++}}if(n)save('lang');return n}
 function parseLines(lines,lang,csv){let pg='';const map=new Map(),bad=[];
  for(let s of lines){s=cleanLine(s.replace(/ /g,' ').replace(/[\u200e\u200f]/g,'').trim()).trim();if(!s||/^[-*_=•·~]{3,}$/.test(s)||/^#+\s/.test(s))continue;const pm=cleanMk(s).match(/^(сторінка|страница|стор\.?|стр\.?|page|p\.)\s*(\d+)$/i);if(pm){pg=pm[2];continue}
   if(csv&&!/\t/.test(s))s=s.replace(/[,;]/,'\t');
-  const m=s.match(/^(.+?)(\t+)(.+)$/)||s.match(/^(.+?)(\s+[—–-]\s+)(.+)$/)||s.match(/^(.+?)(\s*[:=]\s+)(.+)$/);if(!m){bad.push(s);continue}
-  let a=cleanMk(m[1]),b=cleanMk(m[3]);if(!a||!b){bad.push(s);continue}if(lang==='he'){if(!HEB.test(a)&&HEB.test(b))[a,b]=[b,a];if(!HEB.test(a)){bad.push(s);continue}}
+  const m=s.match(/^(.+?)(\t+)(.+)$/)||s.match(/^(.+?)(\s+[—–-]\s+)(.+)$/)||s.match(/^(.+?)(\s*[:=]\s+)(.+)$/)||(lang!=='uk'&&(s.match(/^([^А-Яа-яЁёІіЇїЄєҐґ]*[^\sА-Яа-яЁёІіЇїЄєҐґ\d.,;:!?()"'«»-][^А-Яа-яЁёІіЇїЄєҐґ]*?)(\s+|\s*[,;.]\s*)([А-Яа-яЁёІіЇїЄєҐґ].*)$/)||s.match(/^([А-Яа-яЁёІіЇїЄєҐґ][^\u0590-\u05FFA-Za-z]*?)(\s+)([\u0590-\u05FFA-Za-z].*)$/)));if(!m){bad.push(s);continue}
+  let a=cleanMk(m[1]),b=cleanMk(m[3]);if(lang!=='uk'&&CYR.test(a)&&!CYR.test(b))[a,b]=[b,a];if(!a||!b){bad.push(s);continue}if(lang==='he'){if(!HEB.test(a)&&HEB.test(b))[a,b]=[b,a];if(!HEB.test(a)){bad.push(s);continue}}
   const k=norm(a),x=map.get(k);if(x){if(!x.tr.split('; ').includes(b))x.tr+='; '+b;if(pg&&!x.pg.split(', ').includes(pg))x.pg+=(x.pg?', ':'')+pg}else map.set(k,{w:a,tr:b,pg,emo:''})}
  return{rows:[...map.values()],bad}}
 function addWords(rows,lang,perDay,src){const t0=today(),have=new Map(S.lang.words.filter(w=>w.lang===lang).map(w=>[norm(w.w),w]));let n=0,m=0;
@@ -726,7 +727,7 @@ function resView(r){const L=r.L,st=rST(r.k),W=rWords(r),t0=today(),due=W.filter(
   <div class="row" style="margin:2px 0 8px"><button class="pill ${RB?'on':''}" data-a="rbTog">📋 Додати багато слів: текстом або файлом</button></div>
   ${RB?`<div class="rbulk"><textarea id="rb-t" dir="auto" placeholder="${L==='he'?'שלום - привіт&#10;ספר - книга':'apple - яблуко&#10;journey - подорож'}&#10;Сторінка 12&#10;brave: сміливий">${esc(RB.txt||'')}</textarea>
    <div class="row" style="margin-top:8px"><button class="btn sm" data-a="rbParse" data-id="${r.id}">Розпізнати</button><label class="pill" style="cursor:pointer">📄 Файл .txt / .csv / .docx<input type="file" accept=".txt,.csv,.tsv,.docx,text/plain" data-c="rbFile" data-id="${r.id}" style="display:none"></label></div>
-   <p class="hint" style="margin:6px 0 0">Один рядок — одне слово: «слово - переклад», «слово: переклад» або через Tab. Рядок «Сторінка 12» задає сторінку для слів нижче.</p>
+   <p class="hint" style="margin:6px 0 0">Один рядок — одне слово: «слово - переклад», «слово: переклад», через Tab або просто пробіл, якщо слово й переклад різними мовами (שלום привіт). Рядок «Сторінка 12» задає сторінку для слів нижче.</p>
    ${RB.rows?(()=>{const have=new Set(S.lang.words.filter(w=>w.lang===L).map(w=>norm(w.w))),nw=RB.rows.filter(x=>!have.has(norm(x.w))).length;return `<div class="rbprev"><b>${RB.name?esc(RB.name)+': ':''}знайдено ${RB.rows.length} ${pl(RB.rows.length,['слово','слова','слів'])}</b><span>нових ${nw}${RB.rows.length-nw?` · вже є в словнику ${RB.rows.length-nw} (привʼяжу до книги)`:''}${RB.bad.length?` · не розпізнано ${RB.bad.length}`:''}</span>
     <div class="rbl">${RB.rows.slice(0,12).map(x=>`<span dir="auto"><b>${esc(x.w)}</b> — ${esc(x.tr)}${x.pg?` <small>стор. ${esc(x.pg)}</small>`:''}</span>`).join('')}${RB.rows.length>12?`<span class="hint">і ще ${RB.rows.length-12}…</span>`:''}</div>
     ${RB.bad.length?`<p class="hint" style="margin:6px 0 0">Не розпізнано: ${RB.bad.slice(0,5).map(esc).join(' · ')}${RB.bad.length>5?' …':''}</p>`:''}
@@ -993,9 +994,9 @@ resFetch:async()=>{const u=v('rd-url').trim();if(!/^https?:\/\//i.test(u))return
 resFind:async()=>{const q=[v('rd-t'),v('rd-a')].join(' ').trim();if(!q)return toast('Напиши назву книги');RD.t=v('rd-t');RD.a=v('rd-a');RD.busy='find';render();RD.cands=await bookSearch(q);RD.busy='';render()},
 resPick:b=>{const c=RD.cands[+b.dataset.n];RD.img=c.img;if(!RD.t)RD.t=c.t;if(!RD.a)RD.a=c.a;if(!RD.url)RD.url=c.url;RD.cands=null;render()},
 resSave:()=>{const t=v('rd-t').trim();if(!t)return toast('Потрібна назва');const r={id:uid(),k:RK,L:S.lang.cur,t,a:v('rd-a').trim(),url:v('rd-url').trim(),img:RD.img||'',st:+v('rd-st')||0,notes:'',added:today()};
- S.res.items.unshift(r);bookSec(r);save('res');RD=null;RSEL=r.id;toast(r.k==='book'?'Книгу додано — і в розділ «Книги» теж':'Додано');render()},
+ S.res.items.unshift(r);bookSec(r);save('res');RD=null;RB=null;RSEL=r.id;toast(r.k==='book'?'Книгу додано — і в розділ «Книги» теж':'Додано');render()},
 resOpen:b=>{RSEL=b.dataset.id;RD=null;RB=null;DEL=null;FC.show=false;render();scrollTo({top:document.querySelector('.ltabs')?.offsetTop||0,behavior:'smooth'})},
-resBack:()=>{RSEL=null;RD=null;render()},
+resBack:()=>{RSEL=null;RD=null;RB=null;render()},
 resSt:b=>{const r=S.res.items.find(x=>x.id===b.dataset.id);r.st=+b.dataset.n;bookSec(r);save('res');render()},
 reEdit:b=>{RD={edit:b.dataset.id};render()},
 reCancel:()=>{RD=null;render()},
