@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мій кабінет</title>
+<meta name="claude:search" content="Особистий кабінет-журнал українською з бічним меню, пошуком і календарем місяця праворуч. Головна: журнальне привітання, котик-прогрес дня з балами, старт дня, головне на сьогодні, публікації тижня, круглий таймер фокусу, план з розділами і щоденною рутиною, слово дня, звички, підсумок. Є магазин нагород за бали, мови з вправами і словником, блог, здоров'я з циклом і власні розділи. Шавлієвий фон, білі картки, темно-зелені кнопки, серифні заголовки.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500;1,600&family=Marck+Script&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css"></head>
+<body>
+<div class="app">
+<aside class="side" id="side"></aside>
+<div>
+<div class="mtop">anastasiia<b>●</b></div>
+<div class="topbar">
+ <div class="sbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="search" placeholder="Пошук: слова, ідеї, задачі, тренування, проєкти" autocomplete="off" aria-label="Пошук"><div class="sres" id="sres"></div></div>
+ <div class="dpill" id="dpill"></div>
+ <button class="plus" data-a="qa" aria-label="Швидко додати"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+ <div id="qmenu"></div>
+</div>
+
+<main id="view"></main>
+</div>
+<aside class="rail" id="rail"></aside>
+</div>
+
+
+
+
+<div class="sheet" id="sheet"><div id="sheetin"></div></div>
+<nav class="bot" id="bot"></nav>
+<div class="modal" id="modal"><div id="modalin"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>
