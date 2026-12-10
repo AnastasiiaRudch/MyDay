@@ -368,6 +368,45 @@ function makeEx(){const L=S.lang.cur,txt=(S.lang.texts[L]||'').replace(/\s+/g,' 
   return{pre:[...ws.slice(0,i),m[1]].join(' ').trimEnd(),post:m[3]+' '+ws.slice(i+1).join(' '),ans:m[2],val:'',ok:null}}).filter(Boolean);
  const asm=sh(sents.filter(s=>{const n=s.split(' ').length;return n>=3&&n<=11})).slice(0,4).map(s=>{const ws=s.replace(/[.!?]+$/,'').split(' ');return{ws,order:sh(ws.map((_,i)=>i)),picked:[],ok:null}});
  EX={gaps,asm,lang:L}}
+
+/* ---------- імпорт словника з файлу ---------- */
+let IMP=null,IMPP=false,IMPL=null,IMPD=20;
+const HEB=/[֐-׿]/;
+async function readDocx(file){const buf=new Uint8Array(await file.arrayBuffer()),dv=new DataView(buf.buffer);let e=buf.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('zip');
+ const cnt=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const td=new TextDecoder();
+ for(let i=0;i<cnt;i++){if(dv.getUint32(p,true)!==0x02014b50)break;const meth=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true),name=td.decode(buf.subarray(p+46,p+46+nl));
+  if(name==='word/document.xml'){const st=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),data=buf.subarray(st,st+csz);if(meth===0)return td.decode(data);
+   return await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()}
+  p+=46+nl+xl+cl}
+ throw new Error('nodoc')}
+const unx=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+const docxLines=xml=>xml.split(/<\/w:p>/).map(s=>unx(s.replace(/<w:tab\/>/g,'\t').replace(/<w:br\/>/g,' ').replace(/<[^>]+>/g,'')));
+function parseLines(lines,lang,csv){let pg='';const map=new Map(),bad=[];
+ for(let s of lines){s=s.replace(/ /g,' ').trim();if(!s)continue;const pm=s.match(/^(сторінка|страница|стор\.?|стр\.?|page|p\.)\s*(\d+)$/i);if(pm){pg=pm[2];continue}
+  if(csv&&!/\t/.test(s))s=s.replace(/[,;]/,'\t');
+  const m=s.match(/^(.+?)(\t+|\s+[—–-]\s+|\s*[:=]\s+)(.+)$/);if(!m){bad.push(s);continue}
+  let a=m[1].trim(),b=m[3].trim();if(lang==='he'){if(!HEB.test(a)&&HEB.test(b))[a,b]=[b,a];if(!HEB.test(a)){bad.push(s);continue}}
+  const k=norm(a),x=map.get(k);if(x){if(!x.tr.split('; ').includes(b))x.tr+='; '+b;if(pg&&!x.pg.split(', ').includes(pg))x.pg+=(x.pg?', ':'')+pg}else map.set(k,{w:a,tr:b,pg,emo:''})}
+ return{rows:[...map.values()],bad}}
+function addWords(rows,lang,perDay){const t0=today(),have=new Map(S.lang.words.filter(w=>w.lang===lang).map(w=>[norm(w.w),w]));let n=0,m=0;
+ for(const x of rows){const ex=have.get(norm(x.w));if(ex){for(const part of x.tr.split('; '))if(!norm(ex.tr).includes(norm(part)))ex.tr+='; '+part;if(!ex.emo&&x.emo)ex.emo=x.emo;if(x.pg)ex.pg=x.pg;m++;continue}
+  const w={id:uid(),w:x.w,tr:x.tr,emo:x.emo||'',lang,box:0,next:addD(t0,Math.floor(n/Math.max(1,perDay))),added:t0};if(x.pg)w.pg=x.pg;S.lang.words.push(w);have.set(norm(x.w),w);n++}
+ return{n,m}}
+function impCard(L){const il=IMPL||L,known=new Set(S.lang.words.filter(w=>w.lang===(IMP?IMP.lang:il)).map(w=>norm(w.w)));
+ const nNew=IMP?IMP.rows.filter(r=>!known.has(norm(r.w))).length:0,heDone=(S.lang.imp||{}).he1;
+ return `<div class="card" id="imp"><div class="ch"><span class="eb"><i>(★)</i> Додати словник</span><span class="sp"></span><small>Word (.docx), .txt або .csv — кожен рядок «слово - переклад»</small></div>
+ <div class="row"><label class="btn" style="cursor:pointer">📄 Обрати файл<input type="file" accept=".docx,.txt,.csv,.tsv,text/plain" data-c="impFile" style="display:none"></label><span class="hint" style="margin:0">або</span><button class="pill ${IMPP?'on':''}" data-a="impPaste">вставити текст</button><span class="sp"></span>
+ <label class="hint" style="margin:0;display:flex;gap:6px;align-items:center">у словник <select data-c="impLang">${['en','he','uk'].map(k=>`<option value="${k}" ${il===k?'selected':''}>${LN[k]}</option>`).join('')}</select></label>
+ <label class="hint" style="margin:0;display:flex;gap:6px;align-items:center">нових карток на день <input type="number" class="in" min="1" max="500" value="${IMPD}" data-c="impDay" style="width:80px;min-height:38px;padding:4px 8px"></label></div>
+ ${IMPP?`<textarea id="impTxt" dir="auto" style="margin-top:10px" placeholder="שלום - привіт&#10;ספר - книга&#10;Сторінка 2&#10;מים - вода"></textarea><button class="btn sm" style="margin-top:8px" data-a="impParse">Розібрати текст</button>`:''}
+ ${IMP?`<div style="margin-top:14px;background:var(--soft);border-radius:18px;padding:14px"><p style="margin:0 0 8px"><b>${esc(IMP.name)}</b>: знайдено <b>${IMP.rows.length}</b> ${pl(IMP.rows.length,['слово','слова','слів'])} — ${nNew} нових${IMP.rows.length-nNew?`, ${IMP.rows.length-nNew} вже є у словнику (додам їм нові значення)`:''}${IMP.bad.length?`; пропущено ${IMP.bad.length} ${pl(IMP.bad.length,['рядок','рядки','рядків'])} без «слово - переклад»`:''}.</p>
+  <div class="scroll"><table class="roles"><thead><tr><th>Слово</th><th>Переклад</th><th>Стор.</th></tr></thead><tbody>${IMP.rows.slice(0,6).map(r=>`<tr><td dir="auto"><b>${esc(r.w)}</b></td><td>${esc(r.tr)}</td><td>${esc(r.pg)}</td></tr>`).join('')}</tbody></table></div>
+  ${IMP.rows.length>6?`<p class="hint">…і ще ${IMP.rows.length-6}</p>`:''}
+  ${IMP.bad.length?`<details style="margin-top:6px"><summary class="hint" style="cursor:pointer">Пропущені рядки</summary><ul class="hint">${IMP.bad.slice(0,30).map(b=>`<li dir="auto">${esc(b)}</li>`).join('')}${IMP.bad.length>30?`<li>…ще ${IMP.bad.length-30}</li>`:''}</ul></details>`:''}
+  <div class="row" style="margin-top:10px"><button class="btn" data-a="impGo" ${IMP.rows.length?'':'disabled'}>Додати в «${LN[IMP.lang]}»</button><button class="pill" data-a="impCancel">Скасувати</button></div>
+  <p class="hint">Слова додаються так, як написані у файлі — сам кабінет не перекладає.</p></div>`:''}
+ ${L==='he'?`<p class="hint" style="margin-top:14px">Вбудований словник з твого конспекту — 1 283 слова з українським перекладом (файл <code>data/hebrew.json</code> у проєкті, зроблений з «Hebrew_Russian_vocabulary.docx»). ${heDone?'Вже доданий.':''} <button class="mini" data-a="heImport">${heDone?'Додати ще раз / оновити':'Додати'}</button></p>`:''}</div>`}
+
 function pLang(){const L=S.lang.cur,W=S.lang.words,LW=W.filter(w=>w.lang===L),t0=today(),due=LW.filter(w=>(w.next||'')<=t0),K=known(L),rtl=L==='he'?'rtl':'auto';
  const fresh=LW.filter(w=>(w.added||'')>=addD(t0,-6)).length;
  if(EX&&EX.lang!==L)EX=null;const txt=S.lang.texts[L]||'';
@@ -375,7 +414,7 @@ function pLang(){const L=S.lang.cur,W=S.lang.words,LW=W.filter(w=>w.lang===L),t0
  const card=due[0];const dq=norm(DQ);const found=LW.filter(w=>!dq||norm(w.w).includes(dq)||norm(w.tr).includes(dq)||(w.pg&&('стор. '+w.pg).includes(dq))).slice().reverse(),shown=found.slice(0,DLIM);
  return hero('<i>(04)</i> Проєкт','Мови','Англійська, іврит, українська: текст → вправи, словник і картки',[[LW.length,'слів у словнику'],[due.length,'на повторення'],[fresh,'нових за тиждень']])
  +`<div class="tabs">${['en','he','uk'].map(k=>`<button class="${k===L?'on':''}" data-a="lang" data-l="${k}">${LN[k]}</button>`).join('')}</div>
- ${L==='he'&&!(S.lang.imp||{}).he1?`<div class="card" style="background:linear-gradient(118deg,color-mix(in srgb,var(--lime) 30%,var(--card)),var(--cream))"><div class="ch"><span class="eb"><i>(★)</i> Словник з твого конспекту</span></div><p style="margin:0 0 6px;font-size:17px"><b>1 283 слова й вирази</b> (1 426 записів, сторінки 1–121), переклад українською, ${'з емодзі там, де є картинка'}.</p><p class="hint" style="margin:0 0 12px">Однакові слова з кількох сторінок об'єднані, усі значення збережені. На картки слова приходитимуть по ${HE_PER_DAY} на день, у порядку конспекту.</p><button class="btn" data-a="heImport">Додати в мій словник</button></div>`:''}<div class="card"><div class="ch"><span class="eb"><i>(01)</i> Текст → вправи</span></div><textarea data-i="ltext" dir="${rtl}" placeholder="Встав будь-який текст: пісню, статтю, діалог…">${esc(txt)}</textarea>
+ ${impCard(L)}<div class="card"><div class="ch"><span class="eb"><i>(01)</i> Текст → вправи</span></div><textarea data-i="ltext" dir="${rtl}" placeholder="Встав будь-який текст: пісню, статтю, діалог…">${esc(txt)}</textarea>
   <div class="row" style="margin-top:10px"><button class="btn" data-a="mkex">${EX?'Нові вправи':'Зробити вправи'}</button><span class="hint" style="margin:0"><span class="w new">нове слово</span> — натисни, щоб додати у словник · <span class="w kn">вже знаю</span></span></div>
   ${txt.trim()?`<div class="txt" dir="${rtl}">${hl}</div>`:''}
   ${EX?`<div class="g3" style="margin-top:8px;gap:24px">
@@ -662,9 +701,11 @@ unpick:b=>{const a=EX.asm[+b.dataset.n];a.picked.splice(+b.dataset.j,1);a.ok=nul
 chkasm:()=>{EX.asm.forEach(a=>a.ok=a.picked.map(i=>a.ws[i]).join(' ')===a.ws.join(' '));toast(`${EX.asm.filter(a=>a.ok).length} з ${EX.asm.length} зібрано`);render()},
 pick:b=>{PRE.w=b.dataset.w;render();const tr=document.getElementById('ntr');tr.scrollIntoView({behavior:'smooth',block:'center'});tr.focus()},
 emo:b=>{document.getElementById('nem').value=b.dataset.e},
-heImport:async b=>{b.disabled=true;b.textContent='Додаю…';try{const r=await fetch('data/hebrew.json');if(!r.ok)throw 0;const list=await r.json();const t0=today(),have=new Map(S.lang.words.filter(w=>w.lang==='he').map(w=>[norm(w.w),w]));let n=0,m=0,k=0;
- for(const x of list){const ex=have.get(norm(x.w));if(ex){if(!norm(ex.tr).includes(norm(x.tr)))ex.tr=ex.tr+'; '+x.tr;if(!ex.emo&&x.emo)ex.emo=x.emo;ex.pg=x.pg;m++;continue}S.lang.words.push({id:uid(),w:x.w,tr:x.tr,emo:x.emo||'',lang:'he',box:0,next:addD(t0,Math.floor(k/HE_PER_DAY)),added:t0,pg:x.pg});k++;n++}
- S.lang.imp={...(S.lang.imp||{}),he1:true};S.lang.cur='he';save('lang');toast(`Додано ${n} слів${m?`, ще ${m} об'єднано з наявними`:''}`);renderAll()}catch{b.disabled=false;b.textContent='Додати в мій словник';toast('Не вдалося завантажити словник — спробуй ще раз')}},
+heImport:async b=>{b.disabled=true;b.textContent='Додаю…';try{const r=await fetch('data/hebrew.json',{cache:'no-store'});if(!r.ok)throw 0;const list=await r.json();const{n,m}=addWords(list,'he',IMPD);S.lang.imp={...(S.lang.imp||{}),he1:true};S.lang.cur='he';save('lang');toast(`Додано ${n} слів${m?`, оновлено ${m}`:''}`);renderAll()}catch{b.disabled=false;toast('Не вдалося завантажити вбудований словник')}},
+impPaste:()=>{IMPP=!IMPP;render();if(IMPP)setTimeout(()=>document.getElementById('impTxt')?.focus(),30)},
+impParse:()=>{const t=v('impTxt');if(!t.trim())return toast('Встав текст');const lang=IMPL||S.lang.cur,r=parseLines(t.split(/\r?\n/),lang,false);IMP={...r,lang,name:'Вставлений текст'};IMPP=false;render()},
+impCancel:()=>{IMP=null;render()},
+impGo:()=>{if(!IMP)return;const{n,m}=addWords(IMP.rows,IMP.lang,IMPD);S.lang.cur=IMP.lang;save('lang');toast(`Додано ${n} ${pl(n,['слово','слова','слів'])}${m?`, оновлено ${m}`:''}`);IMP=null;renderAll()},
 dmore:()=>{DLIM+=300;render()},
 addWord:()=>{const w=v('nw').trim(),tr=v('ntr').trim(),emo=v('nem').trim();
  if(!w||!tr)return toast('Потрібні слово і переклад');S.lang.words.push({id:uid(),w,tr,emo,lang:S.lang.cur,box:0,next:today(),added:today()});PRE.w='';save('lang');toast('Додано в словник');renderAll()},
@@ -699,6 +740,10 @@ newSec:()=>{const n=v('ns-n').trim();if(!n)return toast('Дай розділу �
  S.sec.list.push(s);save('sec');location.hash='s-'+s.id}
 };
 const C={
+impFile:async i=>{const f=i.files&&i.files[0];if(!f)return;const lang=IMPL||S.lang.cur;try{let lines;if(/\.docx$/i.test(f.name))lines=docxLines(await readDocx(f));else if(/\.doc$/i.test(f.name)){toast('Старий формат .doc не читається — збережи як .docx');return}else lines=(await f.text()).split(/\r?\n/);
+ const r=parseLines(lines,lang,/\.(csv)$/i.test(f.name));IMP={...r,lang,name:f.name};render();setTimeout(()=>document.getElementById('imp')?.scrollIntoView({behavior:'smooth',block:'start'}),30)}catch(e){toast('Не вдалося прочитати файл — спробуй .docx або .txt')}i.value=''},
+impLang:i=>{IMPL=i.value;if(IMP){IMP.lang=i.value}render()},
+impDay:i=>{IMPD=Math.max(1,Math.min(500,+i.value||20))},
 pathDaily:i=>{S.set.path={id:curPath().id,mode:i.checked?'daily':'fixed'};save('set');render()},
 colPick:i=>{const p=editPal();if(!p)return;p.colors[+i.dataset.n]=i.value;afterPal(p)},
 colHex:i=>{const p=editPal();if(!p)return;let val=i.value.trim();if(!val.startsWith('#'))val='#'+val;if(!/^#[0-9a-f]{6}$/i.test(val)){toast('Код кольору — 6 символів, напр. #c33149');return render()}p.colors[+i.dataset.n]=val.toLowerCase();afterPal(p)},
