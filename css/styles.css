@@ -594,3 +594,12 @@ ol.ex{padding-left:1.3em;margin:0;display:grid;gap:12px;line-height:2.1}
 .rbl{display:grid;gap:2px;margin-top:6px;font-size:14px;max-height:220px;overflow:auto}
 .rbl small{color:var(--mut)}
 .rform .row .in{flex:1 1 220px;min-width:0}
+
+.rqs{display:grid;gap:10px;margin-top:12px}
+.rq{background:var(--soft);border-radius:18px;padding:12px 14px}
+.rq.ok{background:color-mix(in srgb,var(--lime) 22%,var(--card))}
+.rqh{display:flex;gap:10px;align-items:flex-start}.rqh b{flex:1;font-size:15px;line-height:1.35;overflow-wrap:anywhere;padding-top:3px}
+.rqn{flex:none;width:26px;height:26px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:12px;font-weight:800;color:var(--prit)}
+.rqa{margin:8px 0 0 36px;padding:10px 12px;background:var(--card);border-radius:12px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.rqb{margin:8px 0 0 36px;gap:6px}.rqb .pill{font-size:13px}.rqb .pill.on{background:var(--pri);color:var(--onpri);border-color:transparent}
+@media(max-width:860px){.rqa,.rqb{margin-left:0}}

@@ -711,6 +711,20 @@ function pRes(L){const R=S.res,items=R.items.filter(r=>r.L===L);
  ${kItems.map(r=>{const n=rWords(r).length;return `<button class="rcard" data-a="resOpen" data-id="${r.id}">${resCover(r,'rcov')}<b>${esc(r.t)}</b>${r.a?`<small>${esc(r.a)}</small>`:''}<span class="rmeta"><em class="rst s${r.st}">${st[r.st]}</em>${n?`<em>${n} ${pl(n,['слово','слова','слів'])}</em>`:''}</span></button>`}).join('')}</div>
  ${!kItems.length&&!RD?`<p class="hint">Тут будуть ${esc(rKind(RK).n.toLowerCase())} мовою «${LN[L]}». Слова з них потрапляють у словник як додаткові — вони не змішуються з основними картками, поки ти сама їх туди не перенесеш.</p>`:''}
  ${R.kinds.find(k=>k.id===RK)&&!['book','art','vid','pod'].includes(RK)?`<div class="row" style="justify-content:flex-end">${DEL==='rk:'+RK?`<button class="btn acc sm" data-a="rkDel">Так, видалити підрозділ і його ресурси</button>`:`<button class="btn gh sm" data-a="rkDel">Видалити підрозділ</button>`}</div>`:''}`}
+
+let RQW=null,RQE=null;
+function resQs(r){const Q=r.qs||[],done=Q.filter(x=>x.said||x.a).length,dir=r.L==='he'?'rtl':'auto';
+ return `<div class="card"><div class="ch"><span class="eb"><i>(03)</i> Питання</span><span class="sp"></span><span class="cnt">${done}/${Q.length}</span></div>
+ <textarea id="rq-n" dir="auto" style="min-height:64px" placeholder="Нове питання… Кілька — кожне з нового рядка"></textarea><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn sm" data-a="rqAdd" data-id="${r.id}">Додати питання</button></div>
+ <div class="rqs">${Q.map((x,i)=>{const ed=RQE===x.id,wr=RQW===x.id;return `<div class="rq ${x.said||x.a?'ok':''}">
+  <div class="rqh"><span class="rqn">${i+1}</span>${ed?`<textarea id="rq-e" dir="auto" style="min-height:60px;flex:1">${esc(x.q)}</textarea>`:`<b dir="auto">${esc(x.q)}</b>`}
+  ${ed?`<button class="btn sm" data-a="rqEsave" data-id="${r.id}" data-q="${x.id}">✓</button>`:`<button class="ic" data-a="rqEdit" data-q="${x.id}" aria-label="Змінити питання">✎</button>${DEL==='rq:'+x.id?`<button class="btn acc sm" data-a="rqDel" data-id="${r.id}" data-q="${x.id}">Видалити?</button>`:`<button class="ic" data-a="rqDel" data-id="${r.id}" data-q="${x.id}" aria-label="Видалити питання">×</button>`}`}</div>
+  ${x.a&&!wr?`<p class="rqa" dir="auto">${esc(x.a)}</p>`:''}
+  ${wr?`<textarea id="rq-a" dir="${dir}" style="min-height:110px;margin-top:8px" placeholder="Твоя відповідь…">${esc(x.a||'')}</textarea><div class="row" style="margin-top:8px"><button class="btn sm" data-a="rqAsave" data-id="${r.id}" data-q="${x.id}">Зберегти відповідь</button><button class="btn gh sm" data-a="rqAcancel">Скасувати</button></div>`
+  :`<div class="row rqb"><button class="pill ${x.said?'on':''}" data-a="rqSaid" data-id="${r.id}" data-q="${x.id}">${x.said?'🗣 Розповіла ✓':'🗣 Розповім вголос'}</button><button class="pill ${x.a?'on':''}" data-a="rqWrite" data-q="${x.id}">${x.a?'✍️ Змінити відповідь':'✍️ Написати відповідь'}</button>${x.said||x.a?`<span class="hint" style="margin:0">${x.said?'вголос '+fmtD(x.said):''}${x.said&&x.ad?' · ':''}${x.ad?'письмово '+fmtD(x.ad):''}</span>`:''}</div>`}
+ </div>`}).join('')||'<p class="empty">Додай питання до цього ресурсу — а потім відповідай на них вголос або письмово.</p>'}</div>
+ ${Q.length&&done?`<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn gh sm" data-a="rqReset" data-id="${r.id}">↺ Пройти питання знову</button></div>`:''}</div>`}
+const fmtD=d=>{const[y,m,dd]=d.split('-');return `${+dd}.${m}`};
 function resView(r){const L=r.L,st=rST(r.k),W=rWords(r),t0=today(),due=W.filter(w=>!MW(w)&&(w.next||'')<=t0),c=due[0],rtl=L==='he'?'rtl':'auto',ex=W.filter(w=>!MW(w)).length;
  return `<div class="row" style="margin-bottom:12px"><button class="pill" data-a="resBack">${svg('l')} ${esc(rKind(r.k).n)}</button></div>
  <div class="rview"><div class="rcol"><div class="card rhead">${resCover(r,'rbig')}
@@ -740,7 +754,7 @@ function resView(r){const L=r.L,st=rST(r.k),W=rWords(r),t0=today(),due=W.filter(
  <div class="rcol"><div class="card"><div class="ch"><span class="eb"><i>(01)</i> Картки з ${r.k==='book'?'книги':'ресурсу'}</span><span class="sp"></span><span class="cnt">${due.length} сьогодні</span></div>
   ${c?`<div class="fc" data-a="flip"><div><div class="e">${esc(c.emo||'✨')}</div><b dir="auto">${esc(ww(c))}</b>${FC.show?`<p>${esc(c.tr)}</p>`:'<p class="hint">натисни, щоб побачити переклад</p>'}</div></div>
   <div class="row" style="margin-top:12px;justify-content:center"><button class="spk" data-a="say" data-w="${esc(ww(c))}" data-l="${c.lang}" aria-label="Озвучити">${SPK}</button><button class="btn acc" data-a="fcAns" data-n="0" data-id="${c.id}">Не знаю</button><button class="btn" data-a="fcAns" data-n="1" data-id="${c.id}">Знаю</button></div>
-  <p class="hint" style="text-align:center">Окремий набір: ці слова не потрапляють у щоденні картки, поки не перенесеш їх в основні.</p>`:`<p class="empty">${ex?'На сьогодні все повторено ✓':'Додай незнайомі слова — тут зʼявляться картки саме з них.'}</p>`}</div></div></div>`}
+  <p class="hint" style="text-align:center">Окремий набір: ці слова не потрапляють у щоденні картки, поки не перенесеш їх в основні.</p>`:`<p class="empty">${ex?'На сьогодні все повторено ✓':'Додай незнайомі слова — тут зʼявляться картки саме з них.'}</p>`}</div>${resQs(r)}</div></div>`}
 /* ---------- БЛОГ ---------- */
 let BM=today().slice(0,7),BD=today();
 function pBlog(){const t0=today(),[y,m]=BM.split('-').map(Number);
@@ -995,7 +1009,7 @@ resFind:async()=>{const q=[v('rd-t'),v('rd-a')].join(' ').trim();if(!q)return to
 resPick:b=>{const c=RD.cands[+b.dataset.n];RD.img=c.img;if(!RD.t)RD.t=c.t;if(!RD.a)RD.a=c.a;if(!RD.url)RD.url=c.url;RD.cands=null;render()},
 resSave:()=>{const t=v('rd-t').trim();if(!t)return toast('Потрібна назва');const r={id:uid(),k:RK,L:S.lang.cur,t,a:v('rd-a').trim(),url:v('rd-url').trim(),img:RD.img||'',st:+v('rd-st')||0,notes:'',added:today()};
  S.res.items.unshift(r);bookSec(r);save('res');RD=null;RB=null;RSEL=r.id;toast(r.k==='book'?'Книгу додано — і в розділ «Книги» теж':'Додано');render()},
-resOpen:b=>{RSEL=b.dataset.id;RD=null;RB=null;DEL=null;FC.show=false;render();scrollTo({top:document.querySelector('.ltabs')?.offsetTop||0,behavior:'smooth'})},
+resOpen:b=>{RSEL=b.dataset.id;RD=null;RB=null;RQW=null;RQE=null;DEL=null;FC.show=false;render();scrollTo({top:document.querySelector('.ltabs')?.offsetTop||0,behavior:'smooth'})},
 resBack:()=>{RSEL=null;RD=null;RB=null;render()},
 resSt:b=>{const r=S.res.items.find(x=>x.id===b.dataset.id);r.st=+b.dataset.n;bookSec(r);save('res');render()},
 reEdit:b=>{RD={edit:b.dataset.id};render()},
@@ -1010,6 +1024,15 @@ rwAdd:async b=>{const id=b.dataset.id,r=S.res.items.find(x=>x.id===id),w=v('rw-w
  else{const o={id:uid(),w,tr,emo:pickEmo(tr),lang:r.L,box:0,next:today(),added:today(),src:id};if(pg)o.pg=pg;S.lang.words.push(o);if(r.L==='he')heEnrich();toast('Додано у слова з «'+r.t+'»')}
  save('lang');render();setTimeout(()=>document.getElementById('rw-w')?.focus(),30)},
 
+rqAdd:b=>{const r=S.res.items.find(x=>x.id===b.dataset.id),ls=v('rq-n').split(/\r?\n/).map(s=>cleanLine(s.trim())).map(s=>cleanMk(s)).filter(Boolean);if(!ls.length)return toast('Напиши питання');r.qs=r.qs||[];for(const q of ls)r.qs.push({id:uid(),q});save('res');render();setTimeout(()=>document.getElementById('rq-n')?.focus(),30)},
+rqEdit:b=>{RQE=b.dataset.q;RQW=null;render();setTimeout(()=>document.getElementById('rq-e')?.focus(),30)},
+rqEsave:b=>{const r=S.res.items.find(x=>x.id===b.dataset.id),x=r.qs.find(q=>q.id===b.dataset.q),t=v('rq-e').trim();if(t)x.q=t;RQE=null;save('res');render()},
+rqDel:b=>{const k='rq:'+b.dataset.q;if(DEL!==k){DEL=k;return render()}DEL=null;const r=S.res.items.find(x=>x.id===b.dataset.id);r.qs=r.qs.filter(q=>q.id!==b.dataset.q);save('res');render()},
+rqSaid:b=>{const r=S.res.items.find(x=>x.id===b.dataset.id),x=r.qs.find(q=>q.id===b.dataset.q);x.said=x.said?null:today();save('res');if(x.said)toast('Молодець! Відповідь вголос зараховано 🗣');render()},
+rqWrite:b=>{RQW=b.dataset.q;RQE=null;render();setTimeout(()=>document.getElementById('rq-a')?.focus(),30)},
+rqAsave:b=>{const r=S.res.items.find(x=>x.id===b.dataset.id),x=r.qs.find(q=>q.id===b.dataset.q),t=v('rq-a').trim();x.a=t;x.ad=t?today():null;RQW=null;save('res');if(t)toast('Відповідь збережено ✍️');render()},
+rqAcancel:()=>{RQW=null;render()},
+rqReset:b=>{const r=S.res.items.find(x=>x.id===b.dataset.id);for(const x of r.qs){x.said=null}save('res');toast('Позначки «розповіла» скинуто — письмові відповіді лишились');render()},
 rbTog:()=>{RB=RB?null:{};render();if(RB)setTimeout(()=>document.getElementById('rb-t')?.focus(),30)},
 rbParse:b=>{const t=v('rb-t'),r=S.res.items.find(x=>x.id===b.dataset.id);if(!t.trim())return toast('Встав слова в поле');RB={txt:t,...parseLines(t.split(/\r?\n/),r.L,false)};render()},
 rbAdd:async b=>{const r=S.res.items.find(x=>x.id===b.dataset.id);if(!RB||!RB.rows)return;await loadEmo();if(r.L==='he')await loadHeb();const res=addWords(RB.rows,r.L,1e9,r.id);if(r.L==='he')heEnrich();save('lang');RB=null;toast(`Додано ${res.n} ${pl(res.n,['слово','слова','слів'])}${res.m?`, ще ${res.m} вже були в словнику`:''}`);render()},
