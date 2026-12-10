@@ -100,7 +100,7 @@ function prune(){const lim=addD(today(),-400);for(const o of [S.day.days,S.day.f
 function save(k){fromSeed.delete(k);if(k==='day')prune();try{localStorage.setItem('kab:'+k,JSON.stringify(S[k]));localStorage.setItem('kab:t:'+k,String(Date.now()))}catch{}
  if(DB.ready){clearTimeout(DB.t[k]);DB.t[k]=setTimeout(()=>push(k),700)}else dirty.add(k)}
 async function push(k){if(DB.busy[k]){DB.again[k]=true;return}DB.busy[k]=true;
- try{const t=Date.now();DB.sent[k]=t;await DB.col.doc(k).set({v:JSON.stringify(S[k]),t});setSync(1)}catch{setSync(0)}
+ try{const t=Date.now();DB.sent[k]=t;await DB.col.doc(k).set({v:JSON.stringify(S[k]),t});try{localStorage.setItem('kab:t:'+k,String(t))}catch{}setSync(1)}catch{setSync(0)}
  DB.busy[k]=false;if(DB.again[k]){DB.again[k]=false;push(k)}}
 let SYNC=0;function setSync(ok){SYNC=ok;const e=$('#syncbox');if(e){e.className='sync'+(ok?' ok':'');e.lastChild.textContent=syncText()}}
 const syncText=()=>FBH?(FB.user?(SYNC?`Синхронізовано · ${FB.user.email||''}`:'Синхронізую…'):'Збережено лише в цьому браузері'):(SYNC?'Все збережено в хмарі, доступно з будь-якого пристрою':'Збережено в цьому браузері');
@@ -115,15 +115,33 @@ async function initFB(){try{const v='10.14.1',b=`https://www.gstatic.com/firebas
   FB.auth.onAuthStateChanged(u=>{FB.user=u;if(u)fbConnect(u);else{fbStop();setSync(0);renderAll()}})}
  catch(e){FB.err='Не вдалося завантажити Firebase';setSync(0)}}
 function fbStop(){FB.unsub.forEach(f=>{try{f()}catch{}});FB.unsub=[];DB.ready=false;DB.col=null}
+const byKey=(arr,kf)=>{const m=new Map();(arr||[]).forEach(x=>m.set(kf(x),x));return m};
+function wScore(w){return (w.h||[]).length*100+(w.box||0)*10+(w.nq?2:0)+(w.emo?1:0)}
+function mergeData(k,a,b){// a — локальні, b — з хмари; об'єднання без втрат
+ try{if(k==='lang'){const m=byKey(b.words,w=>w.lang+'|'+norm(w.w));for(const w of a.words||[]){const key=w.lang+'|'+norm(w.w),o=m.get(key);if(!o||wScore(w)>wScore(o))m.set(key,w)}
+   const texts={...(a.texts||{})};for(const l in (b.texts||{}))if(b.texts[l])texts[l]=b.texts[l];const imp={...(a.imp||{})};for(const x in (b.imp||{}))imp[x]=imp[x]||b.imp[x];
+   return{...a,...b,words:[...m.values()],texts,imp}}
+  if(k==='habits'){const list=[...byKey([...(b.list||[]),...(a.list||[])],h=>h.id).values()],log={...(b.log||{})};for(const d in (a.log||{}))log[d]=[...new Set([...(log[d]||[]),...a.log[d]])];return{...a,...b,list,log}}
+  if(k==='day'){const days={...(b.days||{})};for(const d in (a.days||{})){const x=a.days[d],y=days[d];if(!y){days[d]=x;continue}
+    const tm=byKey(y.tasks,t=>t.id);(x.tasks||[]).forEach(t=>{const o=tm.get(t.id);if(!o||(t.done&&!o.done))tm.set(t.id,t)});
+    days[d]={...x,...y,main:y.main||x.main,mainDone:y.mainDone||x.mainDone,win:y.win||x.win,energy:y.energy||x.energy,mood:y.mood||x.mood,tasks:[...tm.values()],rdone:[...new Set([...(y.rdone||[]),...(x.rdone||[])])]}}
+   const focus={...(b.focus||{})};for(const d in (a.focus||{})){const f={...(focus[d]||{})};for(const s in a.focus[d])f[s]=Math.max(f[s]||0,a.focus[d][s]);focus[d]=f}
+   const log={...(b.log||{})};for(const d in (a.log||{}))log[d]=[...byKey([...(log[d]||[]),...a.log[d]],l=>l.id).values()];
+   const routines=[...byKey([...(b.routines||[]),...(a.routines||[])],r=>r.id).values()];return{...a,...b,days,focus,log,routines}}}
+ catch{}return null}
 async function fbConnect(u){fbStop();setSync(0);renderAll();
  try{const col=FB.fs.collection('users').doc(u.uid).collection('data');const prevUid=localStorage.getItem('kab:uid'),mine=!prevUid||prevUid===u.uid;const toPush=[];
-  for(const k of KEYS){const s=await col.doc(k).get({source:'server'});const lt=mine?(+localStorage.getItem('kab:t:'+k)||0):0,rt=s.exists?(s.data().t||0):0;
-   if(s.exists&&rt>=lt){try{S[k]={...DEF[k](),...JSON.parse(s.data().v)};fromSeed.delete(k);localStorage.setItem('kab:'+k,JSON.stringify(S[k]));localStorage.setItem('kab:t:'+k,String(rt))}catch{}}
-   else if(lt>0)toPush.push(k)}
+  for(const k of KEYS){const s=await col.doc(k).get({source:'server'});const hasLocal=mine&&!fromSeed.has(k)&&localStorage.getItem('kab:'+k)!==null;
+   const lt=hasLocal?(+localStorage.getItem('kab:t:'+k)||1):0,rt=s.exists?(s.data().t||0):0;
+   if(s.exists){let R;try{R={...DEF[k](),...JSON.parse(s.data().v)}}catch{continue}
+    const M=hasLocal?mergeData(k,S[k],R):null;
+    if(M){S[k]=M;if(JSON.stringify(M)!==JSON.stringify(R))toPush.push(k)}else if(rt>=lt||!hasLocal){S[k]=R}else{toPush.push(k);continue}
+    fromSeed.delete(k);localStorage.setItem('kab:'+k,JSON.stringify(S[k]));localStorage.setItem('kab:t:'+k,String(Math.max(rt,lt)))}
+   else if(hasLocal)toPush.push(k)}
   localStorage.setItem('kab:uid',u.uid);DB.col=col;DB.ready=true;migrate();applyTheme();toPush.forEach(push);dirty.clear();
   for(const k of KEYS)FB.unsub.push(col.doc(k).onSnapshot(s=>{if(!s.exists||s.metadata.hasPendingWrites)return;const d=s.data();if(!d||d.t===DB.sent[k]||d.t<=(+localStorage.getItem('kab:t:'+k)||0))return;
    try{S[k]={...DEF[k](),...JSON.parse(d.v)};localStorage.setItem('kab:'+k,JSON.stringify(S[k]));localStorage.setItem('kab:t:'+k,String(d.t));if(k==='set')applyTheme();fbRender()}catch{}}));
-  setSync(1);renderAll();toast('Синхронізацію увімкнено')}
+  setSync(1);renderAll();toast(toPush.length?'Синхронізовано — дані з цього пристрою додано в хмару':'Синхронізовано')}
  catch(e){FB.err='Немає доступу до бази — перевір правила Firestore';setSync(0);renderAll()}}
 function fbRender(){const a=document.activeElement;if(a&&a.matches('input,textarea,select')){FB.pendingRender=true;return}renderAll()}
 document.addEventListener('focusout',()=>{if(FB.pendingRender){FB.pendingRender=false;setTimeout(()=>{const a=document.activeElement;if(!a||!a.matches('input,textarea,select'))renderAll();else FB.pendingRender=true},50)}});
