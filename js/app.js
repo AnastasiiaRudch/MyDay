@@ -38,7 +38,7 @@ const SC=['var(--pri)','var(--acc)','var(--lime)','var(--tan)','var(--red)','var
 const KEYS=['day','week','habits','lang','blog','health','sec','rew','set'];
 const DEF={day:()=>({days:{},focus:{},log:{},routines:[]}),week:()=>({goals:{}}),habits:()=>({list:[],log:{}}),
 lang:()=>({words:[],texts:{en:'',he:'',uk:''},cur:'en'}),blog:()=>({plan:{},ideas:[],posts:{}}),
-health:()=>({work:{},water:{},meals:{},cycle:{starts:[],len:28,per:5},sym:{},goal:8}),sec:()=>({list:[]}),rew:()=>({items:[],goal:'',spent:0}),set:()=>({active:'christmas',custom:[],name:{greet:'Анастасіє',journal:'Анастасії',logo:'anastasiia'}})};
+health:()=>({work:{},water:{},meals:{},cycle:{starts:[],len:28,per:5},sym:{},goal:8}),sec:()=>({list:[]}),rew:()=>({items:[],goal:'',spent:0}),set:()=>({active:'christmas',custom:[],path:{id:'cat',mode:'fixed'},name:{greet:'Анастасіє',journal:'Анастасії',logo:'anastasiia'}})};
 const T0=today(),W0=monday(T0);
 const t=(x,slot,o={})=>({id:uid(),t:x,slot,done:false,...o});
 const habLog={};for(let i=1;i<14;i++){const d=addD(T0,-i),a=[];if(i%5)a.push('h1');if(i<9||i%3==0)a.push('h2');if(i%2)a.push('h3');habLog[d]=a}
@@ -163,11 +163,52 @@ let MUSIC=null;function music(){try{if(MUSIC){MUSIC.close();MUSIC=null;return}co
 let PD=today(),START_OPEN=false,OPEN=new Set(['lang']),MYV='list',FT='w',WT='d',MAN=false,SE=null,PW=monday(today());
 const CAT=s=>`<svg class="kit" viewBox="0 0 84 66" aria-hidden="true"><path d="M16 58c-8 0-11-6-7-10 3-3 7-1 6-6" fill="none" style="stroke:var(--tan)" stroke-width="5" stroke-linecap="round"/><ellipse cx="40" cy="46" rx="25" ry="17" style="fill:var(--tan)"/><ellipse cx="45" cy="51" rx="12" ry="9" style="fill:var(--cream)"/><circle cx="57" cy="28" r="15" style="fill:var(--tan)"/><path d="M45 20l2-13 9 9zM60 16l10-8 1 13z" style="fill:var(--tan)"/><path d="M47 17l1.4-6 4 4zM63 13.5l5-3.6.4 5.6z" style="fill:var(--cream)"/>${s?'<path d="M50 28q2.5 2.5 5 0M60 28q2.5 2.5 5 0" style="stroke:var(--pri)" stroke-width="1.8" fill="none" stroke-linecap="round"/>':'<circle cx="52" cy="27" r="2.4" style="fill:var(--pri)"/><circle cx="62" cy="27" r="2.4" style="fill:var(--pri)"/>'}<path d="M55.5 32.5h3l-1.5 2z" style="fill:var(--acc)"/><path d="M48 33h-6M48 35l-5 2M66 33h6M66 35l5 2" style="stroke:var(--red)" stroke-width=".9"/></svg>`;
 const YARN='<svg class="yarn" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" style="fill:var(--acc)"/><path d="M8 13q12 6 24 0M6 20q14 8 28 0M8 27q12 6 24 0M14 7q-4 13 2 27M25 6q6 14 0 28" style="stroke:var(--red)" stroke-width="1.6" fill="none"/><path d="M33 28q6 5 2 11" style="stroke:var(--acc)" stroke-width="2" fill="none"/></svg>';
+
+/* ---------- шлях дня: хто йде до цілі ---------- */
+const f=v=>`style="fill:var(--${v})"`,sk=(v,w=2)=>`style="fill:none;stroke:var(--${v});stroke-width:${w};stroke-linecap:round;stroke-linejoin:round"`;
+const WH='style="fill:#fff;stroke:var(--line);stroke-width:1.5"';
+const zz=s=>s?`<text x="4" y="14" font-size="12" font-weight="800" ${f('mut')}>z z</text>`:'';
+const eyes=(a,b,y,s)=>s?`<path d="M${a-2} ${y}h4M${b-2} ${y}h4" ${sk('ink',1.6)}/>`:`<circle cx="${a}" cy="${y}" r="1.9" ${f('ink')}/><circle cx="${b}" cy="${y}" r="1.9" ${f('ink')}/>`;
+const T=(s,body)=>`<svg class="kit" viewBox="0 0 84 66" aria-hidden="true">${body}${zz(s)}</svg>`;
+const G=body=>`<svg class="yarn" viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`;
+const PATHS=[
+{id:'cat',name:'Котик і клубочок',t:s=>CAT(s),g:YARN,m:['котик ще спить… відміть першу задачу','котик прокинувся і йде до клубочка','вже близько — ще трохи!','клубочок у котика — день закрито']},
+{id:'ginger',name:'Пряничний чоловічок і будиночок',t:s=>T(s,`<path d="M22 36H58" ${sk('tan',10)}/><path d="M40 42L31 60M40 42L49 60" ${sk('tan',10)}/><ellipse cx="40" cy="40" rx="10" ry="12" ${f('tan')}/><circle cx="40" cy="17" r="11" ${f('tan')}/><path d="M24 33v6M56 33v6M28 57l6 2M52 57l-6 2" ${sk('cream',1.8)}/><circle cx="40" cy="36" r="2.2" ${f('acc')}/><circle cx="40" cy="44" r="2.2" ${f('acc')}/>${eyes(36,44,15,s)}<path d="M36 21q4 3 8 0" ${sk('cream',1.8)}/>`),
+ g:G(`<rect x="31" y="8" width="5" height="10" ${f('tan')}/><rect x="8" y="22" width="32" height="24" rx="2" ${f('tan')}/><path d="M3 24L24 6l21 18z" ${f('red')}/><path d="M5 24q3 3 6 0t6 0 6 0 6 0 6 0 6 0 6 0" ${sk('cream',2)}/><rect x="19" y="32" width="10" height="14" rx="5" ${f('acc')}/><rect x="11" y="27" width="6" height="6" rx="1" ${f('cream')}/><rect x="31" y="27" width="6" height="6" rx="1" ${f('cream')}/><circle cx="17" cy="17" r="1.7" ${f('lime')}/><circle cx="24" cy="12" r="1.7" ${f('cream')}/><circle cx="31" cy="18" r="1.7" ${f('lime')}/>`),
+ m:['чоловічок ще в печі… відміть першу задачу','чоловічок вибрався з печі й біжить додому','вже видно пряничний дах — ще трохи!','чоловічок удома — день закрито']},
+{id:'snow',name:'Сніговик і ялинка',t:s=>T(s,`<circle cx="40" cy="51" r="13" ${WH}/><circle cx="40" cy="31" r="10" ${WH}/><circle cx="40" cy="15" r="8" ${WH}/><rect x="30" y="7" width="20" height="3" rx="1.5" ${f('pri')}/><rect x="33" y="0" width="14" height="8" rx="1.5" ${f('pri')}/><path d="M32 23h16M46 23l3 7" ${sk('acc',4)}/><path d="M40 16l8 2-8 2z" ${f('red')}/>${eyes(37,43,13,s)}<circle cx="40" cy="31" r="1.6" ${f('tan')}/><circle cx="40" cy="36" r="1.6" ${f('tan')}/><path d="M30 30l-10-6M50 30l10-6" ${sk('tan',2)}/>`),
+ g:G(`<rect x="21" y="38" width="6" height="9" ${f('tan')}/><path d="M24 5L11 21h6L8 31h8L6 40h36l-10-9h8l-9-10h6z" ${f('pri')}/><path d="M24 1l2 4h4l-3 3 1 4-4-2-4 2 1-4-3-3h4z" ${f('acc')}/><circle cx="18" cy="27" r="1.8" ${f('red')}/><circle cx="30" cy="35" r="1.8" ${f('cream')}/><circle cx="28" cy="18" r="1.8" ${f('cream')}/><circle cx="16" cy="36" r="1.8" ${f('lime')}/>`),
+ m:['сніговик ще дрімає… відміть першу задачу','сніговик котиться до ялинки','ялинка вже поруч — ще трохи!','сніговик біля ялинки — день закрито']},
+{id:'bee',name:'Бджілка і квітка',t:s=>T(s,`<ellipse cx="34" cy="22" rx="8" ry="11" style="fill:#fff;opacity:.85;stroke:var(--line)"/><ellipse cx="44" cy="22" rx="8" ry="11" style="fill:#fff;opacity:.85;stroke:var(--line)"/><path d="M22 38h-6" ${sk('tan',3)}/><ellipse cx="40" cy="38" rx="17" ry="11" ${f('cream')}/><path d="M33 29v18M41 28v20M49 29v18" ${sk('tan',4)}/><circle cx="58" cy="36" r="8" ${f('tan')}/>${eyes(57,62,34,s)}<path d="M58 28l3-7M62 29l5-6" ${sk('tan',1.6)}/>`),
+ g:G(`<path d="M24 46V24" ${sk('pri',3)}/><path d="M24 38q-10-2-12-10 10 0 12 10z" ${f('lime')}/>${[0,72,144,216,288].map(a=>`<circle cx="${24+8*Math.cos(a*Math.PI/180)}" cy="${16+8*Math.sin(a*Math.PI/180)}" r="6.5" ${f('acc')}/>`).join('')}<circle cx="24" cy="16" r="5" ${f('cream')}/>`),
+ m:['бджілка ще спить у вулику…','бджілка летить до квітки','квітка вже пахне — ще трохи!','бджілка на квітці — день закрито']},
+{id:'snail',name:'Равлик і полуниця',t:s=>T(s,`<rect x="16" y="54" width="54" height="9" rx="4.5" ${f('cream')}/><path d="M62 56V44" ${sk('cream',7)}/><path d="M61 42l-3-9M64 42l5-8" ${sk('cream',2.5)}/>${s?'':`<circle cx="58" cy="32" r="2.4" ${f('ink')}/><circle cx="69" cy="33" r="2.4" ${f('ink')}/>`}<circle cx="38" cy="42" r="15" ${f('tan')}/><path d="M38 42m-2 0a2 2 0 1 1 4 0a5 5 0 1 1-10 0a8.5 8.5 0 1 1 17 0" ${sk('cream',2.2)}/>`),
+ g:G(`<path d="M24 45C10 37 7 23 13 17c4-4 18-4 22 0 6 6 3 20-11 28z" ${f('acc')}/><path d="M14 15l5 2 5-5 5 5 5-2-3 6H17z" ${f('pri')}/>${[[18,24],[28,23],[23,31],[17,33],[30,32],[24,39]].map(([x,y])=>`<ellipse cx="${x}" cy="${y}" rx="1" ry="1.6" ${f('cream')}/>`).join('')}`),
+ m:['равлик сховався в мушлю…','равлик повзе до полуниці','полуниця зовсім поруч!','равлик дістався полуниці — день закрито']},
+{id:'rocket',name:'Ракета і місяць',t:s=>T(s,`<path d="M16 34l-12-6 4 6-4 6z" ${f('red')}/><path d="M16 34l-6-3 2 3-2 3z" ${f('lime')}/><path d="M24 26l-9-9h11l9 10zM24 42l-9 9h11l9-10z" ${f('acc')}/><path d="M16 34c10-13 36-13 54 0-18 13-44 13-54 0z" ${f('cream')}/><circle cx="52" cy="34" r="6" ${f('pri')}/><circle cx="52" cy="34" r="6" ${sk('tan',2)}/>${s?`<path d="M49 34h6" ${sk('cream',1.6)}/>`:`<circle cx="50" cy="32" r="1.6" style="fill:#fff"/>`}`),
+ g:G(`<path d="M28 5a19 19 0 1 0 14 32A16 16 0 0 1 28 5z" ${f('cream')}/><path d="M28 5a19 19 0 1 0 14 32A16 16 0 0 1 28 5z" ${sk('tan',1.5)}/><circle cx="17" cy="28" r="2.6" ${f('tan')}/><circle cx="24" cy="37" r="1.8" ${f('tan')}/><circle cx="14" cy="18" r="1.5" ${f('tan')}/><path d="M40 8l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM44 22l.8 1.6 1.6.8-1.6.8-.8 1.6-.8-1.6-1.6-.8 1.6-.8z" ${f('acc')}/>`),
+ m:['ракета на старті… відміть першу задачу','ракета летить до місяця','місяць уже близько!','посадка на місяці — день закрито']},
+{id:'boat',name:'Кораблик і маяк',t:s=>T(s,`<path d="M40 48V8" ${sk('tan',2.5)}/><path d="M40 8l9 3-9 3z" ${f('acc')}/><path d="M43 12l20 32H43z" ${WH}/><path d="M37 18L21 44h16z" ${f('cream')}/><path d="M12 48h58l-9 12H21z" ${f('red')}/><circle cx="30" cy="53" r="2" ${f('cream')}/><circle cx="40" cy="53" r="2" ${f('cream')}/><circle cx="50" cy="53" r="2" ${f('cream')}/><path d="M6 64q5-4 10 0t10 0 10 0 10 0 10 0 10 0 10 0" ${sk('lime',2)}/>`),
+ g:G(`<path d="M17 46l3-29h8l3 29z" ${WH}/><path d="M18.4 37h11.2l.6 6H17.8zM19.4 25h9.2l.5 5H18.9z" ${f('acc')}/><rect x="18" y="10" width="12" height="7" rx="1" ${f('pri')}/><rect x="21" y="11.5" width="6" height="4" ${f('lime')}/><path d="M16 10l8-6 8 6z" ${f('red')}/><path d="M32 13l10-4M32 14h11M32 15l10 4" ${sk('lime',1.6)}/>`),
+ m:['кораблик ще в гавані…','кораблик пливе до маяка','маяк уже світить — ще трохи!','кораблик біля маяка — день закрито']},
+{id:'hedgehog',name:'Їжачок і яблуко',t:s=>T(s,`<path d="M15 52L17 39l5 6 2-13 5 9 3-13 5 11 4-12 4 11 4-9 3 11 5-7 1 14z" ${f('tanink')}/><ellipse cx="38" cy="52" rx="23" ry="11" ${f('tan')}/><path d="M55 42q16 5 15 12-6 4-15 2z" ${f('cream')}/><circle cx="70" cy="52" r="2.6" ${f('ink')}/>${s?`<path d="M60 46h4" ${sk('ink',1.6)}/>`:`<circle cx="62" cy="46" r="1.9" ${f('ink')}/>`}<ellipse cx="28" cy="62" rx="5" ry="2.6" ${f('tanink')}/><ellipse cx="48" cy="62" rx="5" ry="2.6" ${f('tanink')}/>`),
+ g:G(`<path d="M24 15c-6-4-17-2-17 10 0 10 8 21 17 19 9 2 17-9 17-19 0-12-11-14-17-10z" ${f('acc')}/><path d="M24 15q0-6 3-9" ${sk('tan',2.4)}/><path d="M26 10q6-7 11-3-5 7-11 3z" ${f('lime')}/><path d="M13 23q1-5 5-6" ${sk('cream',2)}/>`),
+ m:['їжачок згорнувся клубком…','їжачок тупотить до яблука','яблуко вже поруч!','їжачок знайшов яблуко — день закрито']},
+{id:'bird',name:'Пташка і гніздо',t:s=>T(s,`<path d="M36 55l-2 8M45 55l2 8" ${sk('tanink',2)}/><path d="M25 38l-13-7 4 10-4 9 13-6z" ${f('red')}/><circle cx="41" cy="40" r="17" ${f('acc')}/><ellipse cx="45" cy="46" rx="10" ry="8" ${f('cream')}/><path d="M28 39q9-11 18 0-9 8-18 0z" ${f('red')}/><path d="M57 36l9 3-9 3z" ${f('tan')}/>${s?`<path d="M49 34h4" ${sk('ink',1.6)}/>`:`<circle cx="51" cy="34" r="2" ${f('ink')}/>`}`),
+ g:G(`<ellipse cx="16" cy="27" rx="5" ry="6" ${f('cream')}/><ellipse cx="24" cy="25" rx="5" ry="6" ${f('cream')}/><ellipse cx="32" cy="27" rx="5" ry="6" ${f('cream')}/><path d="M3 28h42q-2 16-21 16T3 28z" ${f('tan')}/><path d="M7 33q8 4 16 0t16 0M10 38q7 3 14 0t14 0" ${sk('tanink',1.4)}/>`),
+ m:['пташка ще спить…','пташка летить до гнізда','гніздо вже видно!','пташка вдома — день закрито']},
+{id:'bear',name:'Ведмедик і мед',t:s=>T(s,`<rect x="20" y="52" width="9" height="12" rx="4.5" ${f('tan')}/><rect x="42" y="52" width="9" height="12" rx="4.5" ${f('tan')}/><ellipse cx="36" cy="47" rx="21" ry="14" ${f('tan')}/><circle cx="50" cy="22" r="5" ${f('tan')}/><circle cx="66" cy="21" r="5" ${f('tan')}/><circle cx="50" cy="22" r="2.3" ${f('cream')}/><circle cx="66" cy="21" r="2.3" ${f('cream')}/><circle cx="58" cy="32" r="12" ${f('tan')}/><ellipse cx="65" cy="37" rx="6.5" ry="4.8" ${f('cream')}/><ellipse cx="69" cy="35" rx="2.5" ry="1.9" ${f('ink')}/>${eyes(55,62,29,s)}`),
+ g:G(`<rect x="10" y="16" width="28" height="29" rx="8" ${f('tan')}/><rect x="14" y="25" width="20" height="11" rx="3" ${f('cream')}/><text x="24" y="33" text-anchor="middle" font-size="7" font-weight="800" ${f('tanink')}>мед</text><rect x="9" y="10" width="30" height="8" rx="3" ${f('red')}/><path d="M14 18v4a2 2 0 0 0 4 0v-4M27 18v6a2 2 0 0 0 4 0v-6" ${f('tan')}/>`),
+ m:['ведмедик ще в барлозі…','ведмедик іде до меду','мед уже пахне — ще трохи!','ведмедик з медом — день закрито']}];
+const dayNo=()=>Math.floor(pd(today())/864e5);
+function curPath(){const P=S.set.path||{id:'cat',mode:'fixed'};return P.mode==='daily'?PATHS[dayNo()%PATHS.length]:(PATHS.find(x=>x.id===P.id)||PATHS[0])}
+const pathMsg=(p,st,pct)=>p.m[!st.done?0:pct<50?1:pct<100?2:3];
+
 function pHome(){const d=today(),D=getDay(d),h=new Date().getHours(),now=new Date(),R=routinesFor(d);
  const g=h<5?'Доброї ночі':h<12?'Доброго ранку':h<18?'Доброго дня':h<23?'Доброго вечора':'Доброї ночі';
  const st=dayStat(d),pct=st.tot?Math.round(st.done/st.tot*100):0,wo=workOf(d),posts=postsOf(d),due=dueWords().length,wa=S.health.water[d]||0;
  const sumTxt=`Сьогодні ${WD[now.getDay()]}, ${dlong(d)}: у плані ${st.tot} ${pl(st.tot,['задача','задачі','задач'])}, ${posts.length} ${pl(posts.length,['публікація','публікації','публікацій'])}${wo&&wo.t?`, тренування «${esc(wo.t)}»`:', день без тренування'}. На повторення ${pl(due,['чекає','чекають','чекають'])} ${due} ${pl(due,['слово','слова','слів'])}.`;
- const catMsg=!st.done?'котик ще спить… відміть першу задачу':pct<50?'котик прокинувся і йде до клубочка':pct<100?'вже близько — ще трохи!':'клубочок у котика — день закрито';
+ const PT=curPath(),catMsg=pathMsg(PT,st,pct);
  const goal=S.rew.items.find(i=>i.id===S.rew.goal&&!i.got);
  const fw=focusWeek(),fd=focusRange([d]);
  const startDone=D.energy&&D.mood&&D.main&&!START_OPEN;
@@ -185,8 +226,8 @@ function pHome(){const d=today(),D=getDay(d),h=new Date().getHours(),now=new Dat
  <div class="scr">hello, beautiful</div><h1>${g}${S.set.name.greet?', '+esc(S.set.name.greet):''}</h1><p>${sumTxt}</p>
  <div class="jchips"><button class="jc" data-a="toSum">🌙 ${h>=20?'підсумок дня':'підсумок дня з 20:00'}</button><button class="jc" data-a="prevDay">📅 минулий день</button><button class="jc" data-a="waterPlus">💧 ${wa}/${S.health.goal} +</button></div></section>
  ${fromSeed.size===KEYS.length?'<p class="hint" style="margin:-8px 6px 0">Тут приклади для старту — редагуй або видаляй, усе збережеться.</p>':''}
- <div class="card"><div class="row"><i style="font-family:var(--serif);font-size:19px">${catMsg}</i><span class="sp"></span><span class="cnt">${st.done}/${st.tot} · ${pct}%</span></div>
-  <div class="cat">${CAT(!st.done).replace('class="kit"',`class="kit" style="left:calc((100% - 120px) * ${pct/100})"`)}${YARN}</div>
+ <div class="card"><div class="row"><i style="font-family:var(--serif);font-size:19px">${catMsg}</i><span class="sp"></span><button class="pill" data-a="pathNext" title="Інший шлях дня">↻ інший</button><span class="cnt">${st.done}/${st.tot} · ${pct}%</span></div>
+  <div class="cat">${PT.t(!st.done).replace('class="kit"',`class="kit" style="left:calc((100% - 126px) * ${pct/100})"`)}${PT.g}</div>
   <div class="gm"><span class="pts"><i></i>${balance()} ${pl(balance(),['бал','бали','балів'])} <span>· сьогодні +${earnedDay(d)}</span></span>${goal?`<a class="wish" href="#rewards"><span>${esc(goal.emo)} ${esc(goal.name)}</span><b>${goal.saved}/${goal.price}</b></a>`:''}<a class="lnk" href="#rewards">магазин нагород →</a></div></div>
  <div class="card"><div class="ch"><span class="eb"><i>(01)</i> Старт дня</span><span class="sp"></span><small>${startDone?'':'відповідай, і картка сховається'}</small></div>
   ${startDone?`<div class="row"><span class="cnt">енергія ${D.energy}</span><span class="cnt">настрій ${D.mood}</span><span style="flex:1;font-weight:700">Головне: ${esc(D.main)}</span><button class="pill" data-a="startOpen">змінити</button></div>`:
@@ -469,7 +510,10 @@ function pSet(){const act=palOf(S.set.active),p=palOf(SEL||S.set.active),ro=p.bu
   <div class="card"><div class="row"><span class="eb"><i>(01)</i> План</span><span class="sp"></span><span class="cnt">2/3</span></div><div class="bar" style="margin:12px 0"><i style="width:66%"></i></div>
   <div class="row"><button class="btn sm">Додати</button><button class="btn acc sm">Почався сьогодні</button><span class="pill on">Сьогодні</span><span class="tt"><em style="margin:0">Письмо</em></span><span class="badge" style="margin:0">11</span><span class="pts" style="padding:4px 10px"><i></i>66 балів</span></div></div>
   <div class="card timer" style="padding:16px"><div class="row"><b style="font-family:var(--serif);font-size:22px;text-transform:uppercase">Таймер фокусу</b><span class="sp"></span><span class="tdark" style="min-height:38px">Вручну</span></div></div></div></div>
- <div class="card"><div class="ch"><span class="eb"><i>(05)</i> Профіль</span><span class="sp"></span><small>Як кабінет звертається до тебе</small></div>
+ <div class="card" id="paths"><div class="ch"><span class="eb"><i>(05)</i> Шлях дня</span><span class="sp"></span><label class="pill" style="cursor:pointer"><input type="checkbox" data-c="pathDaily" ${(S.set.path||{}).mode==='daily'?'checked':''} style="width:18px;height:18px"> щодня випадковий</label><button class="btn sm" data-a="pathNext">🎲 Запропонувати ще</button></div>
+ <p class="hint" style="margin:-4px 0 14px">Хто йде до цілі, поки ти закриваєш задачі на Головній. Обери свій або натискай «Запропонувати ще».</p>
+ <div class="pths">${PATHS.map(x=>{const on=x.id===curPath().id;return `<button class="pth ${on?'sel':''}" data-a="pathSet" data-id="${x.id}"><div class="cat mini">${x.t(false).replace('class="kit"','class="kit" style="left:calc((100% - 96px) * .35)"')}${x.g}</div><b>${x.name}</b><span>${esc(x.m[1])}</span>${on?'<span class="cnt" style="background:var(--pri2);color:var(--onpri);justify-self:start">обрано</span>':''}</button>`}).join('')}</div></div>
+ <div class="card"><div class="ch"><span class="eb"><i>(06)</i> Профіль</span><span class="sp"></span><small>Як кабінет звертається до тебе</small></div>
  <div class="g3"><label class="hint" style="display:grid;gap:4px;margin:0">Звертання в привітанні<input class="in" data-i="nm" data-k="greet" value="${esc(N.greet)}" placeholder="Анастасіє"></label>
  <label class="hint" style="display:grid;gap:4px;margin:0">«Журнал …»<input class="in" data-i="nm" data-k="journal" value="${esc(N.journal)}" placeholder="Анастасії"></label>
  <label class="hint" style="display:grid;gap:4px;margin:0">Логотип у меню<input class="in" data-i="nm" data-k="logo" value="${esc(N.logo)}" placeholder="anastasiia"></label></div></div>`}
@@ -525,6 +569,8 @@ $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeQA()});
 const v=id=>(document.getElementById(id)||{}).value||'';
 const A={
 go:b=>{const i=document.getElementById(b.dataset.t);if(i)A[i.dataset.enter](i)},
+pathNext:()=>{const cur=curPath(),o=PATHS.filter(x=>x.id!==cur.id),n=o[Math.floor(Math.random()*o.length)];S.set.path={id:n.id,mode:'fixed'};save('set');render();toast(`Сьогодні: ${n.name}`)},
+pathSet:b=>{S.set.path={id:b.dataset.id,mode:'fixed'};save('set');render()},
 palSel:(b,e)=>{if(e.target.closest('button,input'))return;SEL=b.dataset.id;REN=null;render()},
 palApply:b=>{S.set.active=b.dataset.id;SEL=b.dataset.id;save('set');applyTheme();renderAll();toast(`Палітра «${palOf(b.dataset.id).name}» застосована`)},
 palCopy:b=>{const s=palOf(b.dataset.id),n={id:uid(),name:s.name+' (копія)',colors:[...s.colors],roles:{...s.roles}};S.set.custom.push(n);SEL=n.id;REN=n.id;save('set');render();setTimeout(()=>{const i=document.getElementById('ren-pal');if(i){i.focus();i.select()}},30)},
@@ -649,6 +695,7 @@ newSec:()=>{const n=v('ns-n').trim();if(!n)return toast('Дай розділу �
  S.sec.list.push(s);save('sec');location.hash='s-'+s.id}
 };
 const C={
+pathDaily:i=>{S.set.path={id:curPath().id,mode:i.checked?'daily':'fixed'};save('set');render()},
 colPick:i=>{const p=editPal();if(!p)return;p.colors[+i.dataset.n]=i.value;afterPal(p)},
 colHex:i=>{const p=editPal();if(!p)return;let val=i.value.trim();if(!val.startsWith('#'))val='#'+val;if(!/^#[0-9a-f]{6}$/i.test(val)){toast('Код кольору — 6 символів, напр. #c33149');return render()}p.colors[+i.dataset.n]=val.toLowerCase();afterPal(p)},
 roleHex:i=>{const p=editPal();if(!p)return;p.roles[i.dataset.r]=i.value;afterPal(p)},

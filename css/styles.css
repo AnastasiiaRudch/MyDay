@@ -129,8 +129,8 @@ ul.list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .jchips{display:flex;flex-wrap:wrap;gap:8px}
 .jc{border:0;background:var(--card);border-radius:999px;padding:6px 13px;font-size:13px;font-weight:700;cursor:pointer;min-height:34px;box-shadow:0 2px 8px rgba(40,60,20,.06);display:inline-flex;gap:6px;align-items:center}
 .cat{position:relative;height:96px;margin:6px 0 4px;border-bottom:2px dashed var(--line)}
-.cat .kit{position:absolute;bottom:-2px;width:78px;transition:left .8s cubic-bezier(.3,1.2,.5,1)}
-.cat .yarn{position:absolute;right:0;bottom:2px;width:40px}
+.cat .kit{position:absolute;bottom:-2px;width:80px;height:63px;transition:left .8s cubic-bezier(.3,1.2,.5,1)}
+.cat .yarn{position:absolute;right:0;bottom:0;width:46px;height:46px}
 .gm{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
 .pts{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:7px 14px;background:color-mix(in srgb,var(--lime) 22%,var(--card));font-weight:800;font-size:14px}
 .pts i{width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,var(--cream),var(--tan) 55%,var(--red))}
@@ -410,3 +410,10 @@ ol.ex{padding-left:1.3em;margin:0;display:grid;gap:12px;line-height:2.1}
 .prev{border-radius:24px;padding:18px;background:var(--bg);display:grid;gap:12px;border:1.5px solid var(--line)}
 .prev .card{box-shadow:none}
 @media(max-width:700px){.roles thead{display:none}.roles tr{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--line)}.roles td{border:0;padding:0}}
+.pths{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px}
+.pth{border:1.5px solid var(--line);border-radius:20px;background:var(--card);padding:10px 12px 12px;text-align:left;cursor:pointer;display:grid;gap:4px}
+.pth.sel{border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 18%,transparent)}
+.pth b{font-size:14.5px;line-height:1.25}
+.pth>span:not(.cnt){font-size:12.5px;color:var(--mut);line-height:1.3}
+.cat.mini{height:86px;margin:0 0 4px}
+.cat.mini .kit{width:78px;height:62px}.cat.mini .yarn{width:44px;height:44px}
