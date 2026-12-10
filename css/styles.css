@@ -518,3 +518,22 @@ ol.ex{padding-left:1.3em;margin:0;display:grid;gap:12px;line-height:2.1}
 .heat i,.hh{display:block;aspect-ratio:1;border-radius:4px;min-width:10px}
 .hh{width:12px;height:12px}
 .h0{background:var(--soft2)}.h1{background:color-mix(in srgb,var(--pri) 28%,var(--card))}.h2{background:color-mix(in srgb,var(--pri) 52%,var(--card))}.h3{background:color-mix(in srgb,var(--pri) 76%,var(--card))}.h4{background:var(--pri)}.hx{background:transparent}
+.heatw{display:flex;gap:6px}
+.hdays{display:grid;grid-template-rows:16px repeat(7,1fr);gap:3px;font-size:10.5px;color:var(--mut);font-weight:700;padding-top:0}
+.hdays span{display:flex;align-items:center;height:100%}
+.hmon{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;height:16px;font-size:10.5px;color:var(--mut);font-weight:700;margin-bottom:3px}
+.hmon span{white-space:nowrap;overflow:visible}
+.heat i.hl{box-shadow:inset 0 0 0 2px var(--acc)}
+.heat i.ht,.hh.ht{outline:2px solid var(--ink);outline-offset:1px}
+.hh.hl{box-shadow:inset 0 0 0 2px var(--acc)}
+.leg .sp{flex:1}
+.lsteps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
+.lstep{display:flex;gap:10px;align-items:center;text-align:left;border:1.5px solid var(--line);background:var(--card);border-radius:18px;padding:12px;cursor:pointer;min-height:64px}
+.lstep.on{border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 15%,transparent)}
+.lstep .num{width:28px;height:28px;border-radius:50%;background:var(--soft2);display:grid;place-items:center;font-weight:800;font-size:13px;flex:none}
+.lstep.done .num{background:var(--pri);color:var(--onpri)}
+.lstep .ic{font-size:22px}
+.lstep b{display:block;font-size:14.5px}.lstep small{display:block;font-size:12px;color:var(--mut)}
+.lstep.done b{text-decoration:line-through;color:var(--mut)}
+.lwin{display:flex;gap:14px;align-items:center;background:color-mix(in srgb,var(--lime) 28%,var(--card));border-radius:18px;padding:14px 16px;margin-bottom:12px}
+.lwin b{display:block;font-size:17px}.lwin span{font-size:13.5px;color:var(--mut)}

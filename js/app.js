@@ -531,7 +531,7 @@ function gpPick(side,i){const g=GS;if(!g||g.over||g.done.includes(i))return;cons
 
 function gameArea(L){const g=GS,meta=GAMES.find(x=>x[0]===g.id),rtl=L==='he'?'rtl':'auto';
  const head=`<div class="ch"><span class="eb">${meta[5]} ${meta[1]}</span><span class="sp"></span>${g.id==='fall'?`<span class="cnt">${'❤️'.repeat(Math.max(0,g.lives))}</span>`:''}${g.id==='tf'?`<span class="cnt">⏱ <span id="gtime">${Math.max(0,Math.ceil((g.end-Date.now())/1000))}</span></span>`:''}${g.id!=='pairs'?`<span class="cnt">${g.score} очок</span>`:''}<button class="pill" data-a="gexit">Закрити</button></div>`;
- if(g.over){const txt=g.id==='pairs'?`${g.time} с, помилок: ${g.err}`:`${g.score} очок`;return `<div class="card garea">${head}<div class="gover"><div style="font-size:56px">${g.rec?'🏆':'🎉'}</div><h2 class="serif">${g.rec?'Новий рекорд!':'Гру закінчено'}</h2><p>${txt}</p><div class="row" style="justify-content:center"><button class="btn" data-a="gstart" data-k="${g.id}">Ще раз</button><button class="pill" data-a="gexit">До ігор</button></div></div></div>`}
+ if(g.over){const txt=g.id==='pairs'?`${g.time} с, помилок: ${g.err}`:`${g.score} очок`;return `<div class="card garea">${head}<div class="gover"><div style="font-size:56px">${g.rec?'🏆':'🎉'}</div><h2 class="serif">${g.rec?'Новий рекорд!':'Гру закінчено'}</h2><p>${txt}</p><div class="row" style="justify-content:center"><button class="btn" data-a="gstart" data-k="${g.id}">Ще раз</button><button class="pill" data-a="gexit">${LT==='today'?'До заняття →':'До ігор'}</button></div></div></div>`}
  if(g.id==='pairs'){const sec=Math.round((Date.now()-g.t0)/1000);return `<div class="card garea">${head}<p class="hint" style="margin:-6px 0 12px">Обери слово з будь-якого боку, потім його пару з іншого. Натисни ще раз, щоб зняти виділення · знайдено ${g.done.length} з ${g.ws.length}</p>
   <div class="gpairs"><div>${g.Lo.map(i=>`<button class="gp ${g.done.includes(i)?'ok':''} ${g.sel&&g.sel.side==='L'&&g.sel.i===i?'sel':''} ${g.bad&&g.bad[0]===i?'no':''}" dir="${rtl}" data-a="gpl" data-n="${i}" ${g.done.includes(i)?'disabled':''}>${esc(ww(g.ws[i]))}</button>`).join('')}</div>
   <div>${g.Ro.map(i=>`<button class="gp ${g.done.includes(i)?'ok':''} ${g.sel&&g.sel.side==='R'&&g.sel.i===i?'sel':''} ${g.bad&&g.bad[1]===i?'no':''}" data-a="gpr" data-n="${i}" ${g.done.includes(i)?'disabled':''}>${esc(g.ws[i].emo||'')} ${esc(trS(g.ws[i]))}</button>`).join('')}</div></div></div>`}
@@ -574,11 +574,38 @@ function actCard(L){const t0=today(),A=(S.lang.act||[]).filter(x=>x.L===L),LW=S.
  const fd=d=>{const x=pd(d);return `${x.getDate()} ${MG[x.getMonth()].slice(0,3)}`};
  return `<div class="card" id="act"><div class="ch"><span class="eb"><i>(05)</i> Журнал занять</span><span class="sp"></span><span class="cnt">${LN[L]}</span></div>
  <div class="mstats"><div><b>${actDays}</b><span>днів із заняттями за 16 тижнів</span></div><div><b>${wC}</b><span>карток за тиждень</span></div><div><b>${wA.filter(x=>GAMES.some(g=>g[0]===x.g)).length}</b><span>ігор за тиждень</span></div><div><b>${wA.filter(x=>!GAMES.some(g=>g[0]===x.g)).length}</b><span>вправ за тиждень</span></div></div>
- <p class="eb3">Календар занять · 16 тижнів</p>
- <div class="heat" role="img" aria-label="Календар занять за 16 тижнів">${[...Array(16)].map((_,c)=>`<div>${[...Array(7)].map((_,r)=>{const d=days[c*7+r];return `<i class="h${d>t0?'x':lvl(pts[d])}" title="${fd(d)}: ${pts[d]?`${(LW.reduce((s,w)=>s+(w.h||[]).filter(([x])=>x===d).length,0))} карток, ${A.filter(x=>x.d===d).length} ігор і вправ`:'без занять'}"></i>`}).join('')}</div>`).join('')}</div>
- <div class="leg" style="margin-top:8px"><span>менше</span>${[0,1,2,3,4].map(l=>`<i class="hh h${l}"></i>`).join('')}<span>більше</span></div>
+ <p class="eb3">Календар занять · 16 тижнів · кожен квадратик — один день, стовпчик — тиждень</p>
+ <div class="heatw"><div class="hdays"><span></span><span>Пн</span><span></span><span>Ср</span><span></span><span>Пт</span><span></span><span>Нд</span></div><div style="min-width:0;flex:1;max-width:560px">
+ <div class="hmon">${[...Array(16)].map((_,c)=>{const d=pd(days[c*7]),p=c?pd(days[(c-1)*7]):null;return `<span>${!p||p.getMonth()!==d.getMonth()?MN[d.getMonth()].slice(0,3)+(c===0||d.getMonth()===0?' '+d.getFullYear():''):''}</span>`}).join('')}</div>
+ <div class="heat" role="img" aria-label="Календар занять за 16 тижнів">${[...Array(16)].map((_,c)=>`<div>${[...Array(7)].map((_,r)=>{const d=days[c*7+r];const done=(S.lang.lessons||{})[L]&&S.lang.lessons[L].includes(d);return `<i class="h${d>t0?'x':lvl(pts[d])} ${done?'hl':''} ${d===t0?'ht':''}" title="${DN[r]}, ${fd(d)} ${pd(d).getFullYear()}: ${pts[d]?`${(LW.reduce((s,w)=>s+(w.h||[]).filter(([x])=>x===d).length,0))} карток, ${A.filter(x=>x.d===d).length} ігор і вправ${done?' · заняття виконано ✓':''}`:'без занять'}"></i>`}).join('')}</div>`).join('')}</div></div></div>
+ <div class="leg" style="margin-top:8px"><span>${fd(days[0])} ${pd(days[0]).getFullYear()} — ${fd(t0)} ${pd(t0).getFullYear()}</span><span class="sp"></span><span>менше</span>${[0,1,2,3,4].map(l=>`<i class="hh h${l}"></i>`).join('')}<span>більше</span><span><i class="hh h2 hl"></i> заняття дня виконано</span><span><i class="hh h0 ht"></i> сьогодні</span></div>
  <p class="eb3">Останні заняття</p>
  ${A.slice(-15).reverse().map(x=>`<div class="ses"><em style="font-style:normal;width:26px;flex:none;text-align:center">${ACTN[x.g][0]}</em><span style="white-space:normal"><b>${ACTN[x.g][1]}</b> · ${actRes(x)}</span><b style="font-weight:600;color:var(--mut)">${fd(x.d)}</b></div>`).join('')||'<p class="empty">Тут з’являться твої ігри й вправи.</p>'}</div>`}
+
+/* ---------- заняття дня ---------- */
+let LS=null;
+const LACT={pairs:['🧩','Гра «Пари»'],fall:['🍂','Гра «Листопад»'],tf:['⚡','Гра «Вірно / невірно»'],anag:['🔤','Гра «Збери слово»'],active:['✍️','Вправа «Слова в актив»']};
+function lessonPlan(L,d=today()){let h=0;for(const ch of d+L)h=(h*31+ch.charCodeAt(0))>>>0;const pool=['pairs','fall','tf','anag','active'];const pick=[];
+ while(pick.length<2){h=(h*1103515245+12345)>>>0;const k=pool[h%pool.length];if(!pick.includes(k))pick.push(k)}return['cards',...pick]}
+function stepDone(L,k){const t0=today(),LW=S.lang.words.filter(w=>w.lang===L);
+ if(k==='cards'){const due=LW.filter(w=>(w.next||'')<=t0).length,ans=LW.reduce((s,w)=>s+(w.h||[]).filter(([d])=>d===t0).length,0);return due===0||ans>=20}
+ return (S.lang.act||[]).some(x=>x.L===L&&x.d===t0&&x.g===k)}
+function lessonState(L){const plan=lessonPlan(L),done=plan.map(k=>stepDone(L,k));return{plan,done,n:done.filter(Boolean).length,all:done.every(Boolean)}}
+function lessonView(L,cardsCard){const st=lessonState(L),t0=today(),LW=S.lang.words.filter(w=>w.lang===L);
+ if(st.all){const ls=S.lang.lessons||(S.lang.lessons={}),a=ls[L]||(ls[L]=[]);if(!a.includes(t0)){a.push(t0);if(a.length>400)a.shift();save('lang')}}
+ if(!LS||!st.plan.includes(LS))LS=st.plan[st.done.indexOf(false)]||st.plan[0];
+ const ansToday=LW.reduce((s,w)=>s+(w.h||[]).filter(([d])=>d===t0).length,0),due=LW.filter(w=>(w.next||'')<=t0).length;
+ const lsDays=((S.lang.lessons||{})[L]||[]);let k2=lsDays.includes(t0)?t0:addD(t0,-1),lstreak=0;while(lsDays.includes(k2)){lstreak++;k2=addD(k2,-1)}
+ const info=k=>k==='cards'?['🃏','Картки на повторення',due?`${ansToday} відповідей · лишилось ${due}`:`${ansToday} відповідей · усе повторено`]:[LACT[k][0],LACT[k][1],stepDone(L,k)?'зроблено':k==='active'?'8 слів за перекладом':'одна повна гра'];
+ let content='';
+ if(LS==='cards')content=cardsCard;
+ else if(LS==='active')content=wordEx(L).replace('<div class="g3">','<div>').replace(/<div class="card"><div class="ch"><span class="eb"><i>\(02\)<\/i> Міні-текст[\s\S]*$/,'</div>');
+ else content=GS&&GS.id===LS?gameArea(L):`<div class="card" style="text-align:center;padding:30px"><div style="font-size:48px">${LACT[LS][0]}</div><h2 class="serif" style="font-size:30px;margin:8px 0">${LACT[LS][1].replace(/^Гра /,'')}</h2><p class="hint" style="margin:0 0 14px">${(GAMES.find(g=>g[0]===LS)||[])[2]||''}</p><button class="btn" data-a="gstart" data-k="${LS}">${svg('play')} Почати</button></div>`;
+ return `<div class="card lessonc"><div class="ch"><span class="eb"><i>(★)</i> Заняття на сьогодні</span><small>${WD[new Date().getDay()]}, ${dlong(t0)} · щодня новий набір</small><span class="sp"></span><span class="cnt">${st.n} з ${st.plan.length}</span></div>
+ <div class="bar" style="height:8px;margin-bottom:14px"><i style="width:${st.n/st.plan.length*100}%"></i></div>
+ ${st.all?`<div class="lwin"><div style="font-size:44px">🎉</div><div><b>Ти молодець! Мінімум на сьогодні виконано.</b><span>Заняття дня зараховано${lstreak>1?` · ${lstreak} ${dni(lstreak)} поспіль`:''}. Можеш пограти ще або відпочити.</span></div></div>`:''}
+ <div class="lsteps">${st.plan.map((k,i)=>{const[ic,nm,sub]=info(k);return `<button class="lstep ${st.done[i]?'done':''} ${LS===k?'on':''}" data-a="lstep" data-k="${k}"><span class="num">${st.done[i]?'✓':i+1}</span><span class="ic">${ic}</span><span><b>${nm}</b><small>${sub}</small></span></button>`}).join('')}</div></div>
+ ${content}`}
 
 function pLang(){const L=S.lang.cur,W=S.lang.words,LW=W.filter(w=>w.lang===L),t0=today(),due=LW.filter(w=>(w.next||'')<=t0),K=known(L),rtl=L==='he'?'rtl':'auto';
  const fresh=LW.filter(w=>(w.added||'')>=addD(t0,-6)).length;
@@ -607,9 +634,9 @@ function pLang(){const L=S.lang.cur,W=S.lang.words,LW=W.filter(w=>w.lang===L),t0
  const cardsCard=` <div class="card"><div class="ch"><span class="eb"><i>(01)</i> Картки на повторення</span><span class="sp"></span><span class="cnt">${due.length} сьогодні</span></div>
   ${card?`<div class="fc" data-a="flip"><div><div class="e">${esc(card.emo||'✨')}</div><b dir="auto">${esc(ww(card))}</b>${FC.show?`<p>${esc(card.tr)}</p>`:'<p class="hint">натисни, щоб побачити переклад</p>'}</div></div>
   <div class="row" style="margin-top:12px;justify-content:center"><button class="spk" data-a="say" data-w="${esc(ww(card))}" data-l="${card.lang}" aria-label="Озвучити">${SPK}</button><button class="btn acc" data-a="fcAns" data-n="0" data-id="${card.id}">Ще раз</button><button class="btn" data-a="fcAns" data-n="1" data-id="${card.id}">Знаю</button></div>
-  <p class="hint" style="text-align:center">«Знаю» — наступний повтор через ${SRS[Math.min((card.box||0)+1,8)]} ${dni(SRS[Math.min((card.box||0)+1,8)])}. Далі: 1, 2, 4, 8, 16, 30 днів, 3 і 6 місяців</p>`:'<p class="empty">На сьогодні все повторено.</p>'}</div>`;
+  <p class="hint" style="text-align:center">«Знаю» — наступний повтор через ${SRS[Math.min((card.box||0)+1,8)]} ${dni(SRS[Math.min((card.box||0)+1,8)])}. Далі: 1, 2, 4, 8, 16, 30 днів, 3 і 6 місяців</p>`:`<p class="empty">На сьогодні все повторено.</p>${LT==='today'?`<button class="btn" data-a="lnext">До наступного завдання →</button>`:''}`}</div>`;
  let body=hePlaque();
- if(LT==='today')body+=`<div class="g2"><div>${cardsCard}</div><div>${gameTiles(L,true)}</div></div>`;
+ if(LT==='today')body+=lessonView(L,cardsCard);
  else if(LT==='words')body+=`<div class="stabs">${subs.map(([k,n])=>`<button class="${LST===k?'on':''}" data-a="lst" data-k="${k}">${n}${k==='cards'&&due.length?` <span class="badge" style="margin:0">${due.length}</span>`:''}</button>`).join('')}</div>${LST==='dict'?dictCard:LST==='cards'?`<div style="max-width:640px">${cardsCard}</div>`:impCard(L)}`;
  else if(LT==='texts')body+=wordEx(L)+textCard.replace('<i>(01)</i> Текст → вправи','<i>(03)</i> Вправи з власного тексту');
  else if(LT==='games')body+=(GS?gameArea(L):'')+gameTiles(L,false);
@@ -618,7 +645,7 @@ function pLang(){const L=S.lang.cur,W=S.lang.words,LW=W.filter(w=>w.lang===L),t0
  <section class="lhero"><div class="lhtop"><span class="eb"><i>(04)</i> Мовний журнал</span><span class="eb" style="color:var(--mut)">${pd(t0).getDate()}.${pad(pd(t0).getMonth()+1)}</span></div>
   <div class="lhmain"><div><div class="scr">${LS[0]}</div><h1>${LS[1]}</h1><p>Слова — в актив, повтор — вчасно, ігри — щодня. Слово вважається вивченим, коли пройшло всі повтори аж до пів року.</p></div><div class="lbadge">${LS[2]}</div></div>
   <div class="lstats">${[[LW.length,'слів у словнику'],[longN,'довгострокові'],[due.length,'на повторення'],[wkR,'повторень за тиждень'],[streakD,dni(streakD)+' поспіль']].map(([n,l])=>`<div><b>${n}</b><span>${l}</span></div>`).join('')}</div></section>
- <div class="lesson"><div><b>Заняття на 15 хвилин</b><span>картки ${due.length?`(${Math.min(due.length,20)})`:''} → гра «Пари» → гра «Вірно / невірно»</span></div><button class="btn" data-a="lessonGo">${svg('play')} Почати заняття</button></div>
+ ${(()=>{const st=lessonState(L);return `<div class="lesson"><div><b>Заняття на 15 хвилин ${st.all?'· виконано ✓':`· ${st.n} з ${st.plan.length}`}</b><span>${st.plan.map(k=>k==='cards'?'картки':LACT[k][1].replace('Гра ','гра ').replace('Вправа ','вправа ')).join(' → ')}</span></div><button class="btn" data-a="lessonGo">${svg('play')} ${st.all?'Відкрити заняття':st.n?'Продовжити заняття':'Почати заняття'}</button></div>`})()}
  <div class="ltabs">${tabs.map(([k,n])=>`<button class="${LT===k?'on':''}" data-a="lt" data-k="${k}">${n}</button>`).join('')}</div>
  ${body}`}
 /* ---------- БЛОГ ---------- */
@@ -904,11 +931,13 @@ awNew:()=>{awNew(S.lang.cur);render()},
 awChk:()=>{AW.ok=AW.ws.map((w,i)=>wVars(w).includes(norm(AW.vals[i]||'').trim()));logAct('active',{n:AW.ok.filter(Boolean).length,of:AW.ws.length});render()},
 mtNew:()=>{mtNew(S.lang.cur);render()},
 mtSave:()=>{if(!MT.text.trim())return toast('Спершу напиши текст');const used=MT.ws.filter(w=>wVars(w).some(v=>norm(MT.text).includes(v))).length;(S.lang.minis||(S.lang.minis=[])).push({d:today(),L:MT.L,words:MT.ws.map(ww),text:MT.text});if(S.lang.minis.length>200)S.lang.minis.shift();logAct('mini',{n:used,of:4});toast('Текст збережено в журнал');mtNew(S.lang.cur);render()},
-lt:b=>{LT=b.dataset.k;if(LT!=='games'&&GS){if(GS.iv)clearInterval(GS.iv);GS=null}render()},
+lt:b=>{LT=b.dataset.k;if(LT!=='games'&&LT!=='today'&&GS){if(GS.iv)clearInterval(GS.iv);GS=null}render()},
 lst:b=>{LST=b.dataset.k;render()},
-lessonGo:()=>{LT='words';LST='cards';render();setTimeout(()=>document.querySelector('.fc')?.scrollIntoView({behavior:'smooth',block:'center'}),40)},
-gstart:b=>{LT='games';gStart(b.dataset.k,S.lang.cur);render();setTimeout(()=>document.querySelector('.garea')?.scrollIntoView({behavior:'smooth',block:'start'}),40)},
-gexit:()=>{if(GS&&GS.iv)clearInterval(GS.iv);GS=null;render()},
+lessonGo:()=>{LT='today';LS=null;render();setTimeout(()=>document.querySelector('.lessonc')?.scrollIntoView({behavior:'smooth',block:'start'}),40)},
+lstep:b=>{if(GS&&GS.iv)clearInterval(GS.iv);if(GS&&GS.id!==b.dataset.k)GS=null;LS=b.dataset.k;render()},
+gstart:b=>{if(LT!=='today')LT='games';else LS=b.dataset.k;gStart(b.dataset.k,S.lang.cur);render();setTimeout(()=>document.querySelector('.garea')?.scrollIntoView({behavior:'smooth',block:'start'}),40)},
+lnext:()=>{if(GS&&GS.iv)clearInterval(GS.iv);GS=null;LS=null;render();setTimeout(()=>document.querySelector('.lessonc')?.scrollIntoView({behavior:'smooth',block:'start'}),40)},
+gexit:()=>{if(GS&&GS.iv)clearInterval(GS.iv);GS=null;if(LT==='today')LS=null;render()},
 gpl:b=>gpPick('L',+b.dataset.n),
 gpr:b=>gpPick('R',+b.dataset.n),
 gfa:b=>{if(!GS||GS.over)return;const i=+b.dataset.n;if(GS.opts[i]===GS.cur){GS.score+=10;GS.speed+=4;gfNext();render()}else{GS.lives--;GS.wrong=i;if(GS.lives<=0){GS.over=true;GS.rec=setRec(GS.L,'fall',GS.score);logAct('fall',{score:GS.score})}render()}},
@@ -998,7 +1027,7 @@ snote:i=>{const s=S.sec.list.find(x=>x.id===i.dataset.s),sub=s.subs.find(x=>x.id
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=A[b.dataset.a];if(f){e.preventDefault();f(b,e)}});
 document.addEventListener('change',e=>{const i=e.target.closest('[data-c]');if(i&&C[i.dataset.c])C[i.dataset.c](i)});
 document.addEventListener('input',e=>{const i=e.target.closest('[data-i]');if(i&&I[i.dataset.i])I[i.dataset.i](i)});
-document.addEventListener('keydown',e=>{if(GS&&!GS.over&&route()==='lang'&&LT==='games'&&!e.target.closest('input,textarea,select')){if(GS.id==='fall'&&/^[1-4]$/.test(e.key)){A.gfa({dataset:{n:+e.key-1}});return}if(GS.id==='tf'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();A.gta({dataset:{n:e.key==='ArrowRight'?1:0}});return}}if(e.key==='Enter'&&!e.isComposing){const i=e.target.closest('[data-enter]');if(i&&i.tagName==='INPUT'){e.preventDefault();A[i.dataset.enter](i)}else if(QA&&e.target.closest('#modal')&&e.target.tagName==='INPUT'){e.preventDefault();A.qaSave()}}
+document.addEventListener('keydown',e=>{if(GS&&!GS.over&&route()==='lang'&&(LT==='games'||LT==='today')&&!e.target.closest('input,textarea,select')){if(GS.id==='fall'&&/^[1-4]$/.test(e.key)){A.gfa({dataset:{n:+e.key-1}});return}if(GS.id==='tf'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();A.gta({dataset:{n:e.key==='ArrowRight'?1:0}});return}}if(e.key==='Enter'&&!e.isComposing){const i=e.target.closest('[data-enter]');if(i&&i.tagName==='INPUT'){e.preventDefault();A[i.dataset.enter](i)}else if(QA&&e.target.closest('#modal')&&e.target.tagName==='INPUT'){e.preventDefault();A.qaSave()}}
  if(e.key==='Escape'){$('#sheet').classList.remove('open');closeQA();$('#qmenu').innerHTML='';$('#sres').classList.remove('on')}});
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')e.currentTarget.classList.remove('open')});
 try{speechSynthesis.getVoices()}catch{}
