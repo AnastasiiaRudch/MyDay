@@ -391,7 +391,7 @@ const docxLines=xml=>xml.split(/<\/w:p>/).map(s=>unx(s.replace(/<w:tab\/>/g,'\t'
 function parseLines(lines,lang,csv){let pg='';const map=new Map(),bad=[];
  for(let s of lines){s=s.replace(/ /g,' ').trim();if(!s)continue;const pm=s.match(/^(сторінка|страница|стор\.?|стр\.?|page|p\.)\s*(\d+)$/i);if(pm){pg=pm[2];continue}
   if(csv&&!/\t/.test(s))s=s.replace(/[,;]/,'\t');
-  const m=s.match(/^(.+?)(\t+|\s+[—–-]\s+|\s*[:=]\s+)(.+)$/);if(!m){bad.push(s);continue}
+  const m=s.match(/^(.+?)(\t+)(.+)$/)||s.match(/^(.+?)(\s+[—–-]\s+)(.+)$/)||s.match(/^(.+?)(\s*[:=]\s+)(.+)$/);if(!m){bad.push(s);continue}
   let a=m[1].trim(),b=m[3].trim();if(lang==='he'){if(!HEB.test(a)&&HEB.test(b))[a,b]=[b,a];if(!HEB.test(a)){bad.push(s);continue}}
   const k=norm(a),x=map.get(k);if(x){if(!x.tr.split('; ').includes(b))x.tr+='; '+b;if(pg&&!x.pg.split(', ').includes(pg))x.pg+=(x.pg?', ':'')+pg}else map.set(k,{w:a,tr:b,pg,emo:''})}
  return{rows:[...map.values()],bad}}
@@ -412,7 +412,7 @@ function impCard(L){const il=IMPL||L,known=new Set(S.lang.words.filter(w=>w.lang
   ${IMP.bad.length?`<details style="margin-top:6px"><summary class="hint" style="cursor:pointer">Пропущені рядки</summary><ul class="hint">${IMP.bad.slice(0,30).map(b=>`<li dir="auto">${esc(b)}</li>`).join('')}${IMP.bad.length>30?`<li>…ще ${IMP.bad.length-30}</li>`:''}</ul></details>`:''}
   <div class="row" style="margin-top:10px"><button class="btn" data-a="impGo" ${IMP.rows.length?'':'disabled'}>Додати в «${LN[IMP.lang]}»</button><button class="pill" data-a="impCancel">Скасувати</button></div>
   <p class="hint">Слова додаються так, як написані у файлі — сам кабінет не перекладає.</p></div>`:''}
- ${L==='he'?`<p class="hint" style="margin-top:14px">Вбудований словник з твого конспекту — 1 283 слова з українським перекладом (файл <code>data/hebrew.json</code> у проєкті, зроблений з «Hebrew_Russian_vocabulary.docx»). ${heDone?'Вже доданий.':''} <button class="mini" data-a="heImport">${heDone?'Додати ще раз / оновити':'Додати'}</button></p>${heDone&&!(S.lang.imp||{}).he2?`<div class="row" style="margin-top:10px;background:color-mix(in srgb,var(--lime) 25%,var(--card));border-radius:16px;padding:12px"><span style="flex:1"><b>Нове:</b> огласовки (נִקּוּד) і емодзі для всіх 1 283 слів з конспекту.</span><button class="btn sm" data-a="heUpdate">Оновити мій словник</button></div>`:''}`:''}</div>`}
+ ${L==='he'?`<p class="hint" style="margin-top:14px">Вбудований словник з твого конспекту — 1 283 слова з українським перекладом (файл <code>data/hebrew.json</code> у проєкті, зроблений з «Hebrew_Russian_vocabulary.docx»). ${heDone?'Вже доданий.':''} <button class="mini" data-a="heImport">${heDone?'Додати ще раз / оновити':'Додати'}</button></p>${S.lang.words.some(w=>w.lang==='he'&&!w.nq)&&!(S.lang.imp||{}).he2?`<div class="row" style="margin-top:10px;background:color-mix(in srgb,var(--lime) 25%,var(--card));border-radius:16px;padding:12px"><span style="flex:1"><b>Нове:</b> огласовки (נִקּוּד) і емодзі для слів з конспекту. Додасть їх до слів, які вже є у твоєму словнику, — нічого не видаляє і не скидає прогрес.</span><button class="btn sm" data-a="heUpdate">Оновити мій словник</button></div>`:''}`:''}</div>`}
 
 
 /* ---------- прогрес запам'ятовування ---------- */
