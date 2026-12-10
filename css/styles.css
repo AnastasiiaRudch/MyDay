@@ -317,8 +317,10 @@ ol.ex{padding-left:1.3em;margin:0;display:grid;gap:12px;line-height:2.1}
 .wline .wchip{background:color-mix(in srgb,var(--lime) 35%,var(--card))}
 .wline.ok{border:1.5px solid var(--pri)}.wline.no{border:1.5px solid var(--acc)}
 .dict{display:grid;gap:6px;max-height:440px;overflow:auto}
-.dw{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 8px;border-radius:16px;background:var(--soft)}
-.dw .e{font-size:28px;text-align:center}
+.dw{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:16px;background:var(--soft)}
+.dw .e{font-size:28px;text-align:center;width:44px;flex:none}
+.dw.ed{align-items:flex-start}
+.dtools{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
 .dw b{display:block;font-size:17px;overflow-wrap:anywhere}
 .dw span{font-size:14px;color:var(--mut)}
 .emos{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
