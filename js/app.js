@@ -446,9 +446,9 @@ function parseLines(lines,lang,csv){let pg='';const map=new Map(),bad=[];
   let a=m[1].trim(),b=m[3].trim();if(lang==='he'){if(!HEB.test(a)&&HEB.test(b))[a,b]=[b,a];if(!HEB.test(a)){bad.push(s);continue}}
   const k=norm(a),x=map.get(k);if(x){if(!x.tr.split('; ').includes(b))x.tr+='; '+b;if(pg&&!x.pg.split(', ').includes(pg))x.pg+=(x.pg?', ':'')+pg}else map.set(k,{w:a,tr:b,pg,emo:''})}
  return{rows:[...map.values()],bad}}
-function addWords(rows,lang,perDay){const t0=today(),have=new Map(S.lang.words.filter(w=>w.lang===lang).map(w=>[norm(w.w),w]));let n=0,m=0;
- for(const x of rows){const ex=have.get(norm(x.w));if(ex){for(const part of x.tr.split('; '))if(!norm(ex.tr).includes(norm(part)))ex.tr+='; '+part;if(!ex.emo)ex.emo=x.emo||pickEmo(ex.tr);if(x.nq)ex.nq=x.nq;if(x.pg)ex.pg=x.pg;m++;continue}
-  const w={id:uid(),w:x.w,tr:x.tr,emo:x.emo||pickEmo(x.tr),lang,box:0,next:addD(t0,Math.floor(n/Math.max(1,perDay))),added:t0};if(x.pg)w.pg=x.pg;if(x.nq)w.nq=x.nq;S.lang.words.push(w);have.set(norm(x.w),w);n++}
+function addWords(rows,lang,perDay,src){const t0=today(),have=new Map(S.lang.words.filter(w=>w.lang===lang).map(w=>[norm(w.w),w]));let n=0,m=0;
+ for(const x of rows){const ex=have.get(norm(x.w));if(ex){for(const part of x.tr.split('; '))if(!norm(ex.tr).includes(norm(part)))ex.tr+='; '+part;if(!ex.emo)ex.emo=x.emo||pickEmo(ex.tr);if(x.nq)ex.nq=x.nq;if(x.pg)ex.pg=x.pg;if(src&&ex.src!==src&&!(ex.rs||[]).includes(src))(ex.rs||(ex.rs=[])).push(src);m++;continue}
+  const w={id:uid(),w:x.w,tr:x.tr,emo:x.emo||pickEmo(x.tr),lang,box:0,next:addD(t0,Math.floor(n/Math.max(1,perDay))),added:t0};if(src)w.src=src;if(x.pg)w.pg=x.pg;if(x.nq)w.nq=x.nq;S.lang.words.push(w);have.set(norm(x.w),w);n++}
  return{n,m}}
 let HEBM=null,HEBL=false;
 async function loadHeb(){if(HEBM)return HEBM;try{const l=await (await fetch('data/hebrew.json')).json();HEBM=new Map(l.map(x=>[norm(x.w),x]))}catch{HEBM=new Map()}return HEBM}
@@ -656,7 +656,7 @@ function pLang(){const L=S.lang.cur,W=S.lang.words,LWA=W.filter(w=>w.lang===L),L
  ${body}`}
 
 /* ---------- ресурси: книги, статті, відео ---------- */
-let RK='book',RSEL=null,RD=null,RFC=false;
+let RK='book',RSEL=null,RD=null,RFC=false,RB=null;
 const resName=id=>{const r=S.res.items.find(x=>x.id===id);return r?'📚 '+r.t:'📚 ресурс'};
 const rKind=id=>S.res.kinds.find(k=>k.id===id)||{id,n:'Інше',e:'📎'};
 const rST=k=>k==='vid'?ST.watch:k==='pod'?['хочу','слухаю','прослухано']:ST.read;
@@ -672,7 +672,9 @@ async function bookSearch(q){const out=[];
  try{const j=await jget('https://www.googleapis.com/books/v1/volumes?maxResults=8&q='+encodeURIComponent(q));for(const it of j.items||[]){const b=it.volumeInfo||{},im=(b.imageLinks||{}).thumbnail||(b.imageLinks||{}).smallThumbnail;if(im)out.push({t:b.title+(b.subtitle?': '+b.subtitle:''),a:(b.authors||[]).join(', '),img:im.replace(/^http:/,'https:').replace('&edge=curl',''),url:b.infoLink||''})}}catch{}
  if(out.length<4)try{const j=await jget('https://openlibrary.org/search.json?limit=8&q='+encodeURIComponent(q));for(const d of j.docs||[])if(d.cover_i)out.push({t:d.title,a:(d.author_name||[]).join(', '),img:`https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg`,url:'https://openlibrary.org'+d.key})}catch{}
  return out}
-async function linkMeta(url){const m={};const yt=url.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);if(yt)m.img=`https://i.ytimg.com/vi/${yt[1]}/hqdefault.jpg`;
+async function linkMeta(url){const m={};const yt=url.match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([\w-]{11})/);
+ if(yt){m.img=`https://i.ytimg.com/vi/${yt[1]}/hqdefault.jpg`;const wu='https://www.youtube.com/watch?v='+yt[1];
+  for(const api of ['https://www.youtube.com/oembed?format=json&url=','https://noembed.com/embed?url=']){try{const o=await jget(api+encodeURIComponent(wu));if(o&&o.title){m.t=o.title;m.a=o.author_name||'';return m}}catch{}}}
  try{const j=await jget('https://api.microlink.io/?url='+encodeURIComponent(url));const d=j.data||{};if(d.title)m.t=d.title;if(d.author)m.a=d.author;if(!m.img&&d.image&&d.image.url)m.img=d.image.url;if(!m.img&&d.logo&&d.logo.url&&RK!=='book')m.img=d.logo.url}catch{}
  const isbn=(url.replace(/-/g,'').match(/(?:^|\D)(97[89]\d{10}|\d{9}[\dX])(?:\D|$)/)||[])[1];
  if(RK==='book'&&isbn){const c=await bookSearch('isbn:'+isbn);if(c[0]){m.t=m.t||c[0].t;m.a=m.a||c[0].a;m.img=c[0].img}}
@@ -716,6 +718,14 @@ function resView(r){const L=r.L,st=rST(r.k),W=rWords(r),t0=today(),due=W.filter(
  <div class="card"><div class="ch"><span class="eb"><i>(02)</i> Незнайомі слова</span><span class="sp"></span><span class="cnt">${W.length}</span></div>
   <div class="row"><input class="in" id="rw-w" dir="${rtl}" placeholder="Слово"><input class="in" id="rw-t" placeholder="Переклад" data-enter="rwAdd" data-id="${r.id}"><input class="in" id="rw-p" placeholder="${r.k==='vid'?'Хвилина':'Стор.'}" style="flex:0 0 80px" data-enter="rwAdd" data-id="${r.id}"><button class="btn" data-a="rwAdd" data-id="${r.id}">Додати</button></div>
   <p class="hint">Емодзі${L==='he'?' і огласовки (нікуд)':''} підберуться самі. Слова йдуть у словник як додаткова категорія «${esc(r.t)}».</p>
+  <div class="row" style="margin:2px 0 8px"><button class="pill ${RB?'on':''}" data-a="rbTog">📋 Додати багато слів: текстом або файлом</button></div>
+  ${RB?`<div class="rbulk"><textarea id="rb-t" dir="auto" placeholder="${L==='he'?'שלום - привіт&#10;ספר - книга':'apple - яблуко&#10;journey - подорож'}&#10;Сторінка 12&#10;brave: сміливий">${esc(RB.txt||'')}</textarea>
+   <div class="row" style="margin-top:8px"><button class="btn sm" data-a="rbParse" data-id="${r.id}">Розпізнати</button><label class="pill" style="cursor:pointer">📄 Файл .txt / .csv / .docx<input type="file" accept=".txt,.csv,.tsv,.docx,text/plain" data-c="rbFile" data-id="${r.id}" style="display:none"></label></div>
+   <p class="hint" style="margin:6px 0 0">Один рядок — одне слово: «слово - переклад», «слово: переклад» або через Tab. Рядок «Сторінка 12» задає сторінку для слів нижче.</p>
+   ${RB.rows?(()=>{const have=new Set(S.lang.words.filter(w=>w.lang===L).map(w=>norm(w.w))),nw=RB.rows.filter(x=>!have.has(norm(x.w))).length;return `<div class="rbprev"><b>${RB.name?esc(RB.name)+': ':''}знайдено ${RB.rows.length} ${pl(RB.rows.length,['слово','слова','слів'])}</b><span>нових ${nw}${RB.rows.length-nw?` · вже є в словнику ${RB.rows.length-nw} (привʼяжу до книги)`:''}${RB.bad.length?` · не розпізнано ${RB.bad.length}`:''}</span>
+    <div class="rbl">${RB.rows.slice(0,12).map(x=>`<span dir="auto"><b>${esc(x.w)}</b> — ${esc(x.tr)}${x.pg?` <small>стор. ${esc(x.pg)}</small>`:''}</span>`).join('')}${RB.rows.length>12?`<span class="hint">і ще ${RB.rows.length-12}…</span>`:''}</div>
+    ${RB.bad.length?`<p class="hint" style="margin:6px 0 0">Не розпізнано: ${RB.bad.slice(0,5).map(esc).join(' · ')}${RB.bad.length>5?' …':''}</p>`:''}
+    ${RB.rows.length?`<button class="btn" style="margin-top:10px" data-a="rbAdd" data-id="${r.id}">Додати ${RB.rows.length} ${pl(RB.rows.length,['слово','слова','слів'])}</button>`:''}</div>`})():''}</div>`:''}
   ${ex?`<div class="row" style="margin:4px 0 10px"><button class="pill" data-a="rwAllMain" data-id="${r.id}">⇪ Перенести всі ${ex} в основні</button></div>`:''}
   <div class="dict">${W.slice().reverse().map(w=>`<div class="dw"><div class="e">${esc(w.emo||'·')}</div><div style="flex:1"><b dir="auto">${esc(ww(w))}</b><small>${esc(w.tr)}${w.pg?` · ${r.k==='vid'?'хв':'стор.'} ${esc(w.pg)}`:''}</small></div>
    <button class="spk" data-a="say" data-w="${esc(ww(w))}" data-l="${w.lang}" aria-label="Озвучити">${SPK}</button>
@@ -914,6 +924,7 @@ document.addEventListener('pointermove',e=>{if(!STD)return;const{it,el}=STD,dx=e
  else if(STD.mode==='siz'){it.w=Math.max(40,Math.min(600,Math.round(STD.w0+Math.max(dx,dy))));el.style.width=it.w+'px'}
  else if(STD.mode==='rot'){it.rot=Math.round(Math.atan2(e.clientY-STD.cy,e.clientX-STD.cx)*180/Math.PI+90);el.style.transform=`rotate(${it.rot}deg)`}});
 document.addEventListener('pointerup',()=>{if(STD){if(STD.moved)save('stk');STD=null}});
+document.addEventListener('paste',e=>{if(e.target&&e.target.id==='rd-url')setTimeout(()=>{if(/^https?:\/\//i.test(v('rd-url').trim()))A.resFetch()},30)});
 document.addEventListener('paste',e=>{if(!STK.open||STK.tab!=='own')return;const f=[...(e.clipboardData||{}).files||[]].find(x=>x.type.startsWith('image/'));if(f){e.preventDefault();stkMake(f)}});
 
 /* ---------- навігація ---------- */
@@ -978,7 +989,7 @@ resFind:async()=>{const q=[v('rd-t'),v('rd-a')].join(' ').trim();if(!q)return to
 resPick:b=>{const c=RD.cands[+b.dataset.n];RD.img=c.img;if(!RD.t)RD.t=c.t;if(!RD.a)RD.a=c.a;if(!RD.url)RD.url=c.url;RD.cands=null;render()},
 resSave:()=>{const t=v('rd-t').trim();if(!t)return toast('Потрібна назва');const r={id:uid(),k:RK,L:S.lang.cur,t,a:v('rd-a').trim(),url:v('rd-url').trim(),img:RD.img||'',st:+v('rd-st')||0,notes:'',added:today()};
  S.res.items.unshift(r);bookSec(r);save('res');RD=null;RSEL=r.id;toast(r.k==='book'?'Книгу додано — і в розділ «Книги» теж':'Додано');render()},
-resOpen:b=>{RSEL=b.dataset.id;RD=null;DEL=null;FC.show=false;render();scrollTo({top:document.querySelector('.ltabs')?.offsetTop||0,behavior:'smooth'})},
+resOpen:b=>{RSEL=b.dataset.id;RD=null;RB=null;DEL=null;FC.show=false;render();scrollTo({top:document.querySelector('.ltabs')?.offsetTop||0,behavior:'smooth'})},
 resBack:()=>{RSEL=null;RD=null;render()},
 resSt:b=>{const r=S.res.items.find(x=>x.id===b.dataset.id);r.st=+b.dataset.n;bookSec(r);save('res');render()},
 reEdit:b=>{RD={edit:b.dataset.id};render()},
@@ -992,6 +1003,10 @@ rwAdd:async b=>{const id=b.dataset.id,r=S.res.items.find(x=>x.id===id),w=v('rw-w
  if(ex){if(ex.src!==id&&!(ex.rs||[]).includes(id))(ex.rs||(ex.rs=[])).push(id);if(!norm(ex.tr).includes(norm(tr)))ex.tr+='; '+tr;toast('Це слово вже є у словнику — привʼязала його до книги')}
  else{const o={id:uid(),w,tr,emo:pickEmo(tr),lang:r.L,box:0,next:today(),added:today(),src:id};if(pg)o.pg=pg;S.lang.words.push(o);if(r.L==='he')heEnrich();toast('Додано у слова з «'+r.t+'»')}
  save('lang');render();setTimeout(()=>document.getElementById('rw-w')?.focus(),30)},
+
+rbTog:()=>{RB=RB?null:{};render();if(RB)setTimeout(()=>document.getElementById('rb-t')?.focus(),30)},
+rbParse:b=>{const t=v('rb-t'),r=S.res.items.find(x=>x.id===b.dataset.id);if(!t.trim())return toast('Встав слова в поле');RB={txt:t,...parseLines(t.split(/\r?\n/),r.L,false)};render()},
+rbAdd:async b=>{const r=S.res.items.find(x=>x.id===b.dataset.id);if(!RB||!RB.rows)return;await loadEmo();if(r.L==='he')await loadHeb();const res=addWords(RB.rows,r.L,1e9,r.id);if(r.L==='he')heEnrich();save('lang');RB=null;toast(`Додано ${res.n} ${pl(res.n,['слово','слова','слів'])}${res.m?`, ще ${res.m} вже були в словнику`:''}`);render()},
 rwMain:b=>{const w=S.lang.words.find(x=>x.id===b.dataset.id);w.main=true;w.next=today();save('lang');toast('Тепер це слово і в щоденних картках');renderAll()},
 rwAllMain:b=>{let n=0;for(const w of S.lang.words)if(w.src===b.dataset.id&&!w.main){w.main=true;n++}save('lang');toast(`${n} ${pl(n,['слово','слова','слів'])} перенесено в основні`);renderAll()},
 rwDel:b=>{const id=b.dataset.id;if(DEL!=='rw:'+id){DEL='rw:'+id;return render()}DEL=null;S.lang.words=S.lang.words.filter(w=>w.id!==id);save('lang');render()},
@@ -1169,6 +1184,8 @@ newSec:()=>{const n=v('ns-n').trim();if(!n)return toast('Дай розділу �
  S.sec.list.push(s);save('sec');location.hash='s-'+s.id}
 };
 const C={
+rbFile:async i=>{const f=i.files&&i.files[0];if(!f)return;const r=S.res.items.find(x=>x.id===i.dataset.id);try{let lines;if(/\.docx$/i.test(f.name))lines=docxLines(await readDocx(f));else if(/\.doc$/i.test(f.name)){toast('Старий формат .doc не читається — збережи як .docx');return}else lines=(await f.text()).split(/\r?\n/);
+ RB={name:f.name,...parseLines(lines,r.L,/\.csv$/i.test(f.name))};render()}catch{toast('Не вдалося прочитати файл — спробуй .docx або .txt')}i.value=''},
 resImg:async i=>{const f=i.files&&i.files[0];if(!f)return;try{RD.img=await imgToData(f);RD.t=v('rd-t');RD.a=v('rd-a');RD.url=v('rd-url');render()}catch{toast('Не вдалося прочитати картинку')}},
 reImg:async i=>{const f=i.files&&i.files[0];if(!f)return;const r=S.res.items.find(x=>x.id===i.dataset.id);try{r.img=await imgToData(f);RD=null;save('res');render()}catch{toast('Не вдалося прочитати картинку')}},
 stkFile:i=>{const f=i.files&&i.files[0];if(f)stkMake(f);i.value=''},
