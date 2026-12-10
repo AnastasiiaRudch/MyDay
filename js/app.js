@@ -32,7 +32,7 @@ play:'<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',pause:'<path d="M8 5v
 idea:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',drop:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>'};
 const svg=(k,c='')=>`<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[k]||P.star}</svg>`;
 const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
-const SC=['#386641','#c33149','#a8c256','#c29979','#a22522','#9b6bb0','#6f9a52','#d98a5f','#5b7f8f','#b85c7a','#7c6a4f','#4f6b3a'];
+const SC=['#386641','#c33149','#a8c256','#c29979','#a22522','#f3d9b1'];
 
 /* ---------- стан ---------- */
 const KEYS=['day','week','habits','lang','blog','health','sec','rew'];
@@ -160,7 +160,7 @@ let MUSIC=null;function music(){try{if(MUSIC){MUSIC.close();MUSIC=null;return}co
 
 /* ---------- ГОЛОВНА ---------- */
 let PD=today(),START_OPEN=false,OPEN=new Set(['lang']),MYV='list',FT='w',WT='d',MAN=false,SE=null,PW=monday(today());
-const CAT=s=>`<svg class="kit" viewBox="0 0 84 66" aria-hidden="true"><path d="M16 58c-8 0-11-6-7-10 3-3 7-1 6-6" fill="none" stroke="#8f8b85" stroke-width="5" stroke-linecap="round"/><ellipse cx="40" cy="46" rx="25" ry="17" fill="#a7a39d"/><ellipse cx="45" cy="51" rx="12" ry="9" fill="#dcd8d1"/><circle cx="57" cy="28" r="15" fill="#a7a39d"/><path d="M45 20l2-13 9 9zM60 16l10-8 1 13z" fill="#a7a39d"/><path d="M47 17l1.4-6 4 4zM63 13.5l5-3.6.4 5.6z" fill="#e8b4bd"/>${s?'<path d="M50 28q2.5 2.5 5 0M60 28q2.5 2.5 5 0" stroke="#3a3734" stroke-width="1.8" fill="none" stroke-linecap="round"/>':'<circle cx="52" cy="27" r="2.4" fill="#2f3a26"/><circle cx="62" cy="27" r="2.4" fill="#2f3a26"/>'}<path d="M55.5 32.5h3l-1.5 2z" fill="#d98c99"/><path d="M48 33h-6M48 35l-5 2M66 33h6M66 35l5 2" stroke="#7d7a75" stroke-width=".9"/></svg>`;
+const CAT=s=>`<svg class="kit" viewBox="0 0 84 66" aria-hidden="true"><path d="M16 58c-8 0-11-6-7-10 3-3 7-1 6-6" fill="none" stroke="#c29979" stroke-width="5" stroke-linecap="round"/><ellipse cx="40" cy="46" rx="25" ry="17" fill="#c29979"/><ellipse cx="45" cy="51" rx="12" ry="9" fill="#f3d9b1"/><circle cx="57" cy="28" r="15" fill="#c29979"/><path d="M45 20l2-13 9 9zM60 16l10-8 1 13z" fill="#c29979"/><path d="M47 17l1.4-6 4 4zM63 13.5l5-3.6.4 5.6z" fill="#f3d9b1"/>${s?'<path d="M50 28q2.5 2.5 5 0M60 28q2.5 2.5 5 0" stroke="#386641" stroke-width="1.8" fill="none" stroke-linecap="round"/>':'<circle cx="52" cy="27" r="2.4" fill="#386641"/><circle cx="62" cy="27" r="2.4" fill="#386641"/>'}<path d="M55.5 32.5h3l-1.5 2z" fill="#c33149"/><path d="M48 33h-6M48 35l-5 2M66 33h6M66 35l5 2" stroke="#a22522" stroke-width=".9"/></svg>`;
 const YARN='<svg class="yarn" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="#c33149"/><path d="M8 13q12 6 24 0M6 20q14 8 28 0M8 27q12 6 24 0M14 7q-4 13 2 27M25 6q6 14 0 28" stroke="#a22522" stroke-width="1.6" fill="none"/><path d="M33 28q6 5 2 11" stroke="#c33149" stroke-width="2" fill="none"/></svg>';
 function pHome(){const d=today(),D=getDay(d),h=new Date().getHours(),now=new Date(),R=routinesFor(d);
  const g=h<5?'Доброї ночі':h<12?'Доброго ранку':h<18?'Доброго дня':h<23?'Доброго вечора':'Доброї ночі';
@@ -300,7 +300,7 @@ function pHabits(){const[y,m]=HM.split('-').map(Number),n=new Date(y,m,0).getDat
 /* ---------- НАГОРОДИ ---------- */
 let RADD=null;
 function pRew(){const b=balance(),th=S.rew.items.filter(i=>i.kind==='thing'),sf=S.rew.items.filter(i=>i.kind==='self');
- const tints=['var(--pink)','var(--lil)','color-mix(in srgb,var(--lime) 30%,var(--card))','color-mix(in srgb,var(--cream) 60%,var(--card))'];
+ const tints=['var(--pink)','var(--cream)','color-mix(in srgb,var(--lime) 30%,var(--card))','var(--tanbg)'];
  const form=k=>RADD===k?`<div class="card" style="margin-top:12px;box-shadow:none;border:1.5px solid var(--line)"><div class="row"><input class="in" id="ra-n" placeholder="${k==='thing'?'Річ, напр. «Плащ у клітинку»':'Нагорода, напр. «Ванна з піною»'}"><input class="in" id="ra-e" placeholder="Емодзі" style="flex:0 0 90px;text-align:center"><input class="in" id="ra-p" type="number" min="1" placeholder="бали" style="flex:0 0 100px">${k==='thing'?'<input class="in" id="ra-c" placeholder="ціна, €" style="flex:0 0 110px">':''}<button class="btn sm" data-a="raSave" data-k="${k}">Додати</button></div></div>`:'';
  return hero('<i>(03)</i> Магазин нагород','Нагороди','Бали за задачі, рутину, звички, тренування й фокус. Копи на речі або витрачай на маленькі радощі.',[[b,pl(b,['бал','бали','балів'])+' на рахунку'],[`+${earnedDay(today())}`,'сьогодні'],[th.filter(i=>i.got).length,'отримано']])
  +`<p class="hint" style="margin:0 6px">Як нараховуються бали: задача чи рутина +1, головна справа +2, звичка +1, тренування +2, кожні 25 хв фокусу +1.</p>
