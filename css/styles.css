@@ -506,3 +506,15 @@ ol.ex{padding-left:1.3em;margin:0;display:grid;gap:12px;line-height:2.1}
 .abank .wchip{font-size:24px;min-width:48px;min-height:52px}
 .solved{font-size:34px;font-weight:800;margin:0}
 .gover{text-align:center;padding:20px 0}.gover h2{font-size:32px;margin:6px 0}
+.awr{display:grid;grid-template-columns:30px minmax(0,1fr) minmax(0,1.1fr);gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.awr .e{font-size:20px;text-align:center}.awr .t{font-weight:700;font-size:15px}
+.awr .in{min-height:40px;padding:6px 10px}
+.awr small{grid-column:3;color:var(--acct);font-weight:800;font-size:15px}
+.awr.ok .in{border-color:var(--pri);background:color-mix(in srgb,var(--lime) 22%,var(--card))}
+.awr.no .in{border-color:var(--acc)}
+.mtold{background:var(--soft);border-radius:14px;padding:10px 12px;margin-top:10px}.mtold p{margin:4px 0 0;white-space:pre-wrap}
+.heat{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;max-width:560px}
+.heat>div{display:grid;gap:3px}
+.heat i,.hh{display:block;aspect-ratio:1;border-radius:4px;min-width:10px}
+.hh{width:12px;height:12px}
+.h0{background:var(--soft2)}.h1{background:color-mix(in srgb,var(--pri) 28%,var(--card))}.h2{background:color-mix(in srgb,var(--pri) 52%,var(--card))}.h3{background:color-mix(in srgb,var(--pri) 76%,var(--card))}.h4{background:var(--pri)}.hx{background:transparent}
