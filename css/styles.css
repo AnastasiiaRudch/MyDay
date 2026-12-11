@@ -639,3 +639,13 @@ ol.ex{padding-left:1.3em;margin:0;display:grid;gap:12px;line-height:2.1}
 .catpal{display:flex;gap:4px;flex-wrap:wrap}.catpal button{all:unset;cursor:pointer;width:18px;height:18px;border-radius:50%}.catpal button.on{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}
 .modal .tel{font-size:13px;font-weight:700;color:var(--mut);display:grid;gap:6px}
 .modal .tel .seg{justify-self:start}
+
+.wvt{margin:0 0 4px}
+.alltabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.alltabs button{all:unset;cursor:pointer;font-weight:700;font-size:14px;padding:9px 14px;border-radius:99px;background:var(--soft);display:inline-flex;gap:8px;align-items:center}
+.alltabs button span{font-size:12px;background:var(--card);border-radius:99px;padding:1px 8px;color:var(--mut)}
+.alltabs button.on{background:var(--pri);color:var(--onpri)}.alltabs button.on span{background:color-mix(in srgb,var(--card) 25%,transparent);color:var(--onpri)}
+.alltabs button.warn:not(.on) span{background:var(--red);color:var(--onred)}
+.allf{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.allf .in{flex:1 1 220px;min-width:0}.allf select{flex:0 1 220px}
+.allc{margin-bottom:12px}
+.allb .trow .tt small{margin-left:6px}
