@@ -608,3 +608,34 @@ ol.ex{padding-left:1.3em;margin:0;display:grid;gap:12px;line-height:2.1}
 .emoed{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;align-items:center}
 .emoed button{all:unset;cursor:pointer;font-size:22px;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:var(--card)}
 .emoed button:hover{background:var(--cream)}.emoed .in{width:70px;min-height:36px;padding:4px 10px}
+
+/* категорії і повторення */
+.trow.hc{box-shadow:inset 4px 0 0 var(--cc);padding-left:12px;border-radius:4px}
+.ai.hc{box-shadow:inset 4px 0 0 var(--cc)}
+.tt em.cc{background:color-mix(in srgb,var(--cc) 18%,var(--card));color:var(--ink);display:inline-flex;align-items:center;gap:5px}
+.tt em.cc i{width:8px;height:8px;border-radius:50%;background:var(--cc)}
+.tt small.rpl{color:var(--prit);font-weight:700}
+.tte{cursor:pointer}.tte:hover{text-decoration:underline dotted;text-underline-offset:3px}
+#modalin{max-height:calc(100vh - 32px);overflow:auto}
+.modal>div{width:min(520px,100%)}
+.tecat{display:flex;flex-wrap:wrap;gap:6px}
+.tecat button,.tedw button,.temd button{all:unset;cursor:pointer;font-size:13px;font-weight:700;color:var(--ink);padding:7px 12px;border-radius:99px;background:var(--soft);display:inline-flex;align-items:center;gap:6px}
+.tecat button i{width:10px;height:10px;border-radius:50%;background:var(--cc)}
+.tecat button.on{background:var(--cc,var(--pri));color:#fff;box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--cc,var(--pri))}
+.tecat button.on i{background:#fff}
+.tedw,.temd{display:flex;flex-wrap:wrap;gap:6px}
+.tedw button{min-width:38px;justify-content:center}
+.temd{display:grid;grid-template-columns:repeat(7,1fr)}.temd button{justify-content:center;padding:7px 0}.temd .wide{grid-column:span 7}
+.tedw button.on,.temd button.on{background:var(--pri);color:var(--onpri)}
+.tesub{display:grid;gap:10px;background:var(--soft);border-radius:18px;padding:12px}
+.ten{display:flex!important;align-items:center;gap:8px!important;color:var(--ink)!important}.ten .in{width:80px;min-height:38px}
+.tepv{margin:0;background:color-mix(in srgb,var(--lime) 20%,var(--card));border-radius:14px;padding:10px 12px;font-weight:700;font-size:14px}
+.tepv small{font-weight:500;color:var(--mut)}
+.catl{display:grid;gap:8px}
+.catr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px;border-radius:16px;background:var(--soft);box-shadow:inset 4px 0 0 var(--cc)}
+.catr .in{flex:1 1 160px;min-width:0;min-height:40px}.catr small{color:var(--mut);font-size:12px}
+.catsw{position:relative;width:34px;height:34px;flex:none;cursor:pointer}.catsw i{position:absolute;inset:0;border-radius:50%;background:var(--cc);box-shadow:0 0 0 3px var(--card)}
+.catsw input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.catpal{display:flex;gap:4px;flex-wrap:wrap}.catpal button{all:unset;cursor:pointer;width:18px;height:18px;border-radius:50%}.catpal button.on{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}
+.modal .tel{font-size:13px;font-weight:700;color:var(--mut);display:grid;gap:6px}
+.modal .tel .seg{justify-self:start}
