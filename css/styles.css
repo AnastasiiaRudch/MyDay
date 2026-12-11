@@ -217,12 +217,12 @@ ul.list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .dchip{border-radius:999px;border:1.5px solid var(--line);padding:6px 14px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
 .rest{background:color-mix(in srgb,var(--cream) 55%,var(--card));border-radius:16px;padding:10px 14px;font-size:14px;margin-top:10px}
 .grp{border:1.5px solid var(--line);border-radius:18px;margin-top:8px;overflow:hidden}
-.gh{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;padding:10px 12px;cursor:pointer;text-align:left;min-height:52px}
-.gh .ib2{width:32px;height:32px;border-radius:10px}
-.gh b{flex:1;font-size:15px}
-.gh small{color:var(--mut);font-size:13px;white-space:nowrap}
-.gh .bar{width:48px}
-.gh svg.chev{width:16px;height:16px;color:var(--mut);transition:transform .2s}
+.grp>.gh{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;padding:10px 12px;cursor:pointer;text-align:left;min-height:52px}
+.grp>.gh .ib2{width:32px;height:32px;border-radius:10px}
+.grp>.gh b{flex:1;font-size:15px}
+.grp>.gh small{color:var(--mut);font-size:13px;white-space:nowrap}
+.grp>.gh .bar{width:48px}
+.grp>.gh svg.chev{width:16px;height:16px;color:var(--mut);transition:transform .2s}
 .grp.open .gh svg.chev{transform:rotate(180deg)}
 .gb{padding:0 12px 12px}
 .gb .eb3:first-child{margin-top:0}
