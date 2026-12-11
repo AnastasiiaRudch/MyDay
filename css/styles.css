@@ -649,3 +649,7 @@ ol.ex{padding-left:1.3em;margin:0;display:grid;gap:12px;line-height:2.1}
 .allf{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.allf .in{flex:1 1 220px;min-width:0}.allf select{flex:0 1 220px}
 .allc{margin-bottom:12px}
 .allb .trow .tt small{margin-left:6px}
+
+.ktabs{margin:-6px 0 14px;flex-wrap:wrap;align-items:center}
+.ktabs .in{width:190px;min-height:38px;margin-left:8px;font-family:inherit;font-style:normal}
+.ktabs .kc{font-size:12px;opacity:.6;font-style:normal}

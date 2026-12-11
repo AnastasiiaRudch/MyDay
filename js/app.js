@@ -401,7 +401,7 @@ function pAll(){const t0=today(),A_=allTasks(),q=AQ.trim().toLowerCase();
  const okF=(cat,sec,t)=>(AC==='*'||(AC==='-'?!catOf(cat):cat===AC))&&(AS==='*'||(AS==='-'?!sec:sec===AS))&&(!q||String(t).toLowerCase().includes(q));
  const T=A_.filter(x=>okF(x.tk.cat,x.tk.sec,x.tk.t));
  const R=S.day.routines.filter(r=>okF(r.cat,r.sec,r.t));
- const items=S.sec.list.flatMap(s=>s.subs.flatMap(sb=>sb.items.map(i=>({s,sb,i})))).filter(x=>x.i.st!==2&&!x.i.rid&&!x.i.rt&&!x.i.due&&okF(x.i.cat,x.s.id,x.i.t));
+ const items=S.sec.list.flatMap(s=>nodesOf(s).flatMap(sb=>sb.items.map(i=>({s,sb,i})))).filter(x=>x.i.st!==2&&!x.i.rid&&!x.i.rt&&!x.i.due&&okF(x.i.cat,x.s.id,x.i.t));
  const rdn=id=>Object.values(S.day.days).filter(D=>(D.rdone||[]).includes(id)).length;
  const G={over:T.filter(x=>!x.tk.done&&x.d<t0).sort((a,b)=>a.d<b.d?-1:1),
   today:T.filter(x=>x.d===t0),
@@ -757,7 +757,7 @@ function resCover(r,cls){return r.img?`<img class="${cls}" src="${esc(r.img)}" a
 function bookSec(r){if(r.k!=='book')return;let s=S.sec.list.find(x=>x.id==='books')||S.sec.list.find(x=>/книг/i.test(x.name));
  if(!s){s={id:'books',name:'Книги',desc:'Що читаю і що хочу прочитати',st:'read',subs:[]};S.sec.list.push(s)}
  const subN=LN[r.L]||'Мовні';let sb=s.subs.find(x=>x.name===subN);if(!sb){sb={id:uid(),name:subN,notes:'',items:[]};s.subs.push(sb)}
- let it=s.subs.flatMap(x=>x.items).find(i=>i.rid===r.id);const t=r.t+(r.a?' — '+r.a:'');
+ let it=itemsOf(s).find(i=>i.rid===r.id);const t=r.t+(r.a?' — '+r.a:'');
  if(!it){it={id:uid(),t,st:r.st,rid:r.id};sb.items.unshift(it)}else{it.t=t;it.st=r.st}save('sec')}
 async function jget(u){const x=await fetch(u);if(!x.ok)throw new Error(x.status);return x.json()}
 async function bookSearch(q){const out=[];
@@ -887,11 +887,23 @@ function pHealth(){const t0=today(),H=S.health,c=H.cycle,ci=cycInfo(t0),wk=monda
 
 /* ---------- РОЗДІЛИ ---------- */
 const SUB={};
+
+const nodesOf=s=>s.subs.flatMap(x=>[x,...(x.kids||[])]);
+const itemsOf=s=>nodesOf(s).flatMap(x=>x.items||[]);
+const subItems=x=>[...(x.items||[]),...(x.kids||[]).flatMap(k=>k.items||[])];
+function splitTop(str){const out=[];let cur='',dep=0;for(const ch of String(str)){if('([{（'.includes(ch))dep++;if(')]}）'.includes(ch))dep=Math.max(0,dep-1);if((ch===','||ch===';')&&dep===0){out.push(cur);cur=''}else cur+=ch}out.push(cur);return out.map(x=>x.trim()).filter(Boolean)}
+function parseSubs(str){return splitTop(str).map(p=>{const m=p.match(/^(.*?)\s*[([{（](.*)[)\]}）]?\s*$/);if(m&&m[1].trim()){const kids=splitTop(m[2].replace(/[)\]}）]\s*$/,'')).map(k=>k.replace(/[()]/g,'').trim()).filter(Boolean);return{name:m[1].trim(),kids}}return{name:p.replace(/[()]/g,'').trim(),kids:[]}}).filter(x=>x.name)}
+const mkNode=n=>({id:uid(),name:n,notes:'',items:[]});
+function addSubsTo(s,str){let last=null;for(const{name,kids}of parseSubs(str)){let sb=s.subs.find(x=>x.name.toLowerCase()===name.toLowerCase());if(!sb){sb=mkNode(name);s.subs.push(sb)}
+ if(kids.length){sb.kids=sb.kids||[];for(const k of kids)if(!sb.kids.some(x=>x.name.toLowerCase()===k.toLowerCase()))sb.kids.push(mkNode(k))}last=sb}return last}
+let KID={};
+const leafOf=sb=>{if(!sb||!(sb.kids&&sb.kids.length))return sb;if(KID[sb.id]===sb.id&&sb.items.length)return sb;return sb.kids.find(k=>k.id===KID[sb.id])||(sb.items.length?sb:sb.kids[0])};
 function pSec(id){const s=S.sec.list.find(x=>x.id===id);if(!s)return'<div class="card"><p>Розділ не знайдено.</p><a href="#home">На головну</a></div>';
- const sub=s.subs.find(x=>x.id===SUB[id])||s.subs[0],items=s.subs.flatMap(x=>x.items),dn=items.filter(i=>i.st===2).length,st=ST[s.st]||ST.work,fw=focusWeek().r[id]||0;
+ const top=s.subs.find(x=>x.id===SUB[id])||s.subs[0],sub=leafOf(top),items=itemsOf(s),dn=items.filter(i=>i.st===2).length,st=ST[s.st]||ST.work,fw=focusWeek().r[id]||0;
  return hero('<i>(07)</i> Проєкт',esc(s.name),esc(s.desc||''),[[`${dn}/${items.length}`,st[2]],[items.length?Math.round(dn/items.length*100)+'%':'—','прогрес'],[items.filter(i=>i.st===1).length,st[1]],[fmtH(fw),'фокус за тиждень']])
- +`<div class="tabs">${s.subs.map(x=>`<button class="${sub&&x.id===sub.id?'on':''}" data-a="sub" data-s="${id}" data-id="${x.id}">${esc(x.name)} <span style="opacity:.6">${x.items.filter(i=>i.st===2).length}/${x.items.length}</span></button>`).join('')}<input class="in" style="width:200px;min-height:44px" data-enter="addSub" data-s="${id}" placeholder="+ підрозділ"></div>
- ${sub?`<div class="g3"><div class="card"><div class="ch"><span class="eb">${esc(sub.name)}</span><span class="sp"></span>${delBtn('sub:'+sub.id,'delSub',`data-s="${id}"`)}</div>
+ +`<div class="tabs">${s.subs.map(x=>{const a=subItems(x);return `<button class="${top&&x.id===top.id?'on':''}" data-a="sub" data-s="${id}" data-id="${x.id}">${esc(x.name)}${x.kids&&x.kids.length?' ▾':''} <span style="opacity:.6">${a.filter(i=>i.st===2).length}/${a.length}</span></button>`}).join('')}<input class="in" style="width:200px;min-height:44px" data-enter="addSub" data-s="${id}" placeholder="+ підрозділ" title="Можна з підпідрозділами: Покупки(Побут, Довгострокові)"></div>
+ ${top?`<div class="stabs ktabs">${top.items.length&&top.kids&&top.kids.length?`<button class="${sub===top?'on':''}" data-a="kid" data-p="${top.id}" data-id="${top.id}">Загальне <span class="kc">${top.items.length}</span></button>`:''}${(top.kids||[]).map(k=>`<button class="${sub&&sub.id===k.id?'on':''}" data-a="kid" data-p="${top.id}" data-id="${k.id}">${esc(k.name)} <span class="kc">${k.items.filter(i=>i.st===2).length}/${k.items.length}</span></button>`).join('')}<input class="in" data-enter="addKid" data-s="${id}" data-p="${top.id}" placeholder="+ у «${esc(top.name)}»"></div>`:''}
+ ${sub?`<div class="g3"><div class="card"><div class="ch"><span class="eb">${sub!==top?esc(top.name)+' · ':''}${esc(sub.name)}</span><span class="sp"></span>${delBtn('sub:'+sub.id,'delSub',`data-s="${id}"`)}</div>
   <div class="bar" style="margin-bottom:10px"><i style="width:${sub.items.length?sub.items.filter(i=>i.st===2).length/sub.items.length*100:0}%"></i></div>
   <ul class="list">${sub.items.map(i=>`<li class="trow ${i.st===2?'done':''} ${catOf(i.cat)?'hc':''}"${catSt(i.cat)}><button class="mini" style="min-width:7.5em;${i.st===1?'background:var(--cream);color:var(--ink)':i.st===2?'background:var(--pri2);color:var(--onpri)':''}" data-a="ist" data-s="${id}" data-id="${i.id}">${st[i.st]}</button>${(()=>{const r=i.rid&&S.res.items.find(x=>x.id===i.rid);return r?`<button class="rthumb" data-a="openRes" data-id="${r.id}" title="Відкрити книгу і її слова">${resCover(r,'rmini')}</button>`:''})()}<div class="tt"><span class="tte" data-a="teOpenS" data-s="${id}" data-id="${i.id}">${esc(i.t)}</span>${catChip(i.cat)}${(()=>{const r=i.rt&&S.day.routines.find(x=>x.id===i.rt);return r?`<small class="rpl">↻ ${esc(repLabel(r))}</small>`:i.due?`<small class="rpl">📅 ${pd(i.due).toLocaleDateString('uk-UA',{day:'numeric',month:'short'})}</small>`:''})()}${i.min?`<small>${i.min} хв</small>`:''}${i.rid&&S.res.items.find(x=>x.id===i.rid)?`<small>${(n=>n+' '+pl(n,['слово','слова','слів']))(rWords(S.res.items.find(x=>x.id===i.rid)).length)} · <a href="#lang" data-a="openRes" data-id="${i.rid}">відкрити</a></small>`:''}</div><button class="ic" data-a="planIt" data-s="${id}" data-id="${i.id}" data-t="${esc(i.t)}" title="Додати в план на сьогодні" aria-label="В план на сьогодні">＋</button><button class="ic" data-a="teOpenS" data-s="${id}" data-id="${i.id}" title="Налаштувати: дата, повторення, категорія" aria-label="Налаштувати пункт">${svg('gear')}</button><button class="ic" data-a="idelS" data-s="${id}" data-id="${i.id}" aria-label="Видалити">×</button></li>`).join('')||'<li class="empty">Додай перший пункт</li>'}</ul>
   <div class="addrow"><input class="in" id="in-item" data-enter="addItem" data-s="${id}" placeholder="Новий пункт"><button class="btn sm" data-a="go" data-t="in-item">Додати</button></div>
@@ -902,7 +914,7 @@ function pSec(id){const s=S.sec.list.find(x=>x.id===id);if(!s)return'<div class=
 function pNew(){return hero('<i>(+)</i> Новий','Свій розділ','Подорожі, рецепти, курс, колекція — що завгодно',[[S.sec.list.length,'розділів зараз']])
  +`<div class="card" style="max-width:640px"><p class="eb3" style="margin-top:0">Назва</p><input class="in" id="ns-n" placeholder="Напр. Подорожі">
  <p class="eb3">Короткий опис</p><input class="in" id="ns-d" placeholder="Куди хочу і що вже побачила">
- <p class="eb3">Підрозділи через кому</p><input class="in" id="ns-s" placeholder="Мрії, Плани, Спогади">
+ <p class="eb3">Підрозділи через кому</p><input class="in" id="ns-s" placeholder="Сьогодні, TODO, Покупки(Побут, Довгострокові)"><p class="hint" style="margin:4px 0 0">У дужках — підпідрозділи: <b>Покупки(Побут, Довгострокові)</b>. Їх можна додати й пізніше.</p>
  <p class="eb3">Статуси пунктів</p><select id="ns-t">${Object.entries(ST).map(([k,a])=>`<option value="${k}">${a.join(' → ')}</option>`).join('')}</select>
  <div class="row" style="margin-top:18px"><button class="btn" data-a="newSec">Створити розділ</button></div></div>`}
 
@@ -1064,7 +1076,7 @@ function searchIdx(q){q=norm(q);const out=[],t0=today(),hit=s=>norm(s||'').inclu
  for(const i of S.blog.ideas)if(hit(i.t))out.push(['Ідея',i.t,PL[i.pl][0],'blog']);
  for(const d in S.blog.posts)for(const p of S.blog.posts[d])if(hit(p.t))out.push(['Публікація',p.t,dlong(d),'blog']);
  for(const wk in S.health.work)S.health.work[wk].forEach((w,i)=>{if(w.t&&hit(w.t))out.push(['Тренування',w.t,dlong(addD(wk,i)),'health'])});
- for(const s of S.sec.list){if(hit(s.name))out.push(['Розділ',s.name,'','s-'+s.id]);for(const sb of s.subs)for(const it of sb.items)if(hit(it.t))out.push(['Проєкт',it.t,`${s.name} · ${sb.name}`,'s-'+s.id,'',sb.id])}
+ for(const s of S.sec.list){if(hit(s.name))out.push(['Розділ',s.name,'','s-'+s.id]);for(const sb of nodesOf(s))for(const it of sb.items)if(hit(it.t))out.push(['Проєкт',it.t,`${s.name} · ${sb.name}`,'s-'+s.id,'',sb.id])}
  for(const i of S.rew.items)if(hit(i.name))out.push(['Нагорода',i.name,`${i.price} балів`,'rewards']);
  return out.slice(0,10)}
 $('#search').addEventListener('input',e=>{const q=e.target.value.trim(),box=$('#sres');if(q.length<2){box.classList.remove('on');return}
@@ -1083,7 +1095,7 @@ function openQA(type,pre={}){QA={type,...pre};$('#qmenu').innerHTML='';const t0=
 
 /* ---------- редактор задачі: повторення, категорія ---------- */
 let TE=null;const t_=o=>({id:uid(),t:o.t,slot:o.slot||'d',done:false,...(o.sec?{sec:o.sec}:{}),...(o.min?{min:o.min}:{}),...(o.cat?{cat:o.cat}:{})});
-const secItem=(sid,id)=>{const s=S.sec.list.find(x=>x.id===sid);if(!s)return null;for(const sb of s.subs){const it=sb.items.find(x=>x.id===id);if(it)return it}return null};
+const secItem=(sid,id)=>{const s=S.sec.list.find(x=>x.id===sid);if(!s)return null;for(const sb of nodesOf(s)){const it=sb.items.find(x=>x.id===id);if(it)return it}return null};
 function teFind(){if(!TE)return null;if(TE.kind==='s')return secItem(TE.sid,TE.id);if(TE.kind==='r')return S.day.routines.find(r=>r.id===TE.id);const D=S.day.days[TE.d];return D&&D.tasks.find(x=>x.id===TE.id)}
 function openTEs(sid,id){const it=secItem(sid,id);if(!it)return;const r=it.rt&&S.day.routines.find(x=>x.id===it.rt);
  TE={kind:'s',sid,id,d:today(),f:{t:it.t,min:(r?r.min:it.min)||'',sec:sid,slot:(r?r.slot:it.slot)||'d',cat:it.cat||'',date:r?r.since:(it.due||''),rep:r?JSON.parse(JSON.stringify(r.rep||{k:'day',n:1})):{k:'none',n:1}},newCat:false};drawTE()}
@@ -1146,7 +1158,7 @@ reCancel:()=>{RD=null;render()},
 reSave:b=>{const r=S.res.items.find(x=>x.id===b.dataset.id);const t=v('re-t').trim();if(t)r.t=t;r.a=v('re-a').trim();r.url=v('re-u').trim();const im=v('re-i').trim();if(im)r.img=im;else if(r.img&&!r.img.startsWith('data:'))r.img='';bookSec(r);RD=null;save('res');render()},
 resDel:b=>{const id=b.dataset.id;if(DEL!=='res:'+id){DEL='res:'+id;return render()}DEL=null;S.res.items=S.res.items.filter(r=>r.id!==id);
  S.lang.words=S.lang.words.filter(w=>!(w.src===id&&!w.main));for(const w of S.lang.words){if(w.src===id)delete w.src;if(w.rs)w.rs=w.rs.filter(x=>x!==id)}
- for(const s of S.sec.list)for(const sb of s.subs)sb.items=sb.items.filter(i=>i.rid!==id);RSEL=null;save('res');save('lang');save('sec');toast('Видалено');render()},
+ for(const s of S.sec.list)for(const sb of nodesOf(s))sb.items=sb.items.filter(i=>i.rid!==id);RSEL=null;save('res');save('lang');save('sec');toast('Видалено');render()},
 rwAdd:async b=>{const id=b.dataset.id,r=S.res.items.find(x=>x.id===id),w=v('rw-w').trim(),tr=v('rw-t').trim(),pg=v('rw-p').trim();if(!w||!tr)return toast('Потрібні слово і переклад');
  await loadEmo();if(r.L==='he')await loadHeb();const ex=S.lang.words.find(x=>x.lang===r.L&&norm(x.w)===norm(w));
  if(ex){if(ex.src!==id&&!(ex.rs||[]).includes(id))(ex.rs||(ex.rs=[])).push(id);if(!norm(ex.tr).includes(norm(tr)))ex.tr+='; '+tr;toast('Це слово вже є у словнику — привʼязала його до книги')}
@@ -1364,18 +1376,20 @@ water:b=>{const d=today(),n=+b.dataset.n;S.health.water[d]=(S.health.water[d]||0
 addMeal:i=>{const val=i.value.trim();if(!val)return;const d=today();(S.health.meals[d]||(S.health.meals[d]=[])).push({id:uid(),k:v('mk'),t:val});save('health');render()},
 mdel:b=>{const d=today();S.health.meals[d]=(S.health.meals[d]||[]).filter(x=>x.id!==b.dataset.id);save('health');render()},
 sub:b=>{SUB[b.dataset.s]=b.dataset.id;DEL=null;render()},
-addSub:i=>{const val=i.value.trim();if(!val)return;const s=S.sec.list.find(x=>x.id===i.dataset.s),n={id:uid(),name:val,notes:'',items:[]};s.subs.push(n);SUB[s.id]=n.id;save('sec');render()},
-delSub:b=>{if(DEL!==b.dataset.key){DEL=b.dataset.key;return render()}DEL=null;const s=S.sec.list.find(x=>x.id===b.dataset.s);s.subs=s.subs.filter(x=>'sub:'+x.id!==b.dataset.key);save('sec');render()},
-addItem:i=>{const val=i.value.trim();if(!val)return;const s=S.sec.list.find(x=>x.id===i.dataset.s),sub=s.subs.find(x=>x.id===SUB[s.id])||s.subs[0];sub.items.push({id:uid(),t:val,st:0});save('sec');render();document.getElementById('in-item')?.focus()},
-ist:b=>{const s=S.sec.list.find(x=>x.id===b.dataset.s);for(const sb of s.subs){const it=sb.items.find(x=>x.id===b.dataset.id);if(it){it.st=(it.st+1)%3;const r=it.rid&&S.res.items.find(x=>x.id===it.rid);if(r){r.st=it.st;save('res')}}}save('sec');render()},
-idelS:b=>{const s=S.sec.list.find(x=>x.id===b.dataset.s),it=secItem(b.dataset.s,b.dataset.id);if(it&&it.rt){S.day.routines=S.day.routines.filter(r=>r.id!==it.rt);save('day')}s.subs.forEach(sb=>sb.items=sb.items.filter(x=>x.id!==b.dataset.id));save('sec');render()},
+addSub:i=>{const val=i.value.trim();if(!val)return;const s=S.sec.list.find(x=>x.id===i.dataset.s),n=addSubsTo(s,val);if(n)SUB[s.id]=n.id;save('sec');render()},
+addKid:i=>{const val=i.value.trim();if(!val)return;const s=S.sec.list.find(x=>x.id===i.dataset.s),p=s.subs.find(x=>x.id===i.dataset.p);p.kids=p.kids||[];let last;for(const n of splitTop(val)){const k=mkNode(n.replace(/[()]/g,'').trim());p.kids.push(k);last=k}if(last)KID[p.id]=last.id;save('sec');render()},
+kid:b=>{KID[b.dataset.p]=b.dataset.id;render()},
+delSub:b=>{if(DEL!==b.dataset.key){DEL=b.dataset.key;return render()}DEL=null;const s=S.sec.list.find(x=>x.id===b.dataset.s);s.subs=s.subs.filter(x=>'sub:'+x.id!==b.dataset.key);for(const x of s.subs)if(x.kids)x.kids=x.kids.filter(k=>'sub:'+k.id!==b.dataset.key);save('sec');render()},
+addItem:i=>{const val=i.value.trim();if(!val)return;const s=S.sec.list.find(x=>x.id===i.dataset.s),sub=leafOf(s.subs.find(x=>x.id===SUB[s.id])||s.subs[0]);sub.items.push({id:uid(),t:val,st:0});save('sec');render();document.getElementById('in-item')?.focus()},
+ist:b=>{const s=S.sec.list.find(x=>x.id===b.dataset.s);for(const sb of nodesOf(s)){const it=sb.items.find(x=>x.id===b.dataset.id);if(it){it.st=(it.st+1)%3;const r=it.rid&&S.res.items.find(x=>x.id===it.rid);if(r){r.st=it.st;save('res')}}}save('sec');render()},
+idelS:b=>{const s=S.sec.list.find(x=>x.id===b.dataset.s),it=secItem(b.dataset.s,b.dataset.id);if(it&&it.rt){S.day.routines=S.day.routines.filter(r=>r.id!==it.rt);save('day')}nodesOf(s).forEach(sb=>sb.items=sb.items.filter(x=>x.id!==b.dataset.id));save('sec');render()},
 planIt:b=>{const it=b.dataset.id&&secItem(b.dataset.s,b.dataset.id),o={sec:b.dataset.s};if(it){o.iid=it.id;if(it.cat)o.cat=it.cat;if(it.min)o.min=it.min}getDay(today()).tasks.push(t(b.dataset.t,it&&it.slot||'d',o));OPEN.add(b.dataset.s);save('day');toast('Додано в план на сьогодні');renderAll()},
 focusSec:b=>{TM.sec=b.dataset.s;location.hash='home';setTimeout(()=>document.getElementById('timer')?.scrollIntoView({behavior:'smooth',block:'center'}),80)},
 secRen:b=>{const s=S.sec.list.find(x=>x.id===b.dataset.s);const h=document.querySelector('.hero h1');h.innerHTML=`<input class="in" id="ren" value="${esc(s.name)}" data-enter="renSec" data-s="${s.id}" style="font-size:28px;font-weight:800;max-width:420px">`;document.getElementById('ren').focus()},
 renSec:i=>{const val=i.value.trim();if(!val)return;S.sec.list.find(x=>x.id===i.dataset.s).name=val;save('sec');renderAll()},
 delSec:b=>{if(DEL!==b.dataset.key){DEL=b.dataset.key;return render()}DEL=null;S.sec.list=S.sec.list.filter(x=>'sec:'+x.id!==b.dataset.key);save('sec');location.hash='home'},
-newSec:()=>{const n=v('ns-n').trim();if(!n)return toast('Дай розділу назву');const subs=v('ns-s').split(',').map(x=>x.trim()).filter(Boolean);
- const s={id:uid(),name:n,desc:v('ns-d').trim(),st:v('ns-t'),subs:(subs.length?subs:['Головне']).map(x=>({id:uid(),name:x,notes:'',items:[]}))};
+newSec:()=>{const n=v('ns-n').trim();if(!n)return toast('Дай розділу назву');const subs=parseSubs(v('ns-s'));
+ const s={id:uid(),name:n,desc:v('ns-d').trim(),st:v('ns-t'),subs:(subs.length?subs:[{name:'Головне',kids:[]}]).map(x=>({...mkNode(x.name),...(x.kids.length?{kids:x.kids.map(mkNode)}:{})}))};
  S.sec.list.push(s);save('sec');location.hash='s-'+s.id}
 };
 const C={
@@ -1429,7 +1443,7 @@ ltext:i=>{S.lang.texts[S.lang.cur]=i.value;save('lang')},
 gap:i=>{EX.gaps[+i.dataset.n].val=i.value},
 dq:i=>{DQ=i.value;DLIM=200;const p=i.selectionStart;render();const n=document.querySelector('[data-i=dq]');n.focus();n.setSelectionRange(p,p)},
 wo:i=>{const wk=monday(today()),w=S.health.work[wk]||(S.health.work[wk]=[...Array(7)].map(()=>({t:'',done:false})));w[+i.dataset.n].t=i.value;save('health')},
-snote:i=>{const s=S.sec.list.find(x=>x.id===i.dataset.s),sub=s.subs.find(x=>x.id===SUB[s.id])||s.subs[0];sub.notes=i.value;save('sec')}
+snote:i=>{const s=S.sec.list.find(x=>x.id===i.dataset.s),sub=leafOf(s.subs.find(x=>x.id===SUB[s.id])||s.subs[0]);sub.notes=i.value;save('sec')}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=A[b.dataset.a];if(f){e.preventDefault();f(b,e)}});
 document.addEventListener('change',e=>{const i=e.target.closest('[data-c]');if(i&&C[i.dataset.c])C[i.dataset.c](i)});
