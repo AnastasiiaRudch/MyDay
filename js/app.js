@@ -919,17 +919,18 @@ function parseSubs(str){return splitTop(str).map(p=>{const m=p.match(/^(.*?)\s*[
 const mkNode=n=>({id:uid(),name:n,notes:'',items:[]});
 function addSubsTo(s,str){let last=null;for(const{name,kids}of parseSubs(str)){let sb=s.subs.find(x=>x.name.toLowerCase()===name.toLowerCase());if(!sb){sb=mkNode(name);s.subs.push(sb)}
  if(kids.length){sb.kids=sb.kids||[];for(const k of kids)if(!sb.kids.some(x=>x.name.toLowerCase()===k.toLowerCase()))sb.kids.push(mkNode(k))}last=sb}return last}
-let KID={};
+let KID={},ITD='';
 const leafOf=sb=>{if(!sb||!(sb.kids&&sb.kids.length))return sb;if(KID[sb.id]===sb.id&&sb.items.length)return sb;return sb.kids.find(k=>k.id===KID[sb.id])||(sb.items.length?sb:sb.kids[0])};
 function pSec(id){const s=S.sec.list.find(x=>x.id===id);if(!s)return'<div class="card"><p>Розділ не знайдено.</p><a href="#home">На головну</a></div>';
  const top=s.subs.find(x=>x.id===SUB[id])||s.subs[0],sub=leafOf(top),items=itemsOf(s),dn=items.filter(i=>i.st===2).length,st=ST[s.st]||ST.work,fw=focusWeek().r[id]||0;
  return hero('<i>(07)</i> Проєкт',esc(s.name),esc(s.desc||''),[[`${dn}/${items.length}`,st[2]],[items.length?Math.round(dn/items.length*100)+'%':'—','прогрес'],[items.filter(i=>i.st===1).length,st[1]],[fmtH(fw),'фокус за тиждень']])+secToday(id)
  +`<div class="tabs">${s.subs.map(x=>{const a=subItems(x);return `<button class="${top&&x.id===top.id?'on':''}" data-a="sub" data-s="${id}" data-id="${x.id}">${esc(x.name)}${x.kids&&x.kids.length?' ▾':''} <span style="opacity:.6">${a.filter(i=>i.st===2).length}/${a.length}</span></button>`}).join('')}<input class="in" style="width:200px;min-height:44px" data-enter="addSub" data-s="${id}" placeholder="+ підрозділ" title="Можна з підпідрозділами: Покупки(Побут, Довгострокові)"></div>
  ${top&&top.kids&&top.kids.length?`<div class="stabs ktabs">${top.items.length&&top.kids&&top.kids.length?`<button class="${sub===top?'on':''}" data-a="kid" data-p="${top.id}" data-id="${top.id}">Загальне <span class="kc">${top.items.length}</span></button>`:''}${(top.kids||[]).map(k=>`<button class="${sub&&sub.id===k.id?'on':''}" data-a="kid" data-p="${top.id}" data-id="${k.id}">${esc(k.name)} <span class="kc">${k.items.filter(i=>i.st===2).length}/${k.items.length}</span></button>`).join('')}<input class="in" data-enter="addKid" data-s="${id}" data-p="${top.id}" placeholder="+ у «${esc(top.name)}»"></div>`:''}
- ${sub?`<div class="g3"><div class="card"><div class="ch"><span class="eb">${sub!==top?esc(top.name)+' · ':''}${esc(sub.name)}</span><span class="sp"></span>${delBtn('sub:'+sub.id,'delSub',`data-s="${id}"`)}</div>
+ ${sub?`<div class="g3 secg"><div class="card"><div class="ch"><span class="eb">${sub!==top?esc(top.name)+' · ':''}${esc(sub.name)}</span><span class="sp"></span>${delBtn('sub:'+sub.id,'delSub',`data-s="${id}"`)}</div>
   <div class="bar" style="margin-bottom:10px"><i style="width:${sub.items.length?sub.items.filter(i=>i.st===2).length/sub.items.length*100:0}%"></i></div>
   <ul class="list secl">${sub.items.map(i=>`<li class="trow ${i.st===2?'done':''}"><button class="mini" style="min-width:7.5em;${i.st===1?'background:var(--cream);color:var(--ink)':i.st===2?'background:var(--pri2);color:var(--onpri)':''}" data-a="ist" data-s="${id}" data-id="${i.id}">${st[i.st]}</button>${(()=>{const r=i.rid&&S.res.items.find(x=>x.id===i.rid);return r?`<button class="rthumb" data-a="openRes" data-id="${r.id}" title="Відкрити книгу і її слова">${resCover(r,'rmini')}</button>`:''})()}<div class="tt"><span class="tte" data-a="teOpenS" data-s="${id}" data-id="${i.id}">${esc(i.t)}</span>${(()=>{const r=i.rt&&S.day.routines.find(x=>x.id===i.rt);return r?`<small class="rpl">↻ ${esc(repLabel(r))}</small>`:i.due?`<small class="rpl">📅 ${pd(i.due).toLocaleDateString('uk-UA',{day:'numeric',month:'short'})}</small>`:''})()}${i.min?`<small>${i.min} хв</small>`:''}${i.rid&&S.res.items.find(x=>x.id===i.rid)?`<small>${(n=>n+' '+pl(n,['слово','слова','слів']))(rWords(S.res.items.find(x=>x.id===i.rid)).length)} · <a href="#lang" data-a="openRes" data-id="${i.rid}">відкрити</a></small>`:''}</div><button class="ic" data-a="planIt" data-s="${id}" data-id="${i.id}" data-t="${esc(i.t)}" title="Додати в план на сьогодні" aria-label="В план на сьогодні">＋</button><button class="ic" data-a="teOpenS" data-s="${id}" data-id="${i.id}" title="Налаштувати: дата, повторення, категорія" aria-label="Налаштувати пункт">${svg('gear')}</button><button class="ic" data-a="idelS" data-s="${id}" data-id="${i.id}" aria-label="Видалити">×</button></li>`).join('')||'<li class="empty">Додай перший пункт</li>'}</ul>
-  <div class="addrow"><input class="in" id="in-item" data-enter="addItem" data-s="${id}" placeholder="Новий пункт"><button class="btn sm" data-a="go" data-t="in-item">Додати</button></div>
+  <div class="addrow secadd"><input class="in" id="in-item" data-enter="addItem" data-s="${id}" placeholder="Новий пункт, напр. «Розклад 15 хв»"><div class="dqk"><button class="pill ${ITD===today()?'on':''}" data-a="itemToday" title="Поставити на сьогодні">Сьогодні</button><button class="pill ${ITD&&ITD!==today()?'on':''}" data-a="itemCal" title="Обрати дату">📅 ${ITD&&ITD!==today()?ddm(ITD):'Дата'}</button><input type="date" id="itd" class="hdate" data-c="itemDate" value="${ITD||''}" tabindex="-1" aria-label="Дата пункту">${ITD?`<button class="ic" data-a="itemNoDate" title="Без дати" aria-label="Прибрати дату">×</button>`:''}</div><button class="btn sm" data-a="go" data-t="in-item">Додати</button></div>
+  ${ITD?`<p class="hint" style="margin:4px 0 0">Нові пункти стануть у план на <b>${ITD===today()?'сьогодні':ddm(ITD)}</b> і зʼявляться в «Сьогодні» цього розділу в цей день.</p>`:''}
   <p class="hint">Статус змінюється натиском: ${st.join(' → ')} · ＋ кладе пункт у план на сьогодні · ⚙ — дата і повторення · підпідрозділи: «+ підрозділ» з дужками, напр. Цілі(Сила, Біг)</p></div>
   <div class="card"><div class="ch"><span class="eb">Нотатки</span></div><textarea style="min-height:220px" data-i="snote" data-s="${id}" placeholder="Ідеї, посилання, прогрес…">${esc(sub.notes)}</textarea>
   <button class="btn gh sm" style="margin-top:10px" data-a="focusSec" data-s="${id}">${svg('play')} Фокус на «${esc(s.name)}»</button></div></div>`:'<div class="card"><p class="empty">Додай перший підрозділ вище.</p></div>'}
@@ -1094,7 +1095,7 @@ function render(){const r=route(),v=$('#view');
  v.innerHTML=r==='home'?pHome():r==='week'?pWeek():r==='habits'?pHabits():r==='settings'?pSet():r==='rewards'?pRew():r==='lang'?pLang():r==='blog'?pBlog():r==='health'?pHealth():r==='new'?pNew():r.startsWith('s-')?pSec(r.slice(2)):pHome();
  $('#rail').innerHTML=rail();dialUpd();stkLayer()}
 function renderAll(){try{migCats()}catch(e){}renderNav();render()}
-window.addEventListener('hashchange',()=>{DEL=null;STK.sel=null;$('#sheet').classList.remove('open');renderAll();scrollTo(0,0)});
+window.addEventListener('hashchange',()=>{DEL=null;STK.sel=null;ITD='';$('#sheet').classList.remove('open');renderAll();scrollTo(0,0)});
 
 /* ---------- пошук ---------- */
 function searchIdx(q){q=norm(q);const out=[],t0=today(),hit=s=>norm(s||'').includes(q);
@@ -1409,7 +1410,12 @@ addSub:i=>{const val=i.value.trim();if(!val)return;const s=S.sec.list.find(x=>x.
 addKid:i=>{const val=i.value.trim();if(!val)return;const s=S.sec.list.find(x=>x.id===i.dataset.s),p=s.subs.find(x=>x.id===i.dataset.p);p.kids=p.kids||[];let last;for(const n of splitTop(val)){const k=mkNode(n.replace(/[()]/g,'').trim());p.kids.push(k);last=k}if(last)KID[p.id]=last.id;save('sec');render()},
 kid:b=>{KID[b.dataset.p]=b.dataset.id;render()},
 delSub:b=>{if(DEL!==b.dataset.key){DEL=b.dataset.key;return render()}DEL=null;const s=S.sec.list.find(x=>x.id===b.dataset.s);s.subs=s.subs.filter(x=>'sub:'+x.id!==b.dataset.key);for(const x of s.subs)if(x.kids)x.kids=x.kids.filter(k=>'sub:'+k.id!==b.dataset.key);save('sec');render()},
-addItem:i=>{const val=i.value.trim();if(!val)return;const s=S.sec.list.find(x=>x.id===i.dataset.s),sub=leafOf(s.subs.find(x=>x.id===SUB[s.id])||s.subs[0]);sub.items.push({id:uid(),t:val,st:0});save('sec');render();document.getElementById('in-item')?.focus()},
+addItem:i=>{const val=i.value.trim();if(!val)return;const s=S.sec.list.find(x=>x.id===i.dataset.s),sub=leafOf(s.subs.find(x=>x.id===SUB[s.id])||s.subs[0]);const[tx,min]=parseMin(val),it={id:uid(),t:tx,st:0};if(min)it.min=min;sub.items.push(it);
+ if(ITD){it.due=ITD;const tk=t_({t:tx,slot:'d',sec:s.id,min});tk.iid=it.id;getDay(ITD).tasks.push(tk);save('day');toast('Додано на '+(ITD===today()?'сьогодні':ddm(ITD)))}
+ save('sec');renderAll();document.getElementById('in-item')?.focus()},
+itemToday:()=>{const v0=document.getElementById('in-item')?.value||'';ITD=ITD===today()?'':today();render();const n=document.getElementById('in-item');if(n){n.value=v0;n.focus()}},
+itemCal:()=>{const d=document.getElementById('itd');if(!d)return;try{d.showPicker()}catch{d.focus();d.click()}},
+itemNoDate:()=>{const v0=document.getElementById('in-item')?.value||'';ITD='';render();const n=document.getElementById('in-item');if(n){n.value=v0;n.focus()}},
 ist:b=>{const s=S.sec.list.find(x=>x.id===b.dataset.s);for(const sb of nodesOf(s)){const it=sb.items.find(x=>x.id===b.dataset.id);if(it){it.st=(it.st+1)%3;const r=it.rid&&S.res.items.find(x=>x.id===it.rid);if(r){r.st=it.st;save('res')}}}save('sec');render()},
 idelS:b=>{const s=S.sec.list.find(x=>x.id===b.dataset.s),it=secItem(b.dataset.s,b.dataset.id);if(it&&it.rt){S.day.routines=S.day.routines.filter(r=>r.id!==it.rt);save('day')}nodesOf(s).forEach(sb=>sb.items=sb.items.filter(x=>x.id!==b.dataset.id));save('sec');render()},
 planIt:b=>{const it=b.dataset.id&&secItem(b.dataset.s,b.dataset.id),o={sec:b.dataset.s};if(it){o.iid=it.id;if(it.min)o.min=it.min}getDay(today()).tasks.push(t(b.dataset.t,it&&it.slot||'d',o));OPEN.add(b.dataset.s);save('day');toast('Додано в план на сьогодні');renderAll()},
@@ -1422,6 +1428,7 @@ newSec:()=>{const n=v('ns-n').trim();if(!n)return toast('Дай розділу �
  S.sec.list.push(s);save('sec');location.hash='s-'+s.id}
 };
 const C={
+itemDate:i=>{const v0=document.getElementById('in-item')?.value||'';ITD=i.value||'';render();const n=document.getElementById('in-item');if(n){n.value=v0;n.focus()}},
 pubTog:i=>{const p=postsOf(i.dataset.d).find(x=>x.id===i.dataset.id);if(p){p.pub=i.checked;save('blog');renderAll()}},
 secC:i=>{S.set.secC[i.dataset.id]=i.value;save('set');render();renderNav()},
 allS:i=>{AS=i.value;render()},
