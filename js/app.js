@@ -35,12 +35,12 @@ const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
 const SC=['var(--pri)','var(--acc)','var(--lime)','var(--tan)','var(--red)','var(--cream)'];
 
 /* ---------- стан ---------- */
-const KEYS=['day','week','habits','lang','blog','health','sec','rew','set','stk','res'];
+const KEYS=['day','week','habits','lang','blog','health','sec','rew','set','stk','res','trk'];
 const DCATS=[{id:'work',n:'Робота',c:'#386641'},{id:'study',n:'Навчання',c:'#a8c256'},{id:'home',n:'Дім',c:'#c29979'},{id:'health',n:"Здоров'я",c:'#c33149'},{id:'me',n:'Особисте',c:'#e8a0b4'},{id:'content',n:'Контент',c:'#a22522'}];
 const CATC=['#386641','#a8c256','#c29979','#c33149','#a22522','#e8a0b4','#f3d9b1','#5b8cc9','#8e6cc2','#e89a3c','#4fa3a5','#6b6b6b'];
 const DEF={day:()=>({days:{},focus:{},log:{},routines:[]}),week:()=>({goals:{}}),habits:()=>({list:[],log:{}}),
 lang:()=>({words:[],texts:{en:'',he:'',uk:''},cur:'en'}),blog:()=>({plan:{},ideas:[],posts:{}}),
-health:()=>({work:{},water:{},meals:{},cycle:{starts:[],len:28,per:5},sym:{},goal:8}),sec:()=>({list:[]}),rew:()=>({items:[],goal:'',spent:0}),stk:()=>({items:[],hide:false}),res:()=>({kinds:[{id:'book',n:'Книги',e:'📚'},{id:'art',n:'Статті',e:'📰'},{id:'vid',n:'Відео',e:'🎬'},{id:'pod',n:'Подкасти',e:'🎧'}],items:[]}),set:()=>({active:'christmas',custom:[],path:{id:'cat',mode:'fixed'},name:{greet:'Анастасіє',journal:'Анастасії',logo:'anastasiia'}})};
+health:()=>({work:{},water:{},meals:{},cycle:{starts:[],len:28,per:5},sym:{},goal:8}),sec:()=>({list:[]}),rew:()=>({items:[],goal:'',spent:0}),stk:()=>({items:[],hide:false}),trk:()=>({}),res:()=>({kinds:[{id:'book',n:'Книги',e:'📚'},{id:'art',n:'Статті',e:'📰'},{id:'vid',n:'Відео',e:'🎬'},{id:'pod',n:'Подкасти',e:'🎧'}],items:[]}),set:()=>({active:'christmas',custom:[],path:{id:'cat',mode:'fixed'},name:{greet:'Анастасіє',journal:'Анастасії',logo:'anastasiia'}})};
 const T0=today(),W0=monday(T0);
 const t=(x,slot,o={})=>({id:uid(),t:x,slot,done:false,...o});
 const habLog={};for(let i=1;i<14;i++){const d=addD(T0,-i),a=[];if(i%5)a.push('h1');if(i<9||i%3==0)a.push('h2');if(i%2)a.push('h3');habLog[d]=a}
@@ -84,6 +84,7 @@ sec:{list:[
   {id:uid(),name:'Таро',notes:'',items:[{id:uid(),t:'Старші аркани: повторити значення',st:1}]},
   {id:uid(),name:'Практики',notes:'',items:[]}]}]},
 stk:{items:[],hide:false},
+trk:{},
 res:{kinds:[{id:'book',n:'Книги',e:'📚'},{id:'art',n:'Статті',e:'📰'},{id:'vid',n:'Відео',e:'🎬'},{id:'pod',n:'Подкасти',e:'🎧'}],items:[]},
 set:{active:'christmas',custom:[],name:{greet:'Анастасіє',journal:'Анастасії',logo:'anastasiia'}},
 rew:{goal:'w1',spent:0,items:[{id:'w1',kind:'thing',name:'Пряжа меринос на светр',emo:'🧶',price:250,eur:'€60',saved:10,got:false},{id:uid(),kind:'thing',name:'Скетчбук і акварель',emo:'🎨',price:150,eur:'€35',saved:0,got:false},
@@ -405,12 +406,36 @@ function rail(){const[y,m]=CM.split('-').map(Number),t0=today(),first=new Date(y
  ${items.join('')||'<p class="empty">На цей день нічого немає</p>'}</div>`}
 
 
+
+/* ---------- шлях персонажа в розділі ---------- */
+const TRS=[['wake','Ранок, ще нічого не зроблено','🐶','щасливий, щойно прокинувся'],['go','В дорозі — частину зроблено','🐕','іде до цілі'],['sad','Вечір, а справи не зроблені','🥺','сумний'],['done','Усе зроблено вдень','😊','усміхнений на фініші'],['rest','Усе зроблено ввечері','😴','щасливо лежить пузиком догори'],['goal','Фініш (необовʼязково)','🦴','що чекає в кінці шляху']];
+let TRE=null,TRB='';
+const trkOf=id=>S.trk[id]||null;
+function trkState(id,tot,dn){const T=trkOf(id)||{},ev=+(T.ev||18),h=new Date().getHours(),evn=h>=ev;
+ if(tot&&dn>=tot)return evn?'rest':'done';if(evn&&(tot>dn))return 'sad';if(dn>0)return 'go';return 'wake'}
+const trkImg=(T,k)=>{const s=(T&&T.img||{})[k];return s?`<img src="${s}" alt="" draggable="false">`:`<span class="te">${(TRS.find(x=>x[0]===k)||[])[2]||'🐾'}</span>`};
+function trkView(id,tot,dn){const T=trkOf(id);if(!T||!T.on)return '';const st=trkState(id,tot,dn),p=tot?dn/tot:0,msg={wake:'Прокинулись! Попереду '+tot+' '+pl(tot,['справа','справи','справ']),go:`В дорозі: ${dn} з ${tot}`,sad:tot?`Вечір… лишилось ${tot-dn}`:'',done:'Усе зроблено! 🎉',rest:'День закрито — можна відпочивати'}[st];
+ return `<div class="trk ${st}"><div class="trkl">${[...Array(Math.max(tot,1)+1)].map((_,i)=>`<i class="${tot&&i<=dn?'on':''}" style="left:${tot?i/tot*100:0}%"></i>`).join('')}<b style="width:${p*100}%"></b></div>
+ <div class="trkc" style="--p:${p}">${trkImg(T,st)}</div><div class="trkg">${trkImg(T,'goal')}</div></div>
+ <div class="trkm"><span>${esc(msg||'')}</span><span class="sp"></span><button class="ic" data-a="trkEdit" data-s="${id}" title="Налаштувати шлях" aria-label="Налаштувати шлях">${svg('gear')}</button></div>`}
+function trkEditor(id){const T=trkOf(id)||{img:{}},img=T.img||{};
+ return `<div class="trke"><div class="row"><b>Шлях персонажа</b><span class="sp"></span><label class="hint" style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" data-c="trkOn" data-s="${id}" ${T.on?'checked':''}> показувати</label></div>
+ <p class="hint" style="margin:4px 0 10px">Додай фото для кожного стану — кабінет виріже персонажа, як стікер. Без фото буде емодзі.</p>
+ <div class="trkslots">${TRS.map(([k,n,e,d])=>`<div class="trks"><div class="trkp">${trkImg(T,k)}</div><div><b>${n}</b><small>${d}</small><div class="row" style="margin-top:6px;gap:6px"><label class="pill" style="cursor:pointer">🖼️ Фото<input type="file" accept="image/*" data-c="trkFile" data-s="${id}" data-k="${k}" style="display:none"></label>${img[k]?`<button class="pill" data-a="trkDel" data-s="${id}" data-k="${k}">Прибрати</button>`:''}</div></div></div>`).join('')}</div>
+ <div class="row" style="margin-top:10px"><label class="hint" style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" data-c="trkCut" ${TRCUT?'checked':''}> вирізати персонажа з фото</label><label class="hint" style="margin:0;display:flex;gap:6px;align-items:center">Вечір з<select data-c="trkEv" data-s="${id}">${[15,16,17,18,19,20,21,22].map(h=>`<option value="${h}" ${(+(T.ev||18))===h?'selected':''}>${h}:00</option>`).join('')}</select></label><span class="sp"></span><button class="btn sm" data-a="trkEdit" data-s="${id}">Готово</button></div>
+ ${TRB?`<p class="hint" style="font-weight:700">${esc(TRB)}</p>`:''}</div>`}
+let TRCUT=true;
+async function trkMake(id,k,file){TRB=TRCUT?'Вирізаю персонажа… першого разу завантажується модель (~40 МБ)':'Готую фото…';render();let url;
+ try{let blob=file;if(TRCUT){const m=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');blob=await m.removeBackground(file)}url=await stkFinish(blob,TRCUT)}
+ catch(e){try{url=await stkFinish(file,false);TRB='Вирізати не вдалось — фото додано як є'}catch{TRB='Не вдалося прочитати фото';render();return}}
+ const T=S.trk[id]||(S.trk[id]={on:true,img:{}});T.img=T.img||{};T.img[k]=url;T.on=true;if(!/не вдал/i.test(TRB))TRB='';save('trk');render()}
 /* ---------- «Сьогодні» в кожному розділі ---------- */
 function secToday(id,extra=''){const t0=today(),D=dayRO(t0),R=routinesFor(t0).filter(r=>r.sec===id),T=D.tasks.filter(x=>x.sec===id),rd=D.rdone||[];
  const tot=R.length+T.length,dn=R.filter(r=>rd.includes(r.id)).length+T.filter(x=>x.done).length;
  const ov=Object.entries(S.day.days).filter(([d])=>d<t0).reduce((n,[d,X])=>n+X.tasks.filter(x=>x.sec===id&&!x.done).length,0);
  const fut=Object.entries(S.day.days).filter(([d])=>d>t0).reduce((n,[d,X])=>n+X.tasks.filter(x=>x.sec===id&&!x.done).length,0);
  return `<div class="card stoday"${secSt(id)}><div class="ch"><span class="eb"><i class="ndot"></i> Сьогодні · ${esc(secName(id))}</span><span class="cnt">${dn}/${tot}</span><span class="sp"></span>${ov?`<button class="pill warn" data-a="secOver" data-s="${id}">Прострочені (${ov}) → сьогодні</button>`:''}${fut?`<button class="pill" data-a="secFut" data-s="${id}">Наперед: ${fut}</button>`:''}</div>
+ ${TRE===id?trkEditor(id):trkView(id,tot,dn)}${!trkOf(id)||!trkOf(id).on?(TRE===id?'':`<button class="pill trkadd" data-a="trkEdit" data-s="${id}">🐾 Шлях з персонажем</button>`):''}
  ${extra}${tot?`<ul class="list">${R.map(r=>rRow(r,t0)).join('')}${T.map(x=>taskRow(x,t0)).join('')}</ul>`:(extra?'':'<p class="empty" style="margin:6px 0">На сьогодні тут нічого. Додай справу нижче або постав дату чи повторення пункту через ⚙.</p>')}
  <div class="addrow"><input class="in" id="st-${id}" data-enter="secTodayAdd" data-s="${id}" placeholder="+ справа на сьогодні, напр. «${id==='lang'?'Граматика':id==='health'?'Прогулянка':'Справа'} 20 хв»"><button class="btn sm" data-a="go" data-t="st-${id}">Додати</button></div></div>`}
 /* ---------- ТИЖДЕНЬ ---------- */
@@ -1261,6 +1286,8 @@ catPick:b=>{const c=S.set.cats.find(x=>x.id===b.dataset.id);c.c=b.dataset.c;save
 catDel:b=>{if(DEL!==b.dataset.key){DEL=b.dataset.key;return render()}DEL=null;const id=b.dataset.key.slice(4);S.set.cats=S.set.cats.filter(c=>c.id!==id);for(const r of S.day.routines)if(r.cat===id)delete r.cat;for(const D of Object.values(S.day.days))for(const x of D.tasks)if(x.cat===id)delete x.cat;save('set');save('day');render()},
 wv:b=>{WV=b.dataset.k;ALIM=150;render()},
 allTab:b=>{AT=b.dataset.k;ALIM=150;render()},
+trkEdit:b=>{TRE=TRE===b.dataset.s?null:b.dataset.s;TRB='';if(TRE&&!S.trk[TRE]){S.trk[TRE]={on:true,img:{}};save('trk')}render()},
+trkDel:b=>{const T=S.trk[b.dataset.s];if(T&&T.img){delete T.img[b.dataset.k];save('trk');render()}},
 secTodayAdd:i=>{const val=i.value.trim();if(!val)return;const[tx,min]=parseMin(val);getDay(today()).tasks.push(t(tx,'d',{sec:i.dataset.s,...(min?{min}:{})}));save('day');renderAll();setTimeout(()=>document.getElementById('st-'+i.dataset.s)?.focus(),30)},
 secOver:b=>{const t0=today(),id=b.dataset.s;let n=0;for(const[d,D]of Object.entries(S.day.days))if(d<t0)D.tasks.filter(x=>x.sec===id&&!x.done).forEach(x=>{moveTask(d,x.id,t0);n++});save('day');toast(`Перенесено на сьогодні: ${n}`);renderAll()},
 secFut:b=>{WV='all';AT='future';AS=b.dataset.s;location.hash='#week'},
@@ -1456,6 +1483,10 @@ newSec:()=>{const n=v('ns-n').trim();if(!n)return toast('Дай розділу �
  S.sec.list.push(s);save('sec');location.hash='s-'+s.id}
 };
 const C={
+trkOn:i=>{const T=S.trk[i.dataset.s]||(S.trk[i.dataset.s]={img:{}});T.on=i.checked;save('trk');render()},
+trkEv:i=>{const T=S.trk[i.dataset.s]||(S.trk[i.dataset.s]={img:{}});T.ev=+i.value;save('trk');render()},
+trkCut:i=>{TRCUT=i.checked},
+trkFile:i=>{const f=i.files&&i.files[0];if(f)trkMake(i.dataset.s,i.dataset.k,f);i.value=''},
 itemDate:i=>{const v0=document.getElementById('in-item')?.value||'';ITD=i.value||'';render();const n=document.getElementById('in-item');if(n){n.value=v0;n.focus()}},
 pubTog:i=>{const p=postsOf(i.dataset.d).find(x=>x.id===i.dataset.id);if(p){p.pub=i.checked;save('blog');renderAll()}},
 secC:i=>{S.set.secC[i.dataset.id]=i.value;save('set');render();renderNav()},
