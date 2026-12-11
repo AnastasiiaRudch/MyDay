@@ -1115,6 +1115,26 @@ $('#search').addEventListener('input',e=>{const q=e.target.value.trim(),box=$('#
  const r=searchIdx(q);box.innerHTML=r.length?r.map(([ty,txt,meta,h,d,sub])=>`<button data-a="goto" data-h="${h}" data-d="${d||''}" data-sub="${sub||''}"><span class="cnt">${ty}</span><span>${esc(txt)}</span><small>${esc(meta)}</small></button>`).join(''):'<p class="empty" style="padding:10px">Нічого не знайдено</p>';box.classList.add('on')});
 document.addEventListener('click',e=>{if(!e.target.closest('.sbox'))$('#sres').classList.remove('on');if(!e.target.closest('#qmenu')&&!e.target.closest('[data-a=qa]'))$('#qmenu').innerHTML=''});
 
+
+/* ---------- власний календар-вибірник дат ---------- */
+let DP=null;
+function openDP(input,anchor){if(!input)return;const v=input.value||'';DP={input,anchor:anchor||input.closest('label.btnl,label.mini')||input,m:(v||(input.min>today()?input.min:today())).slice(0,7),min:input.min||'',max:input.max||'',clear:!input.required};drawDP()}
+function closeDP(){DP=null;document.getElementById('dp')?.remove()}
+function drawDP(){if(!DP)return;let el=document.getElementById('dp');if(!el){el=document.createElement('div');el.id='dp';el.setAttribute('role','dialog');el.setAttribute('aria-label','Вибір дати');document.body.appendChild(el)}
+ const[y,m]=DP.m.split('-').map(Number),first=new Date(y,m-1,1),off=(first.getDay()+6)%7,start=addD(dk(first),-off),n=Math.ceil((off+new Date(y,m,0).getDate())/7)*7,t0=today(),sel=DP.input.value;
+ const ok=d=>(!DP.min||d>=DP.min)&&(!DP.max||d<=DP.max);
+ const nextMon=addD(t0,7-((pd(t0).getDay()+6)%7)),q=[['Сьогодні',t0],['Завтра',addD(t0,1)],['Наст. понеділок',nextMon],['Через тиждень',addD(t0,7)]].filter(x=>ok(x[1]));
+ el.innerHTML=`<div class="dph"><button class="rb" data-a="dpNav" data-n="-1" aria-label="Попередній місяць">${svg('l')}</button><b>${MN[m-1].charAt(0).toUpperCase()+MN[m-1].slice(1)} <span>${y}</span></b><button class="rb" data-a="dpNav" data-n="1" aria-label="Наступний місяць">${svg('r')}</button></div>
+ <div class="dpg">${DN.map((x,i)=>`<span class="dpw ${i>4?'we':''}">${x}</span>`).join('')}${[...Array(n)].map((_,i)=>{const d=addD(start,i),dd=pd(d).getDate(),w=i%7;return `<button class="dpd ${d.startsWith(DP.m)?'':'out'} ${w>4?'we':''} ${d===t0?'td':''} ${d===sel?'on':''}" data-a="dpPick" data-d="${d}" ${ok(d)?'':'disabled'} aria-label="${dlong(d)}">${dd}</button>`}).join('')}</div>
+ <div class="dpq">${q.map(([l,d])=>`<button class="${d===sel?'on':''}" data-a="dpPick" data-d="${d}">${l}<small>${pd(d).toLocaleDateString('uk-UA',{day:'numeric',month:'short'})}</small></button>`).join('')}</div>
+ <div class="dpf">${DP.clear&&sel?`<button class="btn gh sm" data-a="dpClear">Без дати</button>`:''}<span class="sp"></span><button class="btn gh sm" data-a="dpClose">Закрити</button></div>`;
+ const mob=innerWidth<600;el.classList.toggle('dpsheet',mob);
+ if(!mob){const r=DP.anchor.getBoundingClientRect(),W=312,H=el.offsetHeight||380;let left=Math.min(Math.max(8,r.left),innerWidth-W-8),top=r.bottom+8;if(top+H>innerHeight-8)top=Math.max(8,r.top-H-8);el.style.left=left+'px';el.style.top=top+'px'}else{el.style.left='';el.style.top=''}}
+function dpSet(v){const i=DP.input;i.value=v;closeDP();i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))}
+document.addEventListener('click',e=>{const i=e.target.closest&&e.target.closest('input[type=date]');if(i){e.preventDefault();openDP(i)}},true);
+document.addEventListener('keydown',e=>{const i=e.target;if(i&&i.matches&&i.matches('input[type=date]')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openDP(i)}if(DP&&e.key==='Escape')closeDP()});
+document.addEventListener('mousedown',e=>{if(DP&&!e.target.closest('#dp')&&!e.target.closest('input[type=date]')&&!e.target.closest('[data-a=itemCal]'))closeDP()});
+addEventListener('resize',()=>{if(DP)drawDP()});
 /* ---------- швидке додавання ---------- */
 let QA=null;
 function openQA(type,pre={}){QA={type,...pre};$('#qmenu').innerHTML='';const t0=today(),secOpts=`<option value="">Мої задачі</option>${FSEC().filter(x=>x[0]!=='other').map(([k,n])=>`<option value="${k}" ${pre.s===k?'selected':''}>${esc(n)}</option>`).join('')}`,plOpts=Object.entries(PL).map(([k,[n]])=>`<option value="${k}" ${pre.p===k?'selected':''}>${n}</option>`).join('');
@@ -1418,7 +1438,11 @@ addItem:i=>{const val=i.value.trim();if(!val)return;const s=S.sec.list.find(x=>x
  if(ITD){it.due=ITD;const tk=t_({t:tx,slot:'d',sec:s.id,min});tk.iid=it.id;getDay(ITD).tasks.push(tk);save('day');toast('Додано на '+(ITD===today()?'сьогодні':ddm(ITD)))}
  save('sec');renderAll();document.getElementById('in-item')?.focus()},
 itemToday:()=>{const v0=document.getElementById('in-item')?.value||'';ITD=ITD===today()?'':today();render();const n=document.getElementById('in-item');if(n){n.value=v0;n.focus()}},
-itemCal:()=>{const d=document.getElementById('itd');if(!d)return;try{d.showPicker()}catch{d.focus();d.click()}},
+itemCal:b=>{const d=document.getElementById('itd');if(!d)return;if(DP){closeDP();return}openDP(d,b)},
+dpNav:b=>{const[y,m]=DP.m.split('-').map(Number),x=new Date(y,m-1+(+b.dataset.n),1);DP.m=dk(x).slice(0,7);drawDP()},
+dpPick:b=>dpSet(b.dataset.d),
+dpClear:()=>dpSet(''),
+dpClose:closeDP,
 itemNoDate:()=>{const v0=document.getElementById('in-item')?.value||'';ITD='';render();const n=document.getElementById('in-item');if(n){n.value=v0;n.focus()}},
 ist:b=>{const s=S.sec.list.find(x=>x.id===b.dataset.s);for(const sb of nodesOf(s)){const it=sb.items.find(x=>x.id===b.dataset.id);if(it){it.st=(it.st+1)%3;const r=it.rid&&S.res.items.find(x=>x.id===it.rid);if(r){r.st=it.st;save('res')}}}save('sec');render()},
 idelS:b=>{const s=S.sec.list.find(x=>x.id===b.dataset.s),it=secItem(b.dataset.s,b.dataset.id);if(it&&it.rt){S.day.routines=S.day.routines.filter(r=>r.id!==it.rt);save('day')}nodesOf(s).forEach(sb=>sb.items=sb.items.filter(x=>x.id!==b.dataset.id));save('sec');render()},
