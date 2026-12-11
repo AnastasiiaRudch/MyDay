@@ -383,11 +383,15 @@ function pubWeek(n,title){const ds=weekDates(PW),t0=today(),all=ds.flatMap(posts
 
 /* ---------- правий календар ---------- */
 let CM=today().slice(0,7),CD=today();
+const MYC='#9a8f84';
+function doneSecs(d){const D=S.day.days[d],out=new Map();const add=(sec)=>{const c=secCol(sec);const k=c?sec:'-';if(!out.has(k))out.set(k,c?c.c:MYC)};
+ if(D){for(const x of D.tasks||[])if(x.done)add(x.sec);const rd=D.rdone||[];for(const r of S.day.routines)if(rd.includes(r.id))add(r.sec)}
+ if(postsOf(d).some(p=>p.pub))add('blog');const w=workOf(d);if(w&&w.t&&w.done)add('health');return out}
 function rail(){const[y,m]=CM.split('-').map(Number),t0=today(),first=new Date(y,m-1,1),off=(first.getDay()+6)%7,start=addD(dk(first),-off);
  const n=Math.ceil((off+new Date(y,m,0).getDate())/7)*7,cells=[...Array(n)].map((_,i)=>addD(start,i));
  const closed=cells.filter(d=>d.startsWith(CM)&&d<=t0&&(s=>s.tot&&s.done===s.tot)(dayStat(d))).length;
  const cell=d=>{const s=dayStat(d),p=postsOf(d),w=workOf(d);let c='';if(d===t0)c='today';else if(dayRO(d).rest)c='rest';else if(s.tot&&s.done===s.tot&&d<=t0)c='full';else if(s.done)c='part';else if(p.length)c='pub';
-  return `<button class="cdd ${c} ${d.startsWith(CM)?'':'out'} ${d===CD?'sel':''}" data-a="cday" data-d="${d}" style="--p:${s.tot?Math.round(s.done/s.tot*100):0}" aria-label="${dlong(d)}"><span class="n"><span>${pd(d).getDate()}</span></span><span class="dots">${s.tot?'<i style="background:var(--lime)"></i>':''}${p.length?'<i style="background:var(--acc)"></i>':''}${w&&w.t?'<i style="background:var(--pri)"></i>':''}</span></button>`};
+  return `<button class="cdd ${c} ${d.startsWith(CM)?'':'out'} ${d===CD?'sel':''}" data-a="cday" data-d="${d}" style="--p:${s.tot?Math.round(s.done/s.tot*100):0}" aria-label="${dlong(d)}"><span class="n"><span>${pd(d).getDate()}</span></span><span class="dots">${(m=>[...m.values()].slice(0,5).map(c=>`<i style="background:${c}"></i>`).join('')+(m.size>5?'<i class="more"></i>':''))(doneSecs(d))}</span></button>`};
  const D=dayRO(CD),wo=workOf(CD),cd=pd(CD);
  const items=[...postsOf(CD).map(p=>`<div class="ai ${p.pub?'done':''}"><span class="ib2">${svg('blog')}</span><div><b>«${esc(p.t)}»</b><span>${PL[p.pl][0]} · ${p.pub?'вийшло':'заплановано'}</span></div></div>`),
   ...(wo&&wo.t?[`<div class="ai ${wo.done?'done':''}"><span class="ib2">${svg('sport')}</span><div><b>${esc(wo.t)}</b><span>тренування</span></div></div>`]:[]),
@@ -396,7 +400,7 @@ function rail(){const[y,m]=CM.split('-').map(Number),t0=today(),first=new Date(y
  return `<div class="card cal"><h2><button class="rb" data-a="cm" data-n="-1" aria-label="Попередній місяць">${svg('l')}</button><span class="mon">${MN[m-1].charAt(0).toUpperCase()+MN[m-1].slice(1)} ${y}</span><button class="rb" data-a="cm" data-n="1" aria-label="Наступний місяць">${svg('r')}</button></h2>
  <small style="color:var(--mut)"><b style="color:var(--ink)">${closed}</b> ${dni(closed)} закрито в ${MG[m-1].replace(/я$/,'і').replace('травні','травні')}</small>
  <div class="cgrid">${DN.map(x=>`<span class="h">${x}</span>`).join('')}<span></span>${[...Array(n/7)].map((_,r)=>cells.slice(r*7,r*7+7).map(cell).join('')+`<span class="wn">W${isoW(cells[r*7])}</span>`).join('')}</div>
- <div class="cleg"><span><i style="background:var(--lime)"></i>задачі</span><span><i style="background:var(--acc)"></i>публікації</span><span><i style="background:var(--pri)"></i>тренування</span><span><i style="background:var(--lime);border-radius:50%"></i>усе закрито</span><span><i style="background:conic-gradient(var(--lime) 50%,var(--soft2) 0)"></i>частково</span></div></div>
+ <div class="cleg">${(()=>{const m=new Map();for(const d of cells)if(d.startsWith(CM))for(const[k,c]of doneSecs(d))if(!m.has(k))m.set(k,c);return m.size?[...m].map(([k,c])=>`<span><i style="background:${c}"></i>${k==='-'?'мої задачі':esc(secName(k))}</span>`).join(''):'<span>крапки — розділи, де щось виконано</span>'})()}<span><i style="background:var(--lime);border-radius:50%"></i>усе закрито</span><span><i style="background:conic-gradient(var(--lime) 50%,var(--soft2) 0)"></i>частково</span></div></div>
  <div class="card ag"><h3>${cd.getDate()} ${MG[cd.getMonth()]} <span>${WD[cd.getDay()]}</span></h3><div class="row" style="margin:10px 0 4px"><button class="pill" data-a="creset">↺ сьогодні</button><button class="pill" data-a="cweek">Тиждень</button><button class="pill" data-a="cplan">План дня</button></div>
  ${items.join('')||'<p class="empty">На цей день нічого немає</p>'}</div>`}
 
@@ -1301,7 +1305,7 @@ pdn:b=>{PD=addD(today(),+b.dataset.n);render()},
 rest:()=>{const D=getDay(PD);D.rest=!D.rest;save('day');renderAll()},
 myv:b=>{MYV=b.dataset.n;render()},
 pw:b=>{PW=addD(PW,7*+b.dataset.n);render()},
-ptog:b=>{const p=postsOf(b.dataset.d).find(x=>x.id===b.dataset.id);if(p){p.pub=!p.pub;save('blog');toast(p.pub?'Позначено як опубліковане':'Повернуто в план');render()}},
+ptog:b=>{const p=postsOf(b.dataset.d).find(x=>x.id===b.dataset.id);if(p){p.pub=!p.pub;save('blog');toast(p.pub?'Позначено як опубліковане':'Повернуто в план');renderAll()}},
 fpre:b=>{TM.mins=+b.dataset.n;render()},
 tgo:()=>{if(TM.run){TM.acc=el();TM.run=false}else{TM.start=Date.now();TM.run=true}render()},
 tstop:()=>stopTimer(false),
@@ -1453,7 +1457,7 @@ cycDate:i=>{if(!i.value)return;const c=S.health.cycle;if(!c.starts.includes(i.va
 cycLen:i=>{S.health.cycle.len=Math.min(40,Math.max(20,+i.value||28));save('health');render()},
 cycPer:i=>{S.health.cycle.per=Math.min(9,Math.max(2,+i.value||5));save('health');render()},
 wodone:i=>{const wk=monday(today()),w=S.health.work[wk]||(S.health.work[wk]=[...Array(7)].map(()=>({t:'',done:false})));w[+i.dataset.n].done=i.checked;save('health');render()},
-wodone2:i=>{const w=workOf(i.dataset.d);if(w){w.done=i.checked;save('health');render()}}
+wodone2:i=>{const w=workOf(i.dataset.d);if(w){w.done=i.checked;save('health');renderAll()}}
 };
 const I={
 allQ:i=>{AQ=i.value;clearTimeout(window.__aq);window.__aq=setTimeout(()=>{const p=i.selectionStart;render();const n=document.querySelector('[data-i=allQ]');if(n){n.focus();n.setSelectionRange(p,p)}},250)},
