@@ -1005,6 +1005,8 @@ function pSet(){const act=palOf(S.set.active),p=palOf(SEL||S.set.active),ro=p.bu
 
 function secColCard(){const t0=today();
  return `<div class="card"><div class="ch"><span class="eb"><i>(08)</i> Розділи і кольори</span><span class="sp"></span><small>Розділ задачі = пункт меню зліва</small></div>
+ <div class="hmode"><span>Шапка всередині розділу</span><div class="seg"><button class="${S.set.heroMode!=='sec'?'on':''}" data-a="heroMode" data-k="theme">Як тема — однакова для всіх</button><button class="${S.set.heroMode==='sec'?'on':''}" data-a="heroMode" data-k="sec">Кольором розділу</button></div></div>
+ <div class="hprev">${['theme','sec'].map(k=>`<div class="hp ${k}" style="--sc:${secColor('hobby')}"><small>${k==='theme'?'як тема':'кольором розділу'}</small><b>ХОБІ</b><i>1/6</i></div>`).join('')}</div>
  <p class="hint" style="margin-top:0">Кожна задача належить пункту меню (або «Моїм задачам»). Колір розділу — це смужка біля задач у плані, тижні, календарі й «Усіх завданнях». Новий розділ — через «＋ Свій розділ» у меню.</p>
  <div class="catl">${FSEC().filter(x=>x[0]!=='other').map(([id,n])=>{const c=secColor(id);return `<div class="catr" style="--cc:${c}"><label class="catsw" title="Змінити колір"><i></i><input type="color" value="${c}" data-c="secC" data-id="${id}" aria-label="Колір розділу ${esc(n)}"></label><b style="flex:1 1 140px">${esc(n)}</b><div class="catpal">${CATC.map(x=>`<button style="background:${x}" data-a="secPick" data-id="${id}" data-c="${x}" aria-label="Колір ${x}" class="${x===c?'on':''}"></button>`).join('')}</div></div>`}).join('')}</div></div>`}
 function catCard(){const C=S.set.cats||[],used=id=>S.day.routines.filter(r=>r.cat===id).length+Object.values(S.day.days).reduce((n,D)=>n+D.tasks.filter(x=>x.cat===id).length,0);
@@ -1093,6 +1095,7 @@ function renderNav(){const r=route(),t0=today(),und=dayStat(t0).tot-dayStat(t0).
  const n=new Date();$('#dpill').textContent=`${WD[n.getDay()]}, ${dlong(today())}`;document.body.dataset.r=r;$('.mtop').innerHTML=`${esc(S.set.name.logo)}<b>●</b>`}
 function render(){const r=route(),v=$('#view');
  v.innerHTML=r==='home'?pHome():r==='week'?pWeek():r==='habits'?pHabits():r==='settings'?pSet():r==='rewards'?pRew():r==='lang'?pLang():r==='blog'?pBlog():r==='health'?pHealth():r==='new'?pNew():r.startsWith('s-')?pSec(r.slice(2)):pHome();
+ const sid=['lang','blog','health'].includes(r)?r:r.startsWith('s-')?r.slice(2):'',c=S.set.heroMode==='sec'&&sid&&secCol(sid);v.classList.toggle('tinted',!!c);if(c)v.style.setProperty('--sc',c.c);else v.style.removeProperty('--sc');
  $('#rail').innerHTML=rail();dialUpd();stkLayer()}
 function renderAll(){try{migCats()}catch(e){}renderNav();render()}
 window.addEventListener('hashchange',()=>{DEL=null;STK.sel=null;ITD='';$('#sheet').classList.remove('open');renderAll();scrollTo(0,0)});
@@ -1241,6 +1244,7 @@ allTab:b=>{AT=b.dataset.k;ALIM=150;render()},
 secTodayAdd:i=>{const val=i.value.trim();if(!val)return;const[tx,min]=parseMin(val);getDay(today()).tasks.push(t(tx,'d',{sec:i.dataset.s,...(min?{min}:{})}));save('day');renderAll();setTimeout(()=>document.getElementById('st-'+i.dataset.s)?.focus(),30)},
 secOver:b=>{const t0=today(),id=b.dataset.s;let n=0;for(const[d,D]of Object.entries(S.day.days))if(d<t0)D.tasks.filter(x=>x.sec===id&&!x.done).forEach(x=>{moveTask(d,x.id,t0);n++});save('day');toast(`Перенесено на сьогодні: ${n}`);renderAll()},
 secFut:b=>{WV='all';AT='future';AS=b.dataset.s;location.hash='#week'},
+heroMode:b=>{S.set.heroMode=b.dataset.k;save('set');render()},
 secPick:b=>{S.set.secC[b.dataset.id]=b.dataset.c;save('set');render();renderNav()},
 allSec:b=>{AS=b.dataset.k;render()},
 allMore:()=>{ALIM+=300;render()},

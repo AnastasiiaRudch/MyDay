@@ -675,3 +675,16 @@ ol.ex{padding-left:1.3em;margin:0;display:grid;gap:12px;line-height:2.1}
 .secl .trow{flex-wrap:nowrap;gap:8px}.secl .trow .tt{flex:1 1 auto;min-width:0;overflow-wrap:normal;word-break:normal}
 .secl .trow .ic{flex:none}
 .secg .btn.gh.sm{white-space:normal;text-align:left;height:auto;padding:8px 14px}
+
+/* шапка кольором розділу */
+#view.tinted .hero,.hp.sec{background:radial-gradient(70% 110% at 100% 0%,color-mix(in srgb,var(--sc) 34%,transparent),transparent 62%),linear-gradient(118deg,color-mix(in srgb,var(--sc) 40%,var(--card)),color-mix(in srgb,var(--sc) 14%,var(--card)) 62%,color-mix(in srgb,var(--sc) 28%,var(--card)))}
+#view.tinted .hero h1,#view.tinted .stat b,.hp.sec b,.hp.sec i{color:color-mix(in srgb,var(--sc) 62%,#1c1a17)}
+#view.tinted .lhero{background:radial-gradient(80% 120% at 100% 0%,color-mix(in srgb,var(--sc) 30%,transparent),transparent 60%),color-mix(in srgb,var(--sc) 26%,var(--card))}
+#view.tinted .lhero .scr{color:color-mix(in srgb,var(--sc) 62%,#1c1a17)}
+#view.tinted .tabs button.on{background:color-mix(in srgb,var(--sc) 62%,#1c1a17);color:#fff}
+.hmode{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}.hmode>span{font-weight:700;font-size:14px}
+.hprev{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.hp{border-radius:18px;padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hp.theme{background:linear-gradient(118deg,color-mix(in srgb,var(--lime) 45%,var(--card)),var(--cream) 62%,color-mix(in srgb,var(--tan) 55%,var(--card)))}
+.hp small{width:100%;font-size:11px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.hp b{font-family:var(--serif);font-size:26px;color:var(--prit);flex:1}.hp i{font-style:normal;font-weight:800;background:color-mix(in srgb,var(--card) 72%,transparent);border-radius:12px;padding:4px 10px;color:var(--prit)}
