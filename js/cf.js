@@ -32,7 +32,9 @@ const C = {
   q: '', lim: 120, qT: null,
   f: {prep: [], fav: false, av: 'all', ori: 'all', folder: '', dur: 'all', added: 'all', arch: false, col: '', cat: '', tag: ''},
   sort: 'new', menu: null, modal: null, blob: null, fOpen: false,
-  cols: new Map(), cats: new Map(), tags: new Map(), plats: new Map(), accs: new Map(), acc: null,
+  cols: new Map(), cats: new Map(), tags: new Map(), plats: new Map(), accs: new Map(), acc: null, pubs: new Map(), pub: null,
+  calMode: (() => { try { return localStorage.getItem('kab:cf:cal') || (innerWidth < 760 ? 'list' : 'month'); } catch { return 'month'; } })(),
+  calSel: 'all', calQ: '', calLim: 150, calThumbs: (() => { try { return localStorage.getItem('kab:cf:calth') === '1'; } catch { return false; } })(), calCancel: false, calFull: false,
   colSel: 'all', lm: null, sel: null, bm: null,
   autoT: null
 };
@@ -47,7 +49,7 @@ const title = v => v.customTitle || String(v.originalFileName || 'Без наз�
 const driveUrl = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
 const folderUrl = id => `https://drive.google.com/drive/folders/${encodeURIComponent(id)}`;
 const rerender = () => { if (M.isBlogCF()) M.safeRender(); if (C.modal && document.getElementById('cfmodal') && (C.modal.type === 'det' ? !document.querySelector('#cfmodal :focus') : !document.querySelector('#cfmodal iframe,#cfmodal video'))) drawModal(); };
-const userDoc = () => M.FB.fs.collection('users').doc(C.uid);
+const userDoc = () => M.FB.fs.collection('users').doc(C.uid || gUid);
 
 /* ---------- Firestore: окремі документи, слухачі вмикаються лише в Content Factory ---------- */
 function ensureListen() {
@@ -71,8 +73,6 @@ function ensureListen() {
     const map = k === 'col' ? C.cols : k === 'cat' ? C.cats : C.tags;
     C.unsub.push(ud.collection(coll).onSnapshot(s => { s.docChanges().forEach(ch => { if (ch.type === 'removed') map.delete(ch.doc.id); else map.set(ch.doc.id, {id: ch.doc.id, ...ch.doc.data()}); }); rerender(); }, () => {}));
   }
-  for (const [coll, map] of [['cfPlatforms', C.plats], ['cfAccounts', C.accs]])
-    C.unsub.push(ud.collection(coll).onSnapshot(s => { s.docChanges().forEach(ch => { if (ch.type === 'removed') map.delete(ch.doc.id); else map.set(ch.doc.id, {id: ch.doc.id, ...ch.doc.data()}); }); rerender(); if (C.acc) { keepAcc(); drawAcc(); } }, () => {}));
   C.unsub.push(ud.collection('cfSettings').doc('main').onSnapshot(s => { C.settings = s.exists ? s.data() : {}; C.loaded.s = true; rerender(); maybeAutoSync(); }, () => {}));
 }
 function stopListen() { C.unsub.forEach(f => { try { f(); } catch {} }); C.unsub = []; C.listening = false; C.videos.clear(); C.folders.clear(); C.cols.clear(); C.cats.clear(); C.tags.clear(); C.settings = {}; C.loaded = {v:false, f:false, s:false}; }
@@ -484,7 +484,9 @@ function gate() {
 function view() {
   const g = gate(); if (g) return heroCF() + g;
   ensureListen();
-  const body = C.tab === 'set' ? setView() : C.tab === 'lib' ? libView() : C.tab === 'dash' ? dashView() : C.tab === 'col' ? colView() : soon();
+  if (C.calFull && C.tab !== 'cal') C.calFull = false;
+  document.body.classList.toggle('cf-noscroll', !!C.calFull);
+  const body = C.tab === 'set' ? setView() : C.tab === 'lib' ? libView() : C.tab === 'dash' ? dashView() : C.tab === 'col' ? colView() : C.tab === 'cal' ? calView() : soon();
   return heroCF() + `<div class="ltabs cf-tabs">${TABS.map(([k, n]) => `<button class="${C.tab === k ? 'on' : ''}" data-cfa="tab" data-k="${k}">${n}</button>`).join('')}</div>` + syncBar() + body;
 }
 function heroCF() {
@@ -748,6 +750,241 @@ function drawAcc() {
 const palHtml = cur => `<div><span class="cf-lab">Колір</span><div class="cf-pal">${COLC.map(cc => `<button class="${cur === cc ? 'on' : ''}" style="background:${cc}" data-cfa="accColor" data-v="${cc}" aria-label="Колір ${cc}"></button>`).join('')}<input type="color" data-cfc="accColor" value="${esc(cur || '#6b6b6b')}" aria-label="Свій колір"></div></div>`;
 const keepAcc = () => { if (!C.acc) return; ['name','handle','url','time','icon','tags','cap'].forEach(k => { const el = document.getElementById('cf-a-' + k); if (el) C.acc['_' + ({time: 'defaultTime', tags: 'defaultHashtags', cap: 'captionTemplate'}[k] || k)] = el.value; }); const a = document.getElementById('cf-a-act'); if (a) C.acc.active = a.checked; };
 
+/* ---------- етап 5: публікації й великий календар ---------- */
+// Єдине джерело публікацій: users/{uid}/cfPublications/{id}. Блог, «Сьогодні», календар праворуч і «Усі завдання»
+// читають їх через CF.postsOn(d) — без копій у даних Блогу.
+const FC_VER = '6.1.19';   // фіксована версія FullCalendar (MIT), не latest
+const FC_SRC = `https://cdn.jsdelivr.net/npm/fullcalendar@${FC_VER}/index.global.min.js`;
+const FC_LOC = `https://cdn.jsdelivr.net/npm/@fullcalendar/core@${FC_VER}/locales/uk.global.min.js`;
+const PSTAT = {DRAFT: ['Чернетка', '#9a8f84'], SCHEDULED: ['Заплановано', '#5b8cc9'], PUBLISHED: ['Опубліковано', '#386641'], CANCELLED: ['Скасовано', '#a22522']};
+const PLKEY = {instagram: 'ig', youtube: 'yt', telegram: 'tg', tiktok: 'tt', facebook: 'fb', pinterest: 'pi'};
+const CMODES = [['month', 'Місяць', 'dayGridMonth'], ['week', 'Тиждень', 'timeGridWeek'], ['day', 'День', 'timeGridDay'], ['list', 'Список', 'listMonth'], ['exp', 'Розгорнутий', 'dayGridWeek']];
+const todayK = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const dK = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const tK = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+// Публікації, акаунти й платформи слухаємо одразу після входу — вони потрібні й поза Content Factory
+let gUid = null, gUnsub = [];
+function globalListen() {
+  const u = M.FB && M.FB.user, uid = u && M.FB.fs ? u.uid : null;
+  if (uid === gUid) return;
+  gUnsub.forEach(f => { try { f(); } catch {} }); gUnsub = []; gUid = uid;
+  C.pubs.clear(); C.accs.clear(); C.plats.clear();
+  if (!uid) return;
+  const ud = M.FB.fs.collection('users').doc(uid);
+  for (const [coll, map] of [['cfPublications', C.pubs], ['cfAccounts', C.accs], ['cfPlatforms', C.plats]])
+    gUnsub.push(ud.collection(coll).onSnapshot(s => {
+      s.docChanges().forEach(ch => { if (ch.type === 'removed') map.delete(ch.doc.id); else map.set(ch.doc.id, {id: ch.doc.id, ...ch.doc.data()}); });
+      pubsChanged();
+    }, () => {}));
+}
+let pcT = null;
+function pubsChanged() {
+  clearTimeout(pcT);
+  pcT = setTimeout(() => {
+    if (FC) FC.refetchEvents();
+    if (C.acc) { keepAcc(); drawAcc(); }
+    if (C.pub && !document.querySelector('#cfpub :focus')) drawPub();
+    M.safeRender();
+  }, 60);
+}
+const pubTitle = p => p.title || (C.videos.get(p.videoId) ? title(C.videos.get(p.videoId)) : p.videoTitle) || 'Публікація';
+const pubAcc = p => C.accs.get(p.accountId);
+const pubColor = p => { const a = pubAcc(p); return (a && a.color) || platOf(p.platform || 'other').color; };
+function postsOn(d) {
+  const out = [];
+  for (const p of C.pubs.values()) if (p.date === d && p.status !== 'CANCELLED') {
+    const a = pubAcc(p);
+    out.push({id: 'cf:' + p.id, cf: p.id, t: pubTitle(p), pl: PLKEY[p.platform] || 'ot', pub: p.status === 'PUBLISHED', tm: p.time || '', acc: a ? (a.name || a.handle || '') : '', draft: p.status === 'DRAFT'});
+  }
+  return out.sort((x, y) => (x.tm || '99').localeCompare(y.tm || '99'));
+}
+const pubDates = () => [...new Set([...C.pubs.values()].filter(p => p.status !== 'CANCELLED').map(p => p.date))];
+async function pubWrite(id, patch, action) {
+  const p = id ? C.pubs.get(id) : null, h = (p && p.history) || [];
+  const data = {...patch, updatedAt: now()};
+  if (action) data.history = [...h, {at: now(), a: action, ...(action === 'move' && p ? {from: `${p.date} ${p.time || ''}`.trim()} : {})}].slice(-50);
+  if (!id) { id = M.uid() + M.uid(); data.createdAt = now(); data.tz = 'Asia/Jerusalem'; }
+  if (p) Object.assign(p, data);   // одразу в памʼяті, щоб календар не «стрибав»
+  await userDoc().collection('cfPublications').doc(id).set(data, {merge: true});
+  return id;
+}
+function setPub(id, on) {
+  const p = C.pubs.get(id); if (!p) return;
+  pubWrite(id, on ? {status: 'PUBLISHED', publishedAt: now()} : {status: 'SCHEDULED', publishedAt: null}, on ? 'published' : 'unpublished').catch(() => M.toast('Не вдалося зберегти'));
+  pubsChanged();
+}
+const defAcc = () => { const act = accList().filter(a => a.active !== false), last = C.settings.lastAccountId; return act.find(a => a.id === last) || act[0] || null; };
+const capFill = (tpl, name, tags) => String(tpl || '').replace(/\{назва\}/g, name).replace(/\{хештеги\}/g, tags || '').trim();
+async function pubFromVideo(videoId, date, time) {
+  const v = C.videos.get(videoId), a = defAcc();
+  if (a && [...C.pubs.values()].some(p => p.videoId === videoId && p.accountId === a.id && p.date === date && p.status !== 'CANCELLED')) return M.toast('Це відео вже заплановане на цей день у цей акаунт');
+  const name = v ? title(v) : '';
+  const id = await pubWrite(null, {videoId, videoTitle: name, accountId: a ? a.id : null, platform: a ? a.platform : 'other', date, time: time || (a && a.defaultTime) || '',
+    status: 'SCHEDULED', title: '', hashtags: a ? a.defaultHashtags || '' : '', caption: a ? capFill(a.captionTemplate, name, a.defaultHashtags) : ''}, 'created');
+  M.toast(a ? `Заплановано в ${a.name || a.handle}` : 'Заплановано. Додай акаунти в Налаштуваннях, щоб обирати, куди публікувати');
+  return id;
+}
+
+/* --- FullCalendar: монтуємо один раз і переносимо між перемальовуваннями сторінки --- */
+let FC = null, fcEl = null, fcLoad = null, fcDrag = null;
+function fcLoadLib() {
+  if (window.FullCalendar) return Promise.resolve();
+  if (!fcLoad) fcLoad = M.loadJs(FC_SRC).then(() => M.loadJs(FC_LOC).catch(() => {})).catch(e => { fcLoad = null; throw e; });
+  return fcLoad;
+}
+const modeOf = k => CMODES.find(m => m[0] === k) || CMODES[0];
+function fcMount() {
+  const slot = document.getElementById('cf-fc-slot'); if (!slot) return;
+  if (fcEl && slot.contains(fcEl)) return;
+  if (!window.FullCalendar) {
+    if (!slot.dataset.ld) { slot.dataset.ld = '1'; slot.innerHTML = '<p class="hint" style="padding:20px">Календар завантажується…</p>'; }
+    fcLoadLib().then(fcMount).catch(() => { const s2 = document.getElementById('cf-fc-slot'); if (s2) s2.innerHTML = '<p class="cf-err">Не вдалося завантажити календар. Перевір інтернет і онови сторінку.</p>'; });
+    return;
+  }
+  if (!fcEl) {
+    fcEl = document.createElement('div'); fcEl.className = 'cf-fc';
+    slot.replaceChildren(fcEl);
+    FC = new FullCalendar.Calendar(fcEl, {
+      locale: 'uk', firstDay: 1, initialView: modeOf(C.calMode).at(2), height: 'auto',
+      headerToolbar: {left: 'prev,next today', center: 'title', right: ''}, buttonText: {today: 'Сьогодні'},
+      editable: true, droppable: true, eventDurationEditable: false, eventDisplay: 'block', dayMaxEvents: false, nowIndicator: true,
+      slotMinTime: '06:00:00', slotMaxTime: '24:00:00', scrollTime: '08:00:00', allDayText: 'без часу', noEventsText: 'Немає публікацій',
+      events: (info, ok) => ok(fcEvents()),
+      eventContent: arg => ({html: evHtml(arg.event, arg.view.type)}),
+      eventClick: i => { i.jsEvent.preventDefault(); openPub(i.event.id); },
+      dateClick: i => openPubNew(dK(i.date), i.allDay ? '' : tK(i.date)),
+      eventDrop: i => { const p = C.pubs.get(i.event.id); if (!p) return i.revert();
+        const time = i.event.allDay ? (i.oldEvent.allDay ? p.time || '' : '') : tK(i.event.start);
+        pubWrite(p.id, {date: dK(i.event.start), time}, 'move').then(() => M.toast('Перенесено')).catch(() => { i.revert(); M.toast('Не вдалося перенести'); }); },
+      eventReceive: i => { const vid = i.event.extendedProps.videoId, st = i.event.start, allDay = i.event.allDay; i.event.remove(); if (vid) pubFromVideo(vid, dK(st), allDay ? '' : tK(st)); },
+      datesSet: () => { const t = document.querySelector('.cf-ctitle'); if (t) t.textContent = FC ? FC.view.title : ''; }
+    });
+    FC.render();
+    fcDrag = new FullCalendar.Draggable(document.body, {itemSelector: '[data-dv]', eventData: el => ({title: el.dataset.t || '', create: true, extendedProps: {videoId: el.dataset.dv}})});
+  } else { slot.replaceChildren(fcEl); requestAnimationFrame(() => FC && FC.updateSize()); }
+}
+new MutationObserver(() => { const s = document.getElementById('cf-fc-slot'); if (s && !(fcEl && s.contains(fcEl))) fcMount(); }).observe(document.body, {childList: true, subtree: true});
+function fcEvents() {
+  return [...C.pubs.values()].filter(p => p.date && (p.status !== 'CANCELLED' || C.calCancel)).map(p => {
+    const col = pubColor(p);
+    return {id: p.id, title: pubTitle(p), start: p.time ? `${p.date}T${p.time}:00` : p.date, allDay: !p.time, backgroundColor: col, borderColor: col,
+      textColor: '#fff', classNames: ['cf-ev', 'st-' + (p.status || 'SCHEDULED').toLowerCase()], extendedProps: {pid: p.id}};
+  });
+}
+function evHtml(ev, vt) {
+  const p = C.pubs.get(ev.id); if (!p) return esc(ev.title);
+  const a = pubAcc(p), pf = platOf(p.platform || 'other'), v = C.videos.get(p.videoId);
+  const big = C.calMode === 'exp' || (C.calThumbs && vt !== 'listMonth'), st = p.status || 'SCHEDULED';
+  const th = big && p.videoId ? `<span class="cf-evth">${v ? thumbHtml(v) : '<span class="cf-ph">🎬</span>'}</span>` : '';
+  return `<span class="cf-evb ${big ? 'big' : ''}">${th}<span class="cf-evx"><b>${st === 'PUBLISHED' ? '✓ ' : st === 'DRAFT' ? '✎ ' : ''}${p.time ? `<time>${esc(p.time)}</time> ` : ''}${esc(pubTitle(p))}</b>${big || vt === 'listMonth' ? `<small>${esc(a ? a.icon || platOf(a.platform).icon : pf.icon)} ${esc(a ? a.name || a.handle : pf.name)}${st !== 'SCHEDULED' ? ' · ' + PSTAT[st][0].toLowerCase() : ''}</small>` : ''}</span></span>`;
+}
+function calSet(mode) {
+  C.calMode = mode; try { localStorage.setItem('kab:cf:cal', mode); } catch {}
+  if (FC) { FC.changeView(modeOf(mode)[2]); FC.setOption('height', mode === 'week' || mode === 'day' ? 760 : 'auto'); FC.refetchEvents(); }
+  M.render();
+}
+
+/* --- вкладка «Календар» --- */
+function calVids() {
+  const sel = C.calSel, vids = [...C.videos.values()].filter(v => !v.archived);
+  let list;
+  if (sel.startsWith('f:')) list = vids.filter(v => v.driveFolderId === sel.slice(2) || (v.rootFolderIds || []).includes(sel.slice(2)));
+  else if (sel === 'unplanned') { const used = new Set([...C.pubs.values()].filter(p => p.status !== 'CANCELLED').map(p => p.videoId)); list = vids.filter(v => !used.has(v.id)); }
+  else if (SMART.some(s => s[0] === sel)) list = [...C.videos.values()].filter(SMART.find(s => s[0] === sel)[3]);
+  else if (C.cols.get(sel)) { const ids = colDesc(sel); list = vids.filter(v => (v.collectionIds || []).some(x => ids.has(x))); }
+  else list = vids;
+  const q = C.calQ.trim().toLowerCase();
+  if (q) list = list.filter(v => title(v).toLowerCase().includes(q) || String(v.originalFileName || '').toLowerCase().includes(q));
+  return list.sort((a, b) => String(b.driveCreatedAt || b.importedAt || '').localeCompare(String(a.driveCreatedAt || a.importedAt || '')));
+}
+function calView() {
+  const s = C.settings, full = C.calFull, left = full && s.calLeft !== false, mid = s.calMid !== false, sel = C.calSel;
+  const cntP = id => [...C.pubs.values()].filter(p => p.videoId === id && p.status !== 'CANCELLED').length;
+  const si = (k, ic, n, extra = '') => `<button class="cf-si ${sel === k ? 'on' : ''}" data-cfa="calSel" data-k="${esc(k)}" ${extra}><span>${ic}</span>${esc(n)}</button>`;
+  const folders = [...C.folders.values()].filter(f => f.active !== false);
+  const list = calVids();
+  const vrow = v => { const n = cntP(v.id); return `<li class="cf-dvr" data-dv="${esc(v.id)}" data-t="${esc(title(v))}" title="Перетягни на день у календарі"><span class="cf-dvth">${thumbHtml(v)}</span><div><b>${esc(title(v))}</b><small>${v.durationMs ? fmtDur(v.durationMs) + ' · ' : ''}${esc(PREP[v.preparationStatus || 'RAW'] || '')}${n ? ` · 📅 ${n}` : ''}</small></div><button class="btn gh sm" data-cfa="pubNewV" data-id="${esc(v.id)}">Запланувати</button></li>`; };
+  const selOpts = [['all', '🎞️ Усі відео'], ['unplanned', '🗓 Ще не заплановані'], ['ready', '✅ Готові до публікації'], ['recent', '🆕 Нещодавно додані'], ['fav', '★ Обране'],
+    ...colTree().map(([x, d]) => [x.id, `${'  '.repeat(d)}${x.icon || '📁'} ${x.name}`]), ...folders.map(f => ['f:' + f.googleDriveFolderId, '📂 ' + f.name])];
+  return `<div class="cf-calw ${full ? 'full' : ''} ${left ? '' : 'nol'} ${mid ? '' : 'nom'}">
+  ${left ? `<aside class="card cf-side cf-cl"><div class="cf-sh"><b>Колекції</b><button class="ic" data-cfa="calPanel" data-k="calLeft" aria-label="Сховати панель колекцій" title="Сховати">⟨</button></div>
+    ${si('all', '🎞️', 'Усі відео')}${si('unplanned', '🗓', 'Ще не заплановані')}${si('ready', '✅', 'Готові до публікації')}${si('recent', '🆕', 'Нещодавно додані')}${si('fav', '★', 'Обране')}
+    ${C.cols.size ? `<div class="cf-sh"><b>Мої колекції</b></div>${colTree().map(([x, d]) => `<button class="cf-si ${sel === x.id ? 'on' : ''}" data-cfa="calSel" data-k="${esc(x.id)}" style="--lc:${esc(x.color || '#999')};padding-left:${10 + d * 16}px"><i></i><span>${esc(x.icon || '')}</span>${esc(x.name)}</button>`).join('')}` : ''}
+    ${folders.length ? `<div class="cf-sh"><b>Папки Drive</b></div>${folders.map(f => si('f:' + f.googleDriveFolderId, '📁', f.name)).join('')}` : ''}</aside>` : ''}
+  ${mid ? `<aside class="card cf-cv"><div class="cf-sh"><b>Відео <small>${list.length}</small></b><button class="ic" data-cfa="calPanel" data-k="calMid" aria-label="Сховати панель відео" title="Сховати">⟨</button></div>
+    ${!left ? `<select class="in" data-cfc="calSel" aria-label="Колекція" style="margin-bottom:6px">${selOpts.map(([k, n]) => `<option value="${esc(k)}" ${sel === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}
+    <input class="in" data-cfi="calQ" value="${esc(C.calQ)}" placeholder="Пошук відео" aria-label="Пошук відео">
+    <p class="hint" style="margin:6px 2px">Перетягни відео на день або натисни «Запланувати».</p>
+    <ul class="cf-dvl">${list.slice(0, C.calLim).map(vrow).join('') || '<li class="empty">Немає відео</li>'}</ul>
+    ${list.length > C.calLim ? `<button class="btn gh sm" data-cfa="calMore" style="margin-top:8px">Показати ще (${list.length - C.calLim})</button>` : ''}</aside>` : ''}
+  <section class="card cf-cmain2"><div class="cf-ctool">
+    ${full && !left ? '<button class="btn gh sm" data-cfa="calPanel" data-k="calLeft" title="Показати колекції">⟩ Колекції</button>' : ''}${!mid ? '<button class="btn gh sm" data-cfa="calPanel" data-k="calMid" title="Показати відео">⟩ Відео</button>' : ''}
+    <div class="seg cf-cm">${CMODES.map(([k, n]) => `<button class="${C.calMode === k ? 'on' : ''}" data-cfa="calMode" data-k="${k}">${n}</button>`).join('')}</div>
+    <span class="sp"></span>
+    ${C.calMode !== 'exp' && C.calMode !== 'list' ? `<label class="cf-chk"><input type="checkbox" data-cfc="calThumbs" ${C.calThumbs ? 'checked' : ''}> мініатюри</label>` : ''}
+    <label class="cf-chk"><input type="checkbox" data-cfc="calCancel" ${C.calCancel ? 'checked' : ''}> скасовані</label>
+    <button class="btn gh sm" data-cfa="calFull" title="${full ? 'Згорнути' : 'Календар на весь екран: колекції, відео й календар разом'}">${full ? '✕ Згорнути' : '⛶ Великий екран'}</button>
+    <button class="btn sm" data-cfa="pubNew">＋ Публікація</button></div>
+    <div id="cf-fc-slot" class="cf-fcs ${C.calThumbs || C.calMode === 'exp' ? 'thumbs' : ''} m-${C.calMode}"></div>
+    <p class="hint">Клік по дню — нова публікація, по публікації — деталі. Публікації можна перетягувати між днями. Вони одразу видно в Блозі, у «Сьогодні», календарі праворуч і в «Усіх завданнях».</p></section></div>`;
+}
+
+/* --- вікно публікації --- */
+function openPub(id) { C.pub = {id}; drawPub(); }
+function openPubNew(date, time, videoId) { const a = defAcc(); C.pub = {id: null, date: date || todayK(), time: time ?? '', videoId: videoId || '', accountId: a ? a.id : '', status: 'SCHEDULED'}; drawPub(); }
+function keepPub() {
+  const P = C.pub; if (!P) return; const g = k => document.getElementById('cf-p-' + k);
+  ['date', 'time', 'title', 'caption', 'hashtags', 'notes'].forEach(k => { if (g(k)) P['_' + k] = g(k).value; });
+  ['video', 'acc'].forEach(k => { if (g(k)) P['_' + k] = g(k).value; });
+}
+function drawPub() {
+  let el = document.getElementById('cfpub');
+  if (!C.pub) { if (el) el.remove(); return; }
+  const P = C.pub, x = P.id ? C.pubs.get(P.id) : null;
+  if (P.id && !x) { C.pub = null; if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'cfpub'; el.className = 'cf-modal'; el.setAttribute('role', 'dialog'); document.body.appendChild(el); }
+  const val = (k, d = '') => P['_' + k] ?? (x ? x[k] : P[k]) ?? d;
+  const vid = P._video ?? (x ? x.videoId : P.videoId) ?? '', accId = P._acc ?? (x ? x.accountId : P.accountId) ?? '', st = P.status && !x ? P.status : P._status || (x && x.status) || 'SCHEDULED';
+  const v = C.videos.get(vid), acc = C.accs.get(accId);
+  const vids = [...C.videos.values()].filter(y => !y.archived || y.id === vid).sort((a, b) => title(a).localeCompare(title(b), 'uk'));
+  const accs = accList().filter(a => a.active !== false || a.id === accId);
+  const hist = x && x.history ? x.history.slice(-6).reverse() : [];
+  const HA = {created: 'створено', move: 'перенесено', published: 'позначено опублікованим', unpublished: 'повернуто в план', cancelled: 'скасовано', restored: 'відновлено', edited: 'змінено'};
+  el.innerHTML = `<div class="cf-mbox"><div class="cf-mh"><b>${x ? 'Публікація' : 'Нова публікація'}</b>${x ? `<span class="cf-pst" style="--lc:${PSTAT[x.status || 'SCHEDULED'][1]}">${PSTAT[x.status || 'SCHEDULED'][0]}</span>` : ''}<span class="sp"></span><button class="ic" data-cfa="pubClose" aria-label="Закрити">×</button></div><div class="cf-vbody cf-df">
+  <div class="cf-pv">${v ? `<button class="cf-pvth" data-cfa="open" data-id="${esc(v.id)}" aria-label="Переглянути відео"><span class="cf-th">${thumbHtml(v)}</span></button>` : '<span class="cf-pvth cf-ph">🎬</span>'}
+  <label style="flex:1">Відео<select id="cf-p-video" data-cfc="pubRe"><option value="">— без відео —</option>${vids.map(y => `<option value="${esc(y.id)}" ${y.id === vid ? 'selected' : ''}>${esc(title(y))}</option>`).join('')}</select>
+  ${x && x.videoId && !v ? `<small class="cf-err" style="margin:0">Файл недоступний: «${esc(x.videoTitle || '')}». Історія публікації збережена.</small>` : ''}</label></div>
+  <div class="g2"><label>Дата<input class="in" type="date" id="cf-p-date" value="${esc(val('date'))}"></label><label>Час<input class="in" type="time" id="cf-p-time" value="${esc(val('time'))}"></label></div>
+  <label>Акаунт<select id="cf-p-acc" data-cfc="pubAcc"><option value="">— не обрано —</option>${accs.map(a => `<option value="${esc(a.id)}" ${a.id === accId ? 'selected' : ''}>${esc(platOf(a.platform).icon)} ${esc(platOf(a.platform).name)} · ${esc(a.name || a.handle)}</option>`).join('')}</select>
+  ${!accList().length ? '<small class="hint" style="margin:0">Акаунти додаються в Content Factory → Налаштування.</small>' : ''}</label>
+  <div><span class="cf-lab">Статус</span><div class="cf-chips">${Object.entries(PSTAT).filter(([k]) => x || k !== 'CANCELLED').map(([k, [n]]) => `<button class="cf-chip ${st === k ? 'on' : ''}" data-cfa="pubSt" data-v="${k}">${n}</button>`).join('')}</div></div>
+  <label>Назва (якщо інша, ніж у відео)<input class="in" id="cf-p-title" value="${esc(val('title'))}" placeholder="${esc(v ? title(v) : 'Напр. Різдвяний рілс')}"></label>
+  <label>Підпис<textarea id="cf-p-caption" rows="4" placeholder="Текст під публікацією">${esc(val('caption'))}</textarea></label>
+  ${acc && acc.captionTemplate ? '<div class="row" style="margin-top:-4px"><button class="btn gh sm" data-cfa="pubTpl">Заповнити з шаблону акаунта</button></div>' : ''}
+  <label>Хештеги<textarea id="cf-p-hashtags" rows="2" placeholder="#aicartoon #reels">${esc(val('hashtags'))}</textarea></label>
+  <label>Нотатки<textarea id="cf-p-notes" rows="2" placeholder="Для себе">${esc(val('notes'))}</textarea></label>
+  <div class="row" style="flex-wrap:wrap"><button class="btn" data-cfa="pubSave">${x ? 'Зберегти' : 'Запланувати'}</button>
+  ${x ? `<span class="sp"></span>${P.del ? '<button class="btn acc sm" data-cfa="pubDel">Так, видалити назавжди</button>' : '<button class="btn gh sm" data-cfa="pubDel">Видалити</button>'}` : ''}</div>
+  ${P.del ? '<p class="hint">Щоб лишити слід в історії, краще поставити статус «Скасовано».</p>' : ''}
+  ${hist.length ? `<details class="cf-adv"><summary>Історія</summary><ul class="cf-hist">${hist.map(h => `<li>${fmtWhen(h.at)} — ${HA[h.a] || esc(h.a)}${h.from ? ` (було ${esc(h.from)})` : ''}</li>`).join('')}</ul></details>` : ''}
+  </div></div>`;
+}
+async function pubSave() {
+  keepPub(); const P = C.pub, x = P.id ? C.pubs.get(P.id) : null;
+  const date = P._date || '', time = P._time || '', videoId = P._video || '', accountId = P._acc || '', a = C.accs.get(accountId), v = C.videos.get(videoId);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return M.toast('Обери дату');
+  if (!videoId && !(P._title || '').trim()) return M.toast('Обери відео або впиши назву');
+  const st = P._status || (x ? x.status : P.status) || 'SCHEDULED';
+  const data = {videoId: videoId || null, videoTitle: v ? title(v) : (x && x.videoTitle) || '', accountId: accountId || null, platform: a ? a.platform : (x && !accountId ? x.platform : 'other') || 'other',
+    date, time, status: st, title: (P._title || '').trim(), caption: P._caption || '', hashtags: (P._hashtags || '').trim(), notes: P._notes || ''};
+  if (st === 'PUBLISHED' && (!x || x.status !== 'PUBLISHED')) data.publishedAt = now();
+  if (st !== 'PUBLISHED' && x && x.status === 'PUBLISHED') data.publishedAt = null;
+  const act = !x ? 'created' : x.status !== st ? ({PUBLISHED: 'published', CANCELLED: 'cancelled'}[st] || (x.status === 'CANCELLED' ? 'restored' : x.status === 'PUBLISHED' ? 'unpublished' : 'edited')) : (x.date !== date || (x.time || '') !== time) ? 'move' : 'edited';
+  try { await pubWrite(P.id, data, act); if (accountId) saveSettings({lastAccountId: accountId}); C.pub = null; drawPub(); M.toast(x ? 'Збережено' : 'Заплановано'); pubsChanged(); }
+  catch { M.toast('Не вдалося зберегти'); }
+}
+
 /* ---------- колекції, категорії, теги ---------- */
 async function saveLabel(kind, id, data) {
   const coll = userDoc().collection(LBL[kind][0]);
@@ -938,6 +1175,18 @@ const ACT = {
   bmClose: () => { C.bm = null; drawBm(); },
   bmApply: () => bmApply(),
   bmNew: async b => { const kk = b.dataset.kk, inp = document.getElementById('cf-bm-new'), n = inp.value.trim(); if (!n) return; const id = await saveLabel(kk, null, {name: n, color: COLC[(kk === 'col' ? C.cols.size : kk === 'cat' ? C.cats.size : C.tags.size) % COLC.length], ...(kk === 'col' ? {icon: '', description: '', parentCollectionId: null} : {})}); C.bm.v = id; setTimeout(drawBm, 60); },
+  pubNew: () => openPubNew(todayK(), ''),
+  pubNewV: b => openPubNew(todayK(), '', b.dataset.id),
+  pubClose: () => { C.pub = null; drawPub(); },
+  pubSt: b => { keepPub(); C.pub._status = b.dataset.v; drawPub(); },
+  pubSave: () => pubSave(),
+  pubTpl: () => { keepPub(); const P = C.pub, a = C.accs.get(P._acc), v = C.videos.get(P._video); if (!a) return; P._caption = capFill(a.captionTemplate, (P._title || '').trim() || (v ? title(v) : ''), P._hashtags || a.defaultHashtags); drawPub(); },
+  pubDel: async () => { const P = C.pub; if (!P.del) { keepPub(); P.del = true; return drawPub(); } try { await userDoc().collection('cfPublications').doc(P.id).delete(); C.pubs.delete(P.id); C.pub = null; drawPub(); M.toast('Публікацію видалено'); pubsChanged(); } catch { M.toast('Не вдалося видалити'); } },
+  calSel: b => { C.calSel = b.dataset.k; C.calLim = 150; M.render(); },
+  calPanel: b => { const k = b.dataset.k; C.settings[k] = C.settings[k] === false; saveSettings({[k]: C.settings[k]}); M.render(); },
+  calMode: b => calSet(b.dataset.k),
+  calFull: () => { C.calFull = !C.calFull; try { localStorage.setItem('kab:cf:calfull', C.calFull ? '1' : ''); } catch {} document.body.classList.toggle('cf-noscroll', C.calFull); M.render(); },
+  calMore: () => { C.calLim += 150; M.render(); },
   acc: b => { C.acc = {kind: 'acc', id: b.dataset.id || null}; drawAcc(); setTimeout(() => document.getElementById('cf-a-name')?.focus(), 30); },
   plat: b => { C.acc = {kind: 'plat', id: b.dataset.id || null}; drawAcc(); setTimeout(() => document.getElementById('cf-a-name')?.focus(), 30); },
   accClose: () => { C.acc = null; drawAcc(); },
@@ -1003,6 +1252,7 @@ document.addEventListener('click', e => {
   else if (e.target.id === 'cfbm') { C.bm = null; drawBm(); }
   else if (e.target.id === 'cflm') { C.lm = null; drawLm(); }
   else if (e.target.id === 'cfacc') { C.acc = null; drawAcc(); }
+  else if (e.target.id === 'cfpub') { C.pub = null; drawPub(); }
   if (C.menu && !(e.target.closest && e.target.closest('.cf-menu,[data-cfa=menu]'))) { C.menu = null; M.render(); }
 });
 document.addEventListener('change', e => {
@@ -1019,20 +1269,31 @@ document.addEventListener('change', e => {
   if (k === 'fl') { C.f[i.dataset.k] = i.value; C.lim = 120; M.render(); }
   if (k === 'lmParent' && C.lm) C.lm.parent = i.value;
   if (k === 'lmColor' && C.lm) { C.lm.color = i.value; keepLm(); drawLm(); }
+  if (k === 'pubRe' && C.pub) { keepPub(); drawPub(); }
+  if (k === 'pubAcc' && C.pub) { keepPub(); const P = C.pub, a = C.accs.get(P._acc), v = C.videos.get(P._video);
+    if (a) { if (!P._time && a.defaultTime) P._time = a.defaultTime; if (!(P._hashtags || '').trim() && a.defaultHashtags) P._hashtags = a.defaultHashtags; if (!(P._caption || '').trim() && a.captionTemplate) P._caption = capFill(a.captionTemplate, (P._title || '').trim() || (v ? title(v) : ''), P._hashtags); }
+    drawPub(); }
+  if (k === 'calThumbs') { C.calThumbs = i.checked; try { localStorage.setItem('kab:cf:calth', i.checked ? '1' : ''); } catch {} if (FC) FC.refetchEvents(); M.render(); }
+  if (k === 'calSel') { C.calSel = i.value; C.calLim = 150; M.render(); }
+  if (k === 'calCancel') { C.calCancel = i.checked; if (FC) FC.refetchEvents(); }
   if (k === 'accColor' && C.acc) { keepAcc(); C.acc.color = i.value; drawAcc(); }
 });
 document.addEventListener('input', e => {
-  const i = e.target; if (!i.dataset || i.dataset.cfi !== 'q') return;
+  const i = e.target;
+  if (i.dataset && i.dataset.cfi === 'calQ') { C.calQ = i.value; clearTimeout(C.qT); C.qT = setTimeout(() => { const p = i.selectionStart; C.calLim = 150; M.render(); const n = document.querySelector('[data-cfi=calQ]'); if (n) { n.focus(); n.setSelectionRange(p, p); } }, 250); return; }
+  if (!i.dataset || i.dataset.cfi !== 'q') return;
   C.q = i.value; clearTimeout(C.qT);
   C.qT = setTimeout(() => { const p = i.selectionStart; C.lim = 120; M.render(); const n = document.querySelector('[data-cfi=q]'); if (n) { n.focus(); n.setSelectionRange(p, p); } }, 250);
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.cfe === 'qadd') { quickAdd(e.target); return; }
   if (e.key === 'Enter' && e.target.id === 'cf-bm-new') { ACT.bmNew({dataset: {kk: e.target.dataset.kk}}); return; }
-  if (e.key !== 'Escape') return; if (C.acc) { C.acc = null; drawAcc(); } else if (C.lm) { C.lm = null; drawLm(); } else if (C.bm) { C.bm = null; drawBm(); } else if (C.modal) { C.modal = null; drawModal(); } else if (C.browse) { C.browse = null; drawBrowse(); } else if (C.menu) { C.menu = null; M.render(); } });
+  if (e.key !== 'Escape') return; if (C.calFull && !C.pub && !C.modal && !C.acc) { ACT.calFull(); } else if (document.getElementById('cfmodal') && C.modal) { C.modal = null; drawModal(); } else if (C.pub) { C.pub = null; drawPub(); } else if (C.acc) { C.acc = null; drawAcc(); } else if (C.lm) { C.lm = null; drawLm(); } else if (C.bm) { C.bm = null; drawBm(); } else if (C.modal) { C.modal = null; drawModal(); } else if (C.browse) { C.browse = null; drawBrowse(); } else if (C.menu) { C.menu = null; M.render(); } });
 // повернення на вкладку — тихо перевірити нові відео, якщо дані застаріли
 document.addEventListener('visibilitychange', () => { if (!document.hidden && M.isBlogCF()) { maybeAutoSync(); prevPump(); } });
 setInterval(() => { if (M.isBlogCF()) maybeAutoSync(); }, 60000);
 
-window.CF = {view, _state: C, _prev: () => ({q: [...prevQ], bad: [...prevBad], ready: Object.keys(prevUrl), busy: prevBusy, hov: !!hovEl, tb: thumbBusy, fb: frameBusy, auto: prevAuto()})};
+addEventListener('hashchange', () => { if (C.calFull) { C.calFull = false; document.body.classList.remove('cf-noscroll'); } });
+setInterval(globalListen, 1000); setTimeout(globalListen, 0);
+window.CF = {view, postsOn, pubDates, setPub, openPub: id => { openPub(id); }, _state: C, _prev: () => ({q: [...prevQ], bad: [...prevBad], ready: Object.keys(prevUrl), busy: prevBusy, hov: !!hovEl, tb: thumbBusy, fb: frameBusy, auto: prevAuto()})};
 if (M.isBlogCF()) M.render();
 })();

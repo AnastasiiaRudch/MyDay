@@ -218,7 +218,8 @@ function repLabel(r){const R=r.rep||{k:'day',n:1},n=+R.n||1,s=r.since||today();l
 const routinesFor=d=>S.day.routines.filter(r=>repHit(r,d));
 function dayStat(d){const D=dayRO(d),R=routinesFor(d),rd=D.rdone||[];const tot=D.tasks.length+R.length,done=D.tasks.filter(x=>x.done).length+R.filter(r=>rd.includes(r.id)).length;return{tot,done,rest:!!D.rest}}
 const workOf=d=>{const w=S.health.work[monday(d)];return w&&w[diff(monday(d),d)]||null};
-const postsOf=d=>S.blog.posts[d]||[];
+// Публікації дня: записи Блогу + публікації Content Factory (з cfPublications, без копій). Елементи CF мають поле cf.
+const postsOf=d=>{const a=S.blog.posts[d]||[],c=window.CF&&CF.postsOn?CF.postsOn(d):[];return c.length?a.concat(c):a};
 const MW=w=>!w.src||w.main;
 const dueWords=()=>S.lang.words.filter(w=>MW(w)&&(w.next||'')<=today());
 function earnedDay(d){const D=S.day.days[d];let p=0;if(D)p+=D.tasks.filter(x=>x.done).length+(D.rdone||[]).length+(D.mainDone?2:0);p+=(S.habits.log[d]||[]).length;p+=Math.floor(Object.values(S.day.focus[d]||{}).reduce((a,b)=>a+b,0)/1500);const w=workOf(d);if(w&&w.done&&w.t)p+=2;return p}
@@ -376,11 +377,13 @@ function planCard(){const d=PD,D=dayRO(d),R=routinesFor(d),st=dayStat(d),t0=toda
  ${MYV==='list'?`<ul class="list">${mineR.map(r=>rRow(r,d)).join('')}${mine.map(x=>taskRow(x,d)).join('')||(mineR.length?'':'<li class="empty">Особистих задач немає</li>')}</ul>`:(slot('m','Ранок')+slot('d','День')+slot('e','Вечір')||'<p class="empty">Особистих задач немає</p>')}
  <div class="addrow"><input class="in" id="in-task" data-enter="addTask" placeholder="Нова задача, напр. «Пошта 15 хв»"><select id="in-sec" aria-label="Розділ"><option value="">Мої задачі</option>${FSEC().filter(x=>x[0]!=='other').map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('')}</select><select id="in-slot" aria-label="Час"><option value="m">ранок</option><option value="d" selected>день</option><option value="e">вечір</option></select><button class="btn sm" data-a="go" data-t="in-task">Додати</button></div></div>`}
 
-const PL={ig:['Instagram','var(--acc)','var(--onacc)'],yt:['YouTube','var(--red)','var(--onred)'],tg:['Telegram','var(--pri)','var(--onpri)']};
-function pubWeek(n,title){const ds=weekDates(PW),t0=today(),all=ds.flatMap(postsOf);
+const PL={ig:['Instagram','var(--acc)','var(--onacc)'],yt:['YouTube','var(--red)','var(--onred)'],tg:['Telegram','var(--pri)','var(--onpri)'],
+ tt:['TikTok','#111111','#fff'],fb:['Facebook','#1877F2','#fff'],pi:['Pinterest','#E60023','#fff'],ot:['Інше','#6b6b6b','#fff']};
+const PLB=['ig','yt','tg'];   // майданчики самого Блогу; решта — лише з публікацій Content Factory
+function pubWeek(n,title){const ds=weekDates(PW),t0=today(),all=ds.flatMap(postsOf),cols=[...PLB,...Object.keys(PL).filter(k=>!PLB.includes(k)&&all.some(p=>p.pl===k))];
  return `<div class="card"><div class="ch"><span class="eb"><i>(${n})</i> ${title}</span><small>${dlong(PW)} — ${dlong(addD(PW,6))} · вийшло ${all.filter(p=>p.pub).length} з ${all.length}</small><span class="sp"></span><button class="rb" data-a="pw" data-n="-1" aria-label="Попередній тиждень">${svg('l')}</button><button class="rb" data-a="pw" data-n="1" aria-label="Наступний тиждень">${svg('r')}</button></div>
- <div class="scroll"><table class="pw"><thead><tr><th></th>${Object.entries(PL).map(([k,[nm,c]])=>`<th><i style="background:${c}"></i>${nm}</th>`).join('')}</tr></thead><tbody>
- ${ds.map((d,i)=>`<tr class="${d===t0?'td':''}"><th>${DN[i]} ${pd(d).getDate()}</th>${Object.keys(PL).map(p=>`<td>${postsOf(d).filter(x=>x.pl===p).map(x=>`<button class="pc ${x.pub?'pub':''}" data-a="ptog" data-d="${d}" data-id="${x.id}" title="Позначити як опубліковане">${x.pub?'✓ ':''}${esc(x.t)}</button>`).join('')}<button class="addc" data-a="qaPost" data-d="${d}" data-p="${p}" aria-label="Додати публікацію">+</button></td>`).join('')}</tr>`).join('')}
+ <div class="scroll"><table class="pw"><thead><tr><th></th>${cols.map(k=>{const[nm,c]=PL[k];return `<th><i style="background:${c}"></i>${nm}</th>`}).join('')}</tr></thead><tbody>
+ ${ds.map((d,i)=>`<tr class="${d===t0?'td':''}"><th>${DN[i]} ${pd(d).getDate()}</th>${cols.map(p=>`<td>${postsOf(d).filter(x=>x.pl===p).map(x=>`<button class="pc ${x.pub?'pub':''} ${x.cf?'cfp':''}" data-a="ptog" data-d="${d}" data-id="${x.id}" title="Позначити як опубліковане">${x.pub?'✓ ':''}${esc(x.t)}</button>`).join('')}<button class="addc" data-a="qaPost" data-d="${d}" data-p="${p}" aria-label="Додати публікацію">+</button></td>`).join('')}</tr>`).join('')}
  </tbody></table></div></div>`}
 
 /* ---------- правий календар ---------- */
@@ -460,13 +463,16 @@ function pAll(){const t0=today(),A_=allTasks(),q=AQ.trim().toLowerCase();
   repEnd:R.filter(r=>r.rep&&r.rep.until&&r.rep.until<t0),
   done:T.filter(x=>x.tk.done).sort((a,b)=>a.d<b.d?1:-1)};
  const todayR=routinesFor(t0).filter(r=>okF(r.cat,r.sec,r.t));
- const tabs=[['over','Прострочені',G.over.length],['today','Сьогодні',G.today.length+todayR.length],['future','Майбутні',G.future.length],['moved','Відкладені',G.moved.length],['nodate','Без дати',G.nodate.length],['rep','Повторювані',G.rep.length],['done','Виконані',G.done.length],['repEnd','Завершені повтори',G.repEnd.length]].filter(x=>x[0]!=='repEnd'||x[2]);
+ // публікації (Блог + Content Factory): невиконані від найдавніших, включно з простроченими
+ const PUBS=[...new Set([...Object.keys(S.blog.posts),...(window.CF&&CF.pubDates?CF.pubDates():[])])].sort().flatMap(d=>postsOf(d).filter(p=>!p.pub&&(AS==='*'||AS==='blog')&&(!q||String(p.t).toLowerCase().includes(q))).map(p=>({d,p})));
+ const tabs=[['over','Прострочені',G.over.length],['today','Сьогодні',G.today.length+todayR.length],['future','Майбутні',G.future.length],['moved','Відкладені',G.moved.length],['nodate','Без дати',G.nodate.length],['rep','Повторювані',G.rep.length],['done','Виконані',G.done.length],['repEnd','Завершені повтори',G.repEnd.length],['pubs','Публікації',PUBS.length]].filter(x=>x[0]!=='repEnd'||x[2]);
  if(!tabs.some(x=>x[0]===AT))AT='over';
  const lim=a=>a.slice(0,ALIM),more=a=>a.length>ALIM?`<button class="btn gh sm" style="margin-top:10px" data-a="allMore">Показати ще (${a.length-ALIM})</button>`:'';
  const tl=a=>`<ul class="list">${lim(a).map(x=>taskRow(x.tk,x.d,{sec:1,date:1})).join('')}</ul>${more(a)}`;
  const rRowAll=r=>{const nx=nextHit(r,t0),dn=rdn(r.id);return `<li class="trow ${secCol(r.sec)?'hc':''}"${secSt(r.sec)}><span class="ib2" style="width:30px;height:30px;flex:none">${svg(icoOf(r.sec||'list'))}</span><div class="tt"><span class="tte" data-a="teOpen" data-k="r" data-d="${nx||t0}" data-id="${r.id}">${esc(r.t)}</span>${secChip(r.sec)}<small class="rpl">↻ ${esc(repLabel(r))}</small>${r.min?`<small>${r.min} хв</small>`:''}<small>${nx?'наступне: '+(nx===t0?'сьогодні':ddm(nx)):'більше не буде'} · виконано ${dn} ${pl(dn,['раз','рази','разів'])} · з ${ddm(r.since||t0)}</small></div><button class="ic" data-a="teOpen" data-k="r" data-d="${nx||t0}" data-id="${r.id}" aria-label="Налаштувати">${svg('gear')}</button>${delBtn('r:'+r.id,'delR')}</li>`};
  let body='';
  if(AT==='today')body=`<ul class="list">${todayR.map(r=>rRow(r,t0,{sec:1})).join('')}${G.today.map(x=>taskRow(x.tk,x.d,{sec:1})).join('')}</ul>`;
+ else if(AT==='pubs')body=PUBS.length?`<ul class="list">${lim(PUBS).map(({d,p})=>`<li class="trow ${d<t0?'late':''}"><input type="checkbox" data-c="pubTog" data-d="${d}" data-id="${p.id}" aria-label="Опубліковано"><div class="tt"><span>${esc(p.t)}</span><em>${PL[p.pl][0]}</em><small>${d===t0?'сьогодні':ddm(d)}${p.tm?' о '+p.tm:''}${p.acc?' · '+esc(p.acc):''}${d<t0?' · прострочено':''}</small></div>${p.cf?`<button class="ic" data-a="cfPub" data-id="${p.cf}" aria-label="Відкрити в Content Factory">🎬</button>`:''}</li>`).join('')}</ul>${more(PUBS)}`:'<p class="empty">Немає запланованих публікацій</p>';
  else if(AT==='rep'||AT==='repEnd')body=`<ul class="list">${G[AT].map(rRowAll).join('')}</ul>`;
  else if(AT==='nodate')body=`<p class="hint" style="margin-top:0">Пункти з розділів без дати й повторення, які ще не готові. ⚙ — запланувати, ＋ — у план на сьогодні.</p><ul class="list">${lim(G.nodate).map(({s,i})=>`<li class="trow hc"${secSt(s.id)}><span class="ib2" style="width:30px;height:30px;flex:none">${svg(icoOf(s.id))}</span><div class="tt"><span class="tte" data-a="teOpenS" data-s="${s.id}" data-id="${i.id}">${esc(i.t)}</span>${secChip(s.id)}<small>${(ST[s.st]||ST.work)[i.st]}</small></div><button class="ic" data-a="planIt" data-s="${s.id}" data-id="${i.id}" data-t="${esc(i.t)}" aria-label="В план на сьогодні">＋</button><button class="ic" data-a="teOpenS" data-s="${s.id}" data-id="${i.id}" aria-label="Налаштувати">${svg('gear')}</button></li>`).join('')}</ul>${more(G.nodate)}`;
  else if(AT==='done'){let last='',h='';for(const x of lim(G.done)){const m=x.d.slice(0,7);if(m!==last){h+=`${last?'</ul>':''}<p class="eb3">${MN[+m.slice(5)-1]} ${m.slice(0,4)}</p><ul class="list">`;last=m}h+=taskRow(x.tk,x.d,{sec:1,date:1})}body=h+(last?'</ul>':'')+more(G.done)}
@@ -894,20 +900,20 @@ let BM=today().slice(0,7),BD=today();
 let BV=(()=>{try{return localStorage.getItem('kab:bv')||'blog'}catch{return 'blog'}})();
 const blogSw=()=>`<div class="tabs">${[['blog','Блог'],['cf','Content Factory']].map(([k,n])=>`<button class="${BV===k?'on':''}" data-a="bv" data-k="${k}">${n}</button>`).join('')}</div>`;
 function pBlog(){if(BV==='cf')return blogSw()+(window.CF?window.CF.view():'<div class="card"><p class="empty">Content Factory завантажується…</p></div>');const t0=today(),[y,m]=BM.split('-').map(Number);
- const mPosts=Object.entries(S.blog.posts).filter(([d])=>d.startsWith(BM)).flatMap(([,a])=>a);
+ const mPosts=[...Array(new Date(y,m,0).getDate())].flatMap((_,i)=>postsOf(`${BM}-${String(i+1).padStart(2,'0')}`));
  const first=new Date(y,m-1,1),off=(first.getDay()+6)%7,start=addD(dk(first),-off);
  const cells=[...Array(Math.ceil((off+new Date(y,m,0).getDate())/7)*7)].map((_,i)=>addD(start,i));
  const sel=postsOf(BD);
  const HB=hdrOf('blog','Блог і контент');return blogSw()+hero('<i>(05)</i> Проєкт',esc(HB.t),'Instagram, YouTube і Telegram: план тижня, ідеї, календар',[[mPosts.length,'публікацій за місяць'],[mPosts.filter(p=>p.pub).length,'вже вийшло'],[S.blog.ideas.length,'ідей у банку']],esc(HB.s))
  +secToday('blog',postsOf(t0).length?`<ul class="list">${postsOf(t0).map(p=>`<li class="trow ${p.pub?'done':''}"><input type="checkbox" data-c="pubTog" data-d="${t0}" data-id="${p.id}" ${p.pub?'checked':''} aria-label="Опубліковано"><div class="tt"><span>${esc(p.t)}</span><em>${PL[p.pl][0]}</em><small>публікація</small></div></li>`).join('')}</ul>`:'')
  +pubWeek('01','План тижня по майданчиках')
- +`<div class="g3"><div class="card"><div class="ch"><span class="eb"><i>(02)</i> Банк ідей</span></div><div class="addrow" style="margin-top:0"><input class="in" id="in-idea" data-enter="addIdea" placeholder="Ідея для посту"><select id="ipl" aria-label="Майданчик">${Object.entries(PL).map(([k,[n]])=>`<option value="${k}">${n}</option>`).join('')}</select><button class="btn sm" data-a="go" data-t="in-idea">Додати</button></div>
+ +`<div class="g3"><div class="card"><div class="ch"><span class="eb"><i>(02)</i> Банк ідей</span></div><div class="addrow" style="margin-top:0"><input class="in" id="in-idea" data-enter="addIdea" placeholder="Ідея для посту"><select id="ipl" aria-label="Майданчик">${PLB.map(k=>`<option value="${k}">${PL[k][0]}</option>`).join('')}</select><button class="btn sm" data-a="go" data-t="in-idea">Додати</button></div>
   <ul class="list" style="margin-top:8px">${S.blog.ideas.map(i=>`<li class="trow"><span style="width:10px;height:10px;border-radius:50%;background:${PL[i.pl][1]};margin-top:6px;flex:none"></span><div class="tt"><span>${esc(i.t)}</span><small>${PL[i.pl][0]}</small></div><label class="mini" style="position:relative">в календар<input type="date" data-c="idate" data-id="${i.id}" style="position:absolute;inset:0;opacity:0;cursor:pointer" aria-label="Дата публікації"></label><button class="ic" data-a="idel" data-id="${i.id}" aria-label="Видалити">×</button></li>`).join('')||'<li class="empty">Записуй ідеї, поки вони свіжі</li>'}</ul></div>
  <div class="card"><div class="ch"><span class="eb"><i>(03)</i> Календар публікацій</span><span class="sp"></span><button class="rb" data-a="bm" data-n="-1" aria-label="Попередній місяць">${svg('l')}</button><span class="cnt">${MN[m-1]} ${y}</span><button class="rb" data-a="bm" data-n="1" aria-label="Наступний місяць">${svg('r')}</button></div>
   <div class="mcal">${DN.map(n=>`<div class="h">${n}</div>`).join('')}${cells.map(d=>`<button class="cd ${d.startsWith(BM)?'':'out'} ${d===t0?'td':''} ${d===BD?'sel':''}" data-a="bd" data-d="${d}"><b>${pd(d).getDate()}</b>${postsOf(d).map(p=>`<em class="${p.pub?'pub':''}" style="background:${PL[p.pl][1]};color:${PL[p.pl][2]}">${esc(p.t)}</em>`).join('')}</button>`).join('')}</div>
   <p class="eb3">${dlong(BD)}</p>
-  <ul class="list">${sel.map(p=>`<li class="trow ${p.pub?'done':''}"><input type="checkbox" data-c="ppub" data-id="${p.id}" ${p.pub?'checked':''} aria-label="Опубліковано"><div class="tt"><span>${esc(p.t)}</span><small>${PL[p.pl][0]}</small></div><button class="ic" data-a="pdel" data-id="${p.id}" aria-label="Видалити">×</button></li>`).join('')||'<li class="empty">На цей день нічого</li>'}</ul>
-  <div class="addrow"><input class="in" id="in-post" data-enter="addPost" placeholder="Публікація"><select id="ppl" aria-label="Майданчик">${Object.entries(PL).map(([k,[n]])=>`<option value="${k}">${n}</option>`).join('')}</select><button class="btn sm" data-a="go" data-t="in-post">Додати</button></div></div></div>`}
+  <ul class="list">${sel.map(p=>`<li class="trow ${p.pub?'done':''}"><input type="checkbox" data-c="ppub" data-id="${p.id}" ${p.pub?'checked':''} aria-label="Опубліковано"><div class="tt"><span>${esc(p.t)}</span><small>${PL[p.pl][0]}</small></div>${p.cf?`<button class="ic" data-a="cfPub" data-id="${p.cf}" aria-label="Відкрити в Content Factory" title="Відкрити в Content Factory">🎬</button>`:`<button class="ic" data-a="pdel" data-id="${p.id}" aria-label="Видалити">×</button>`}</li>`).join('')||'<li class="empty">На цей день нічого</li>'}</ul>
+  <div class="addrow"><input class="in" id="in-post" data-enter="addPost" placeholder="Публікація"><select id="ppl" aria-label="Майданчик">${PLB.map(k=>`<option value="${k}">${PL[k][0]}</option>`).join('')}</select><button class="btn sm" data-a="go" data-t="in-post">Додати</button></div></div></div>`}
 
 /* ---------- ЗДОРОВ'Я ---------- */
 const PH={m:{n:'Менструальна',c:'var(--red)',on:'var(--onred)',eat:'Тепле й поживне: супи, гречка, яйця, шпинат і бобові для заліза, імбирний чай.',tr:"Прогулянки, м'яка йога, розтяжка. Відпочинок — теж тренування."},
@@ -1355,7 +1361,7 @@ rate:b=>{const D=getDay(today()),k=b.dataset.k,n=+b.dataset.n;D[k]=D[k]===n?0:n;
 startOpen:()=>{START_OPEN=true;render()},
 startClose:()=>{START_OPEN=false;render()},
 setMain:b=>{const D=getDay(today()),x=D.tasks.find(y=>y.id===b.dataset.id);if(x){D.main=x.t;START_OPEN=false;save('day');render()}},
-mtog:b=>{const d=today(),k=b.dataset.k;if(k==='main'){const D=getDay(d);D.mainDone=!D.mainDone;save('day')}else if(k==='wo'){const w=workOf(d);if(w){w.done=!w.done;save('health')}}else{const p=postsOf(d)[0];if(p){p.pub=!p.pub;save('blog')}}renderAll()},
+mtog:b=>{const d=today(),k=b.dataset.k;if(k==='main'){const D=getDay(d);D.mainDone=!D.mainDone;save('day')}else if(k==='wo'){const w=workOf(d);if(w){w.done=!w.done;save('health')}}else{const p=postsOf(d)[0];if(p&&p.cf){CF.setPub(p.cf,!p.pub);return}if(p){p.pub=!p.pub;save('blog')}}renderAll()},
 madd:b=>{const k=b.dataset.k;if(k==='main'){START_OPEN=true;render();setTimeout(()=>document.querySelector('[data-i=main]')?.focus(),30)}else openQA(k==='wo'?'work':'post',{d:today()})},
 startTask:b=>{if(TM.run)return toast('Таймер уже йде');TM.sec=b.dataset.s||'other';TM.note=b.dataset.t;TM.acc=0;TM.start=Date.now();TM.run=true;render();document.getElementById('timer')?.scrollIntoView({behavior:'smooth',block:'center'})},
 toSum:()=>document.getElementById('sum')?.scrollIntoView({behavior:'smooth'}),
@@ -1374,7 +1380,8 @@ pdn:b=>{PD=addD(today(),+b.dataset.n);render()},
 rest:()=>{const D=getDay(PD);D.rest=!D.rest;save('day');renderAll()},
 myv:b=>{MYV=b.dataset.n;render()},
 pw:b=>{PW=addD(PW,7*+b.dataset.n);render()},
-ptog:b=>{const p=postsOf(b.dataset.d).find(x=>x.id===b.dataset.id);if(p){p.pub=!p.pub;save('blog');toast(p.pub?'Позначено як опубліковане':'Повернуто в план');renderAll()}},
+cfPub:b=>{BV='cf';try{localStorage.setItem('kab:bv','cf')}catch{}if(route()!=='blog')location.hash='#blog';if(window.CF&&CF.openPub)CF.openPub(b.dataset.id);else render()},
+ptog:b=>{const p=postsOf(b.dataset.d).find(x=>x.id===b.dataset.id);if(p&&p.cf){CF.setPub(p.cf,!p.pub);toast(!p.pub?'Позначено як опубліковане':'Повернуто в план');return}if(p){p.pub=!p.pub;save('blog');toast(p.pub?'Позначено як опубліковане':'Повернуто в план');renderAll()}},
 fpre:b=>{TM.mins=+b.dataset.n;render()},
 tgo:()=>{if(TM.run){TM.acc=el();TM.run=false}else{TM.start=Date.now();TM.run=true}render()},
 tstop:()=>stopTimer(false),
@@ -1466,7 +1473,7 @@ bd:b=>{BD=b.dataset.d;render()},
 addIdea:i=>{const val=i.value.trim();if(!val)return;S.blog.ideas.unshift({id:uid(),t:val,pl:v('ipl')});save('blog');render()},
 idel:b=>{S.blog.ideas=S.blog.ideas.filter(x=>x.id!==b.dataset.id);save('blog');render()},
 addPost:i=>{const val=i.value.trim();if(!val)return;(S.blog.posts[BD]||(S.blog.posts[BD]=[])).push({id:uid(),t:val,pl:v('ppl'),pub:false});save('blog');render()},
-pdel:b=>{S.blog.posts[BD]=postsOf(BD).filter(p=>p.id!==b.dataset.id);if(!S.blog.posts[BD].length)delete S.blog.posts[BD];save('blog');render()},
+pdel:b=>{S.blog.posts[BD]=(S.blog.posts[BD]||[]).filter(p=>p.id!==b.dataset.id);if(!S.blog.posts[BD].length)delete S.blog.posts[BD];save('blog');render()},
 cycNow:()=>{const c=S.health.cycle;if(!c.starts.includes(today()))c.starts.push(today());save('health');toast('Новий цикл відзначено');render()},
 cycDel:b=>{const c=S.health.cycle;c.starts=c.starts.filter(s=>s!==b.dataset.d);save('health');render()},
 sym:b=>{const d=today(),a=S.health.sym[d]||(S.health.sym[d]=[]),i=a.indexOf(b.dataset.s);i<0?a.push(b.dataset.s):a.splice(i,1);save('health');render()},
@@ -1505,7 +1512,7 @@ trkEv:i=>{const T=S.trk[i.dataset.s]||(S.trk[i.dataset.s]={img:{}});T.ev=+i.valu
 trkCut:i=>{TRCUT=i.checked},
 trkFile:i=>{const f=i.files&&i.files[0];if(f)trkMake(i.dataset.s,i.dataset.k,f);i.value=''},
 itemDate:i=>{const v0=document.getElementById('in-item')?.value||'';ITD=i.value||'';render();const n=document.getElementById('in-item');if(n){n.value=v0;n.focus()}},
-pubTog:i=>{const p=postsOf(i.dataset.d).find(x=>x.id===i.dataset.id);if(p){p.pub=i.checked;save('blog');renderAll()}},
+pubTog:i=>{const p=postsOf(i.dataset.d).find(x=>x.id===i.dataset.id);if(p&&p.cf){CF.setPub(p.cf,i.checked);return}if(p){p.pub=i.checked;save('blog');renderAll()}},
 secC:i=>{S.set.secC[i.dataset.id]=i.value;save('set');render();renderNav()},
 allS:i=>{AS=i.value;render()},
 teK:i=>{teSync();const k=i.value;TE.f.rep={k,n:1,until:TE.f.rep.until||''};drawTE()},
@@ -1535,7 +1542,7 @@ pdate:i=>{if(i.value){PD=i.value;render()}},
 fsec:i=>{if(TM.run||el()>0){logFocus(el());TM.acc=0;if(TM.run)TM.start=Date.now()}TM.sec=i.value;if(MAN)render()},
 gdone:i=>{const g=(S.week.goals[WK]||[]).find(x=>x.id===i.dataset.id);if(g)g.done=i.checked;save('week');render()},
 idate:i=>{if(!i.value)return;const k=S.blog.ideas.findIndex(x=>x.id===i.dataset.id);if(k<0)return;const[x]=S.blog.ideas.splice(k,1);(S.blog.posts[i.value]||(S.blog.posts[i.value]=[])).push({id:x.id,t:x.t,pl:x.pl,pub:false});BD=i.value;BM=i.value.slice(0,7);save('blog');toast('Додано в календар');render()},
-ppub:i=>{const p=postsOf(BD).find(x=>x.id===i.dataset.id);if(p)p.pub=i.checked;save('blog');render()},
+ppub:i=>{const p=postsOf(BD).find(x=>x.id===i.dataset.id);if(p&&p.cf){CF.setPub(p.cf,i.checked);return}if(p)p.pub=i.checked;save('blog');render()},
 cycDate:i=>{if(!i.value)return;const c=S.health.cycle;if(!c.starts.includes(i.value))c.starts.push(i.value);save('health');render()},
 cycLen:i=>{S.health.cycle.len=Math.min(40,Math.max(20,+i.value||28));save('health');render()},
 cycPer:i=>{S.health.cycle.per=Math.min(9,Math.max(2,+i.value||5));save('health');render()},
