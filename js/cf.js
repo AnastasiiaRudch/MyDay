@@ -52,6 +52,7 @@ function ensureListen() {
   if (C.listening && C.uid === u.uid) return;
   stopListen();
   C.uid = u.uid; C.listening = true;
+  restoreToken();
   loadGis();   // заздалегідь, щоб кнопка «Підключити» відкривала вікно Google одразу
   const ud = userDoc();
   C.unsub.push(ud.collection('cfVideos').onSnapshot(s => {
@@ -73,6 +74,20 @@ async function loadGis() {
   try { await M.loadJs(GIS_SRC); return !!(window.google && google.accounts && google.accounts.oauth2); } catch { return false; }
 }
 const tokenValid = () => C.token && Date.now() < C.exp - 60000;
+// Токен живе максимум годину. Щоб він не губився при оновленні сторінки, тримаємо його в sessionStorage
+// (не localStorage і не Firestore): він зникає разом із вкладкою і привʼязаний до акаунта Firebase.
+const TK = 'cf:tok';
+function keepToken() { try { if (C.token) sessionStorage.setItem(TK, JSON.stringify({t: C.token, e: C.exp, u: M.FB.user && M.FB.user.uid})); else sessionStorage.removeItem(TK); } catch {} }
+function restoreToken() { try { const x = JSON.parse(sessionStorage.getItem(TK) || 'null'); if (x && x.t && x.e > Date.now() + 60000 && M.FB.user && x.u === M.FB.user.uid) { C.token = x.t; C.exp = x.e; } } catch {} }
+// Тихе оновлення: Google дозволяє відкрити своє вікно лише у відповідь на дію людини,
+// тому, коли доступ закінчився або закінчується, оновлюємо його при першому ж натисканні в Content Factory.
+let silentBusy = false;
+function silentRefresh() {
+  if (silentBusy || !C.settings.driveConnected || !C.settings.clientId) return;
+  if (C.token && Date.now() < C.exp - 10 * 60000) return;
+  silentBusy = true;
+  requestToken('').then(() => { C.sync.err = ''; rerender(); maybeAutoSync(); }).catch(() => {}).finally(() => { silentBusy = false; });
+}
 // викликається одразу з натискання кнопки, без очікувань — інакше браузер (особливо Safari) блокує вікно Google
 function requestToken(prompt) {
   return new Promise((ok, no) => {
@@ -82,7 +97,7 @@ function requestToken(prompt) {
     try {
       C.tokenClient = google.accounts.oauth2.initTokenClient({
         client_id: cid, scope: SCOPE, hint: (M.FB.user && M.FB.user.email) || undefined,
-        callback: r => { if (r && r.access_token && google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) { C.token = r.access_token; C.exp = Date.now() + (+r.expires_in || 3600) * 1000; C.authErr = ''; ok(); } else no(new Error(r && r.error || 'DENIED')); },
+        callback: r => { if (r && r.access_token && google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) { C.token = r.access_token; C.exp = Date.now() + (+r.expires_in || 3600) * 1000; C.authErr = ''; keepToken(); ok(); } else no(new Error(r && r.error || 'DENIED')); },
         error_callback: e => no(new Error(e && e.type || 'POPUP'))
       });
       C.tokenClient.requestAccessToken({prompt});
@@ -107,7 +122,7 @@ async function connectDrive(first) {
 }
 async function disconnectDrive() {
   try { if (C.token && window.google && google.accounts) google.accounts.oauth2.revoke(C.token, () => {}); } catch {}
-  C.token = null; C.exp = 0; C.driveUser = null; clearInterval(C.autoT);
+  C.token = null; C.exp = 0; C.driveUser = null; keepToken(); clearInterval(C.autoT);
   await saveSettings({driveConnected: false});
   M.toast('Google Drive відключено. Відео й контент-план збережено');
   rerender();
@@ -124,7 +139,7 @@ async function api(path, params, attempt = 0) {
   let reason = '';
   try { const j = await r.json(); reason = (j.error && (j.error.errors || [])[0] || {}).reason || ''; } catch {}
   if ((r.status === 429 || r.status >= 500 || /rateLimit/i.test(reason)) && attempt < 5) { await sleep(1000 * 2 ** attempt + Math.random() * 400); return api(path, params, attempt + 1); }
-  if (r.status === 401) { C.token = null; C.exp = 0; }
+  if (r.status === 401) { C.token = null; C.exp = 0; keepToken(); }
   const e = new Error(reason || ('HTTP ' + r.status)); e.code = r.status; throw e;
 }
 async function listAll(q, fields) {
@@ -305,7 +320,7 @@ function syncBar() {
   const s = C.sync;
   if (s.running) return `<div class="cf-sync on"><span class="cf-spin"></span><b>Синхронізація</b><span>${esc(s.msg)}</span><span class="sp"></span><small>папок: ${s.folders}</small></div>`;
   if (s.err) return `<div class="cf-sync err"><b>⚠️</b><span>${esc(s.err)}</span><span class="sp"></span><button class="btn sm" data-cfa="reconnect">Підключити знову</button><button class="ic" data-cfa="errX" aria-label="Закрити">×</button></div>`;
-  if (C.settings.driveConnected && !tokenValid() && C.tab !== 'set') return `<div class="cf-sync"><span>Щоб шукати нові відео, підключи Google Drive на цій сторінці.</span><span class="sp"></span><button class="btn sm" data-cfa="reconnect">Підключити</button></div>`;
+  if (C.settings.driveConnected && !tokenValid() && C.tab !== 'set') return `<div class="cf-sync"><span>Доступ до Google Drive оновиться сам при першому натисканні тут. Якщо ні — натисни кнопку.</span><span class="sp"></span><button class="btn sm" data-cfa="reconnect">Оновити доступ</button></div>`;
   return '';
 }
 function soon() {
@@ -446,7 +461,7 @@ const userFields = (id, patch) => userDoc().collection('cfVideos').doc(id).set({
 function setView() {
   const s = C.settings, conn = tokenValid(), folders = [...C.folders.values()].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
   const total = [...C.videos.values()].filter(v => v.availabilityStatus === 'AVAILABLE').length;
-  return `<div class="card cf-drive"><div class="ch"><span class="eb"><i>(01)</i> Google Drive</span><span class="sp"></span><span class="cf-pill ${conn ? 'ok' : s.driveConnected ? 'wait' : ''}">${conn ? 'підключено' : s.driveConnected ? 'потрібно оновити доступ' : 'не підключено'}</span></div>
+  return `<div class="card cf-drive"><div class="ch"><span class="eb"><i>(01)</i> Google Drive</span><span class="sp"></span><span class="cf-pill ${conn ? 'ok' : s.driveConnected ? 'wait' : ''}">${conn ? 'підключено' + (C.exp - Date.now() < 10 * 60000 ? ' · оновиться при наступній дії' : '') : s.driveConnected ? 'доступ оновиться при першій дії' : 'не підключено'}</span></div>
   <div class="cf-dhead"><div class="cf-dlogo">${driveLogo()}</div><div><b>${conn && C.driveUser ? esc(C.driveUser.emailAddress) : s.driveEmail ? esc(s.driveEmail) : 'Сховище твоїх відео'}</b>
   <p class="hint" style="margin:2px 0 0">Кабінет лише читає відео з папок, які ти підключиш. Нічого не видаляє, не перейменовує й не переміщує на Drive. Доступ діє, поки відкрита сторінка, і зберігається тільки в памʼяті браузера.</p></div></div>
   ${!s.clientId ? clientIdForm() : ''}
@@ -514,6 +529,12 @@ const ACT = {
     userFields(id, {customTitle: g('cf-d-t').value.trim(), preparationStatus: g('cf-d-p').value, favorite: g('cf-d-f').checked, notes: g('cf-d-n').value}).then(() => M.toast('Збережено'));
     C.modal = {type: 'det', id}; }
 };
+document.addEventListener('pointerdown', e => {
+  if (!M.isBlogCF() || !(e.target.closest && e.target.closest('#view,#cfmodal,#cfbrowse'))) return;
+  const b = e.target.closest('[data-cfa]');
+  if (b && ['connect','reconnect','disconnect','clientSave','clientReset'].includes(b.dataset.cfa)) return;
+  silentRefresh();
+}, true);
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-cfa]');
   if (b && ACT[b.dataset.cfa]) { e.preventDefault(); ACT[b.dataset.cfa](b); }
