@@ -704,7 +704,7 @@ function accCard() {
   const accs = accList(), byP = platList().map(p => [p, accs.filter(a => a.platform === p.id)]).filter(([p, a]) => a.length);
   const row = a => { const p = platOf(a.platform), col = a.color || p.color;
     return `<li class="cf-acc ${a.active === false ? 'off' : ''}" style="--lc:${esc(col)}"><span class="cf-aic">${esc(a.icon || p.icon)}</span>
-    <div class="cf-ai"><b>${esc(a.name || a.handle || p.name)}</b><small>${a.handle ? esc(a.handle) : ''}${a.defaultTime ? ` · о ${esc(a.defaultTime)}` : ''}${a.active === false ? ' · вимкнено' : ''}</small></div>
+    <div class="cf-ai"><b>${esc(a.name || a.handle || p.name)}</b><small>${a.handle ? esc(a.handle) : ''}${a.defaultTime ? ` · о ${esc(M.fmtT(a.defaultTime))}` : ''}${a.active === false ? ' · вимкнено' : ''}</small></div>
     <span class="sp"></span>${a.url ? `<a class="ic" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" aria-label="Відкрити профіль">↗</a>` : ''}
     <button class="ic" data-cfa="acc" data-id="${esc(a.id)}" aria-label="Змінити акаунт «${esc(a.name || '')}»">✎</button></li>`; };
   const customs = [...C.plats.values()];
@@ -737,7 +737,7 @@ function drawAcc() {
   <div class="g2"><label>Назва (для себе)<input class="in" id="cf-a-name" value="${v('name')}" placeholder="Напр. Pie my Dog — основний"></label>
   <label>Нік / канал<input class="in" id="cf-a-handle" value="${v('handle')}" placeholder="@piemydog"></label></div>
   <label>Посилання на профіль<input class="in" id="cf-a-url" value="${v('url')}" placeholder="https://instagram.com/…" inputmode="url"></label>
-  <div class="g2"><label>Час публікації за замовчуванням<input class="in" type="time" id="cf-a-time" value="${v('defaultTime')}"></label>
+  <div class="g2"><label>Час публікації за замовчуванням${M.tmInput('cf-a-time', A._defaultTime ?? x.defaultTime ?? '')}</label>
   <label>Іконка (емодзі)<input class="in" id="cf-a-icon" value="${v('icon')}" placeholder="${esc(p.icon)}" maxlength="4"></label></div>
   ${palHtml(A.color || p.color)}
   <label>Хештеги за замовчуванням<textarea id="cf-a-tags" rows="2" placeholder="#aicartoon #reels #animation">${v('defaultHashtags')}</textarea></label>
@@ -748,7 +748,7 @@ function drawAcc() {
   ${A.id && A.del ? '<p class="hint">Якщо акаунт просто більше не використовуєш — краще зняти «активний»: тоді він зникне з планування, але лишиться в історії публікацій.</p>' : ''}</div></div>`;
 }
 const palHtml = cur => `<div><span class="cf-lab">Колір</span><div class="cf-pal">${COLC.map(cc => `<button class="${cur === cc ? 'on' : ''}" style="background:${cc}" data-cfa="accColor" data-v="${cc}" aria-label="Колір ${cc}"></button>`).join('')}<input type="color" data-cfc="accColor" value="${esc(cur || '#6b6b6b')}" aria-label="Свій колір"></div></div>`;
-const keepAcc = () => { if (!C.acc) return; ['name','handle','url','time','icon','tags','cap'].forEach(k => { const el = document.getElementById('cf-a-' + k); if (el) C.acc['_' + ({time: 'defaultTime', tags: 'defaultHashtags', cap: 'captionTemplate'}[k] || k)] = el.value; }); const a = document.getElementById('cf-a-act'); if (a) C.acc.active = a.checked; };
+const keepAcc = () => { if (!C.acc) return; ['name','handle','url','time','icon','tags','cap'].forEach(k => { const el = document.getElementById('cf-a-' + k); if (el) C.acc['_' + ({time: 'defaultTime', tags: 'defaultHashtags', cap: 'captionTemplate'}[k] || k)] = k === 'time' ? el.dataset.v || '' : el.value; }); const a = document.getElementById('cf-a-act'); if (a) C.acc.active = a.checked; };
 
 /* ---------- етап 5: публікації й великий календар ---------- */
 // Єдине джерело публікацій: users/{uid}/cfPublications/{id}. Блог, «Сьогодні», календар праворуч і «Усі завдання»
@@ -788,6 +788,7 @@ function pubsChanged() {
     M.safeRender();
   }, 60);
 }
+const shortT = t => { t = String(t || ''); const m = t.match(/^(?:[^\s_]+[\s_]+){0,2}[^\s_]+/); let r = m ? m[0] : t; if (r.length > 28) r = r.slice(0, 26).replace(/[\s_-]+$/, ''); return r.length < t.length ? r + '…' : r; };
 const pubTitle = p => p.title || (C.videos.get(p.videoId) ? title(C.videos.get(p.videoId)) : p.videoTitle) || 'Публікація';
 const pubAcc = p => C.accs.get(p.accountId);
 const pubColor = p => { const a = pubAcc(p); return (a && a.color) || platOf(p.platform || 'other').color; };
@@ -795,7 +796,7 @@ function postsOn(d) {
   const out = [];
   for (const p of C.pubs.values()) if (p.date === d && p.status !== 'CANCELLED') {
     const a = pubAcc(p);
-    out.push({id: 'cf:' + p.id, cf: p.id, t: pubTitle(p), pl: PLKEY[p.platform] || 'ot', pub: p.status === 'PUBLISHED', tm: p.time || '', acc: a ? (a.name || a.handle || '') : '', draft: p.status === 'DRAFT'});
+    out.push({id: 'cf:' + p.id, cf: p.id, t: shortT(pubTitle(p)), pl: PLKEY[p.platform] || 'ot', pub: p.status === 'PUBLISHED', tm: p.time || '', acc: a ? (a.name || a.handle || '') : '', draft: p.status === 'DRAFT'});
   }
   return out.sort((x, y) => (x.tm || '99').localeCompare(y.tm || '99'));
 }
@@ -849,10 +850,11 @@ function fcMount() {
       locale: 'uk', firstDay: 1, initialView: modeOf(C.calMode).at(2), height: 'auto',
       headerToolbar: {left: 'prev,next today', center: 'title', right: ''}, buttonText: {today: 'Сьогодні'},
       editable: true, droppable: true, eventDurationEditable: false, eventDisplay: 'block', dayMaxEvents: false, nowIndicator: true,
+      slotLabelContent: a => M.fmtT(tK(a.date)), eventTimeFormat: {hour: '2-digit', minute: '2-digit', hour12: M.h12()}, defaultTimedEventDuration: '01:30',
       slotMinTime: '06:00:00', slotMaxTime: '24:00:00', scrollTime: '08:00:00', allDayText: 'без часу', noEventsText: 'Немає публікацій',
       events: (info, ok) => ok(fcEvents()),
       eventContent: arg => ({html: evHtml(arg.event, arg.view.type)}),
-      eventClick: i => { i.jsEvent.preventDefault(); openPub(i.event.id); },
+      eventClick: i => { i.jsEvent.preventDefault(); if (i.jsEvent.target.closest('.cf-evdel')) return; openPub(i.event.id); },
       dateClick: i => openPubNew(dK(i.date), i.allDay ? '' : tK(i.date)),
       eventDrop: i => { const p = C.pubs.get(i.event.id); if (!p) return i.revert();
         const time = i.event.allDay ? (i.oldEvent.allDay ? p.time || '' : '') : tK(i.event.start);
@@ -875,9 +877,10 @@ function fcEvents() {
 function evHtml(ev, vt) {
   const p = C.pubs.get(ev.id); if (!p) return esc(ev.title);
   const a = pubAcc(p), pf = platOf(p.platform || 'other'), v = C.videos.get(p.videoId);
-  const big = C.calMode === 'exp' || (C.calThumbs && vt !== 'listMonth'), st = p.status || 'SCHEDULED';
+  const tg = vt.startsWith('timeGrid'), big = C.calMode === 'exp' || (C.calThumbs && vt !== 'listMonth' && (vt !== 'timeGridWeek' || C.calFull)), st = p.status || 'SCHEDULED';
   const th = big && p.videoId ? `<span class="cf-evth">${v ? thumbHtml(v) : '<span class="cf-ph">🎬</span>'}</span>` : '';
-  return `<span class="cf-evb ${big ? 'big' : ''}">${th}<span class="cf-evx"><b>${st === 'PUBLISHED' ? '✓ ' : st === 'DRAFT' ? '✎ ' : ''}${p.time ? `<time>${esc(p.time)}</time> ` : ''}${esc(pubTitle(p))}</b>${big || vt === 'listMonth' ? `<small>${esc(a ? a.icon || platOf(a.platform).icon : pf.icon)} ${esc(a ? a.name || a.handle : pf.name)}${st !== 'SCHEDULED' ? ' · ' + PSTAT[st][0].toLowerCase() : ''}</small>` : ''}</span></span>`;
+  const who = `${esc(a ? a.icon || platOf(a.platform).icon : pf.icon)} ${esc(a ? a.name || a.handle : pf.name)}`;
+  return `<span class="cf-evb ${big ? 'big' : ''} ${tg ? 'tg' : ''}" title="${esc(pubTitle(p))}">${th}<span class="cf-evx"><b>${st === 'PUBLISHED' ? '✓ ' : st === 'DRAFT' ? '✎ ' : ''}${p.time ? `<time>${esc(M.fmtT(p.time))}</time> ` : ''}${esc(shortT(pubTitle(p)))}</b>${big || tg || vt === 'listMonth' ? `<small>${who}${st !== 'SCHEDULED' ? ' · ' + PSTAT[st][0].toLowerCase() : ''}</small>` : ''}</span><button class="cf-evdel" data-cfa="pubX" data-id="${esc(p.id)}" aria-label="Прибрати з календаря" title="Прибрати з календаря">×</button></span>`;
 }
 function calSet(mode) {
   C.calMode = mode; try { localStorage.setItem('kab:cf:cal', mode); } catch {}
@@ -904,7 +907,7 @@ function calView() {
   const si = (k, ic, n, extra = '') => `<button class="cf-si ${sel === k ? 'on' : ''}" data-cfa="calSel" data-k="${esc(k)}" ${extra}><span>${ic}</span>${esc(n)}</button>`;
   const folders = [...C.folders.values()].filter(f => f.active !== false);
   const list = calVids();
-  const vrow = v => { const n = cntP(v.id); return `<li class="cf-dvr" data-dv="${esc(v.id)}" data-t="${esc(title(v))}" title="Перетягни на день у календарі"><span class="cf-dvth">${thumbHtml(v)}</span><div><b>${esc(title(v))}</b><small>${v.durationMs ? fmtDur(v.durationMs) + ' · ' : ''}${esc(PREP[v.preparationStatus || 'RAW'] || '')}${n ? ` · 📅 ${n}` : ''}</small></div><button class="btn gh sm" data-cfa="pubNewV" data-id="${esc(v.id)}">Запланувати</button></li>`; };
+  const vrow = v => { const n = cntP(v.id); return `<li class="cf-dvr" data-dv="${esc(v.id)}" data-t="${esc(title(v))}" title="Перетягни на день у календарі"><span class="cf-dvth">${thumbHtml(v)}</span><div><b title="${esc(title(v))}">${esc(shortT(title(v)))}</b><small>${v.durationMs ? fmtDur(v.durationMs) + ' · ' : ''}${esc(PREP[v.preparationStatus || 'RAW'] || '')}${n ? ` · 📅 ${n}` : ''}</small></div><button class="btn gh sm" data-cfa="pubNewV" data-id="${esc(v.id)}">Запланувати</button></li>`; };
   const selOpts = [['all', '🎞️ Усі відео'], ['unplanned', '🗓 Ще не заплановані'], ['ready', '✅ Готові до публікації'], ['recent', '🆕 Нещодавно додані'], ['fav', '★ Обране'],
     ...colTree().map(([x, d]) => [x.id, `${'  '.repeat(d)}${x.icon || '📁'} ${x.name}`]), ...folders.map(f => ['f:' + f.googleDriveFolderId, '📂 ' + f.name])];
   return `<div class="cf-calw ${full ? 'full' : ''} ${left ? '' : 'nol'} ${mid ? '' : 'nom'}">
@@ -935,7 +938,8 @@ function openPub(id) { C.pub = {id}; drawPub(); }
 function openPubNew(date, time, videoId) { const a = defAcc(); C.pub = {id: null, date: date || todayK(), time: time ?? '', videoId: videoId || '', accountId: a ? a.id : '', status: 'SCHEDULED'}; drawPub(); }
 function keepPub() {
   const P = C.pub; if (!P) return; const g = k => document.getElementById('cf-p-' + k);
-  ['date', 'time', 'title', 'caption', 'hashtags', 'notes'].forEach(k => { if (g(k)) P['_' + k] = g(k).value; });
+  ['date', 'title', 'caption', 'hashtags', 'notes'].forEach(k => { if (g(k)) P['_' + k] = g(k).value; });
+  if (g('time')) P._time = g('time').dataset.v || '';
   ['video', 'acc'].forEach(k => { if (g(k)) P['_' + k] = g(k).value; });
 }
 function drawPub() {
@@ -951,11 +955,11 @@ function drawPub() {
   const accs = accList().filter(a => a.active !== false || a.id === accId);
   const hist = x && x.history ? x.history.slice(-6).reverse() : [];
   const HA = {created: 'створено', move: 'перенесено', published: 'позначено опублікованим', unpublished: 'повернуто в план', cancelled: 'скасовано', restored: 'відновлено', edited: 'змінено'};
-  el.innerHTML = `<div class="cf-mbox"><div class="cf-mh"><b>${x ? 'Публікація' : 'Нова публікація'}</b>${x ? `<span class="cf-pst" style="--lc:${PSTAT[x.status || 'SCHEDULED'][1]}">${PSTAT[x.status || 'SCHEDULED'][0]}</span>` : ''}<span class="sp"></span><button class="ic" data-cfa="pubClose" aria-label="Закрити">×</button></div><div class="cf-vbody cf-df">
+  el.innerHTML = `<div class="cf-mbox"><div class="cf-mh"><b>${x ? 'Публікація' : 'Нова публікація'}</b>${x ? `<span class="cf-pst" style="--lc:${PSTAT[x.status || 'SCHEDULED'][1]}">${PSTAT[x.status || 'SCHEDULED'][0]}</span>` : ''}<span class="sp"></span>${x ? '<button class="btn gh sm" data-cfa="pubDel" title="Прибрати з календаря">🗑 Прибрати</button>' : ''}<button class="ic" data-cfa="pubClose" aria-label="Закрити">×</button></div><div class="cf-vbody cf-df">
   <div class="cf-pv">${v ? `<button class="cf-pvth" data-cfa="open" data-id="${esc(v.id)}" aria-label="Переглянути відео"><span class="cf-th">${thumbHtml(v)}</span></button>` : '<span class="cf-pvth cf-ph">🎬</span>'}
-  <label style="flex:1">Відео<select id="cf-p-video" data-cfc="pubRe"><option value="">— без відео —</option>${vids.map(y => `<option value="${esc(y.id)}" ${y.id === vid ? 'selected' : ''}>${esc(title(y))}</option>`).join('')}</select>
+  <label style="flex:1">Відео<select id="cf-p-video" data-cfc="pubRe"><option value="">— без відео —</option>${vids.map(y => `<option value="${esc(y.id)}" ${y.id === vid ? 'selected' : ''}>${esc(shortT(title(y)))}</option>`).join('')}</select>
   ${x && x.videoId && !v ? `<small class="cf-err" style="margin:0">Файл недоступний: «${esc(x.videoTitle || '')}». Історія публікації збережена.</small>` : ''}</label></div>
-  <div class="g2"><label>Дата<input class="in" type="date" id="cf-p-date" value="${esc(val('date'))}"></label><label>Час<input class="in" type="time" id="cf-p-time" value="${esc(val('time'))}"></label></div>
+  <div class="g2"><label>Дата<input class="in" type="date" id="cf-p-date" value="${esc(val('date'))}"></label><label>Час${M.tmInput('cf-p-time', val('time'))}</label></div>
   <label>Акаунт<select id="cf-p-acc" data-cfc="pubAcc"><option value="">— не обрано —</option>${accs.map(a => `<option value="${esc(a.id)}" ${a.id === accId ? 'selected' : ''}>${esc(platOf(a.platform).icon)} ${esc(platOf(a.platform).name)} · ${esc(a.name || a.handle)}</option>`).join('')}</select>
   ${!accList().length ? '<small class="hint" style="margin:0">Акаунти додаються в Content Factory → Налаштування.</small>' : ''}</label>
   <div><span class="cf-lab">Статус</span><div class="cf-chips">${Object.entries(PSTAT).filter(([k]) => x || k !== 'CANCELLED').map(([k, [n]]) => `<button class="cf-chip ${st === k ? 'on' : ''}" data-cfa="pubSt" data-v="${k}">${n}</button>`).join('')}</div></div>
@@ -965,10 +969,24 @@ function drawPub() {
   <label>Хештеги<textarea id="cf-p-hashtags" rows="2" placeholder="#aicartoon #reels">${esc(val('hashtags'))}</textarea></label>
   <label>Нотатки<textarea id="cf-p-notes" rows="2" placeholder="Для себе">${esc(val('notes'))}</textarea></label>
   <div class="row" style="flex-wrap:wrap"><button class="btn" data-cfa="pubSave">${x ? 'Зберегти' : 'Запланувати'}</button>
-  ${x ? `<span class="sp"></span>${P.del ? '<button class="btn acc sm" data-cfa="pubDel">Так, видалити назавжди</button>' : '<button class="btn gh sm" data-cfa="pubDel">Видалити</button>'}` : ''}</div>
-  ${P.del ? '<p class="hint">Щоб лишити слід в історії, краще поставити статус «Скасовано».</p>' : ''}
+  ${x ? '<span class="sp"></span><button class="btn gh sm" data-cfa="pubDel">🗑 Прибрати з календаря</button>' : ''}</div>
   ${hist.length ? `<details class="cf-adv"><summary>Історія</summary><ul class="cf-hist">${hist.map(h => `<li>${fmtWhen(h.at)} — ${HA[h.a] || esc(h.a)}${h.from ? ` (було ${esc(h.from)})` : ''}</li>`).join('')}</ul></details>` : ''}
   </div></div>`;
+}
+
+/* --- прибрати публікацію з можливістю повернути --- */
+let undoT = null;
+function undoBar(text, fn) {
+  let el = document.getElementById('cfundo'); if (!el) { el = document.createElement('div'); el.id = 'cfundo'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  el.innerHTML = `<span>${esc(text)}</span><button data-cfa="undo">Повернути</button><button class="ic" data-cfa="undoX" aria-label="Закрити">×</button>`;
+  C.undo = fn; clearTimeout(undoT); undoT = setTimeout(() => { C.undo = null; el.remove(); }, 8000);
+}
+async function pubRemove(id) {
+  const p = C.pubs.get(id); if (!p) return;
+  const {id: _, ...data} = p;
+  try { await userDoc().collection('cfPublications').doc(id).delete(); } catch { return M.toast('Не вдалося прибрати'); }
+  C.pubs.delete(id); if (C.pub && C.pub.id === id) { C.pub = null; drawPub(); } pubsChanged();
+  undoBar(`«${shortT(pubTitle(p))}» прибрано з календаря`, async () => { await userDoc().collection('cfPublications').doc(id).set(data); });
 }
 async function pubSave() {
   keepPub(); const P = C.pub, x = P.id ? C.pubs.get(P.id) : null;
@@ -1181,7 +1199,10 @@ const ACT = {
   pubSt: b => { keepPub(); C.pub._status = b.dataset.v; drawPub(); },
   pubSave: () => pubSave(),
   pubTpl: () => { keepPub(); const P = C.pub, a = C.accs.get(P._acc), v = C.videos.get(P._video); if (!a) return; P._caption = capFill(a.captionTemplate, (P._title || '').trim() || (v ? title(v) : ''), P._hashtags || a.defaultHashtags); drawPub(); },
-  pubDel: async () => { const P = C.pub; if (!P.del) { keepPub(); P.del = true; return drawPub(); } try { await userDoc().collection('cfPublications').doc(P.id).delete(); C.pubs.delete(P.id); C.pub = null; drawPub(); M.toast('Публікацію видалено'); pubsChanged(); } catch { M.toast('Не вдалося видалити'); } },
+  pubDel: () => pubRemove(C.pub.id),
+  pubX: b => pubRemove(b.dataset.id),
+  undo: async () => { const f = C.undo; C.undo = null; document.getElementById('cfundo')?.remove(); if (f) { try { await f(); M.toast('Повернуто'); } catch { M.toast('Не вдалося повернути'); } } },
+  undoX: () => { C.undo = null; document.getElementById('cfundo')?.remove(); },
   calSel: b => { C.calSel = b.dataset.k; C.calLim = 150; M.render(); },
   calPanel: b => { const k = b.dataset.k; C.settings[k] = C.settings[k] === false; saveSettings({[k]: C.settings[k]}); M.render(); },
   calMode: b => calSet(b.dataset.k),
@@ -1294,6 +1315,7 @@ setInterval(() => { if (M.isBlogCF()) maybeAutoSync(); }, 60000);
 
 addEventListener('hashchange', () => { if (C.calFull) { C.calFull = false; document.body.classList.remove('cf-noscroll'); } });
 setInterval(globalListen, 1000); setTimeout(globalListen, 0);
-window.CF = {view, postsOn, pubDates, setPub, openPub: id => { openPub(id); }, _state: C, _prev: () => ({q: [...prevQ], bad: [...prevBad], ready: Object.keys(prevUrl), busy: prevBusy, hov: !!hovEl, tb: thumbBusy, fb: frameBusy, auto: prevAuto()})};
+function fmtChanged() { if (FC) { const f = {hour: '2-digit', minute: '2-digit', hour12: M.h12()}; FC.setOption('slotLabelContent', a => M.fmtT(tK(a.date))); FC.setOption('eventTimeFormat', f); FC.refetchEvents(); } if (C.pub) { keepPub(); drawPub(); } if (C.acc) { keepAcc(); drawAcc(); } }
+window.CF = {view, fmtChanged, postsOn, pubDates, setPub, openPub: id => { openPub(id); }, _state: C, _prev: () => ({q: [...prevQ], bad: [...prevBad], ready: Object.keys(prevUrl), busy: prevBusy, hov: !!hovEl, tb: thumbBusy, fb: frameBusy, auto: prevAuto()})};
 if (M.isBlogCF()) M.render();
 })();

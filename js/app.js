@@ -472,7 +472,7 @@ function pAll(){const t0=today(),A_=allTasks(),q=AQ.trim().toLowerCase();
  const rRowAll=r=>{const nx=nextHit(r,t0),dn=rdn(r.id);return `<li class="trow ${secCol(r.sec)?'hc':''}"${secSt(r.sec)}><span class="ib2" style="width:30px;height:30px;flex:none">${svg(icoOf(r.sec||'list'))}</span><div class="tt"><span class="tte" data-a="teOpen" data-k="r" data-d="${nx||t0}" data-id="${r.id}">${esc(r.t)}</span>${secChip(r.sec)}<small class="rpl">↻ ${esc(repLabel(r))}</small>${r.min?`<small>${r.min} хв</small>`:''}<small>${nx?'наступне: '+(nx===t0?'сьогодні':ddm(nx)):'більше не буде'} · виконано ${dn} ${pl(dn,['раз','рази','разів'])} · з ${ddm(r.since||t0)}</small></div><button class="ic" data-a="teOpen" data-k="r" data-d="${nx||t0}" data-id="${r.id}" aria-label="Налаштувати">${svg('gear')}</button>${delBtn('r:'+r.id,'delR')}</li>`};
  let body='';
  if(AT==='today')body=`<ul class="list">${todayR.map(r=>rRow(r,t0,{sec:1})).join('')}${G.today.map(x=>taskRow(x.tk,x.d,{sec:1})).join('')}</ul>`;
- else if(AT==='pubs')body=PUBS.length?`<ul class="list">${lim(PUBS).map(({d,p})=>`<li class="trow ${d<t0?'late':''}"><input type="checkbox" data-c="pubTog" data-d="${d}" data-id="${p.id}" aria-label="Опубліковано"><div class="tt"><span>${esc(p.t)}</span><em>${PL[p.pl][0]}</em><small>${d===t0?'сьогодні':ddm(d)}${p.tm?' о '+p.tm:''}${p.acc?' · '+esc(p.acc):''}${d<t0?' · прострочено':''}</small></div>${p.cf?`<button class="ic" data-a="cfPub" data-id="${p.cf}" aria-label="Відкрити в Content Factory">🎬</button>`:''}</li>`).join('')}</ul>${more(PUBS)}`:'<p class="empty">Немає запланованих публікацій</p>';
+ else if(AT==='pubs')body=PUBS.length?`<ul class="list">${lim(PUBS).map(({d,p})=>`<li class="trow ${d<t0?'late':''}"><input type="checkbox" data-c="pubTog" data-d="${d}" data-id="${p.id}" aria-label="Опубліковано"><div class="tt"><span>${esc(p.t)}</span><em>${PL[p.pl][0]}</em><small>${d===t0?'сьогодні':ddm(d)}${p.tm?' о '+fmtT(p.tm):''}${p.acc?' · '+esc(p.acc):''}${d<t0?' · прострочено':''}</small></div>${p.cf?`<button class="ic" data-a="cfPub" data-id="${p.cf}" aria-label="Відкрити в Content Factory">🎬</button>`:''}</li>`).join('')}</ul>${more(PUBS)}`:'<p class="empty">Немає запланованих публікацій</p>';
  else if(AT==='rep'||AT==='repEnd')body=`<ul class="list">${G[AT].map(rRowAll).join('')}</ul>`;
  else if(AT==='nodate')body=`<p class="hint" style="margin-top:0">Пункти з розділів без дати й повторення, які ще не готові. ⚙ — запланувати, ＋ — у план на сьогодні.</p><ul class="list">${lim(G.nodate).map(({s,i})=>`<li class="trow hc"${secSt(s.id)}><span class="ib2" style="width:30px;height:30px;flex:none">${svg(icoOf(s.id))}</span><div class="tt"><span class="tte" data-a="teOpenS" data-s="${s.id}" data-id="${i.id}">${esc(i.t)}</span>${secChip(s.id)}<small>${(ST[s.st]||ST.work)[i.st]}</small></div><button class="ic" data-a="planIt" data-s="${s.id}" data-id="${i.id}" data-t="${esc(i.t)}" aria-label="В план на сьогодні">＋</button><button class="ic" data-a="teOpenS" data-s="${s.id}" data-id="${i.id}" aria-label="Налаштувати">${svg('gear')}</button></li>`).join('')}</ul>${more(G.nodate)}`;
  else if(AT==='done'){let last='',h='';for(const x of lim(G.done)){const m=x.d.slice(0,7);if(m!==last){h+=`${last?'</ul>':''}<p class="eb3">${MN[+m.slice(5)-1]} ${m.slice(0,4)}</p><ul class="list">`;last=m}h+=taskRow(x.tk,x.d,{sec:1,date:1})}body=h+(last?'</ul>':'')+more(G.done)}
@@ -1051,6 +1051,7 @@ function pSet(){const act=palOf(S.set.active),p=palOf(SEL||S.set.active),ro=p.bu
 
 function secColCard(){const t0=today();
  return `<div class="card"><div class="ch"><span class="eb"><i>(08)</i> Розділи і кольори</span><span class="sp"></span><small>Розділ задачі = пункт меню зліва</small></div>
+ <div class="hmode"><span>Формат часу</span><div class="seg"><button class="${!h12()?'on':''}" data-a="timeFmt" data-k="24">24 години · 18:30</button><button class="${h12()?'on':''}" data-a="timeFmt" data-k="12">AM/PM · 6:30 PM</button></div></div>
  <div class="hmode"><span>Шапка всередині розділу</span><div class="seg"><button class="${S.set.heroMode!=='sec'?'on':''}" data-a="heroMode" data-k="theme">Як тема — однакова для всіх</button><button class="${S.set.heroMode==='sec'?'on':''}" data-a="heroMode" data-k="sec">Кольором розділу</button></div></div>
  <div class="hprev">${['theme','sec'].map(k=>`<div class="hp ${k}" style="--sc:${secColor('hobby')}"><small>${k==='theme'?'як тема':'кольором розділу'}</small><b>ХОБІ</b><i>1/6</i></div>`).join('')}</div>
  <p class="hint" style="margin-top:0">Кожна задача належить пункту меню (або «Моїм задачам»). Колір розділу — це смужка біля задач у плані, тижні, календарі й «Усіх завданнях». Новий розділ — через «＋ Свій розділ» у меню. Порожні поля шапки = назва розділу.</p>
@@ -1177,6 +1178,30 @@ function drawDP(){if(!DP)return;let el=document.getElementById('dp');if(!el){el=
  <div class="dpf">${DP.clear&&sel?`<button class="btn gh sm" data-a="dpClear">Без дати</button>`:''}<span class="sp"></span><button class="btn gh sm" data-a="dpClose">Закрити</button></div>`;
  const mob=innerWidth<600;el.classList.toggle('dpsheet',mob);
  if(!mob){const r=DP.anchor.getBoundingClientRect(),W=312,H=el.offsetHeight||380;let left=Math.min(Math.max(8,r.left),innerWidth-W-8),top=r.bottom+8;if(top+H>innerHeight-8)top=Math.max(8,r.top-H-8);el.style.left=left+'px';el.style.top=top+'px'}else{el.style.left='';el.style.top=''}}
+/* ---------- вибір часу: свій, 24 години або AM/PM за налаштуванням ---------- */
+const h12=()=>S.set.timeFmt==='12';
+const p2=n=>String(n).padStart(2,'0');
+const fmtT=v=>{if(!v||!/^\d{1,2}:\d{2}/.test(v))return '';let[h,m]=v.split(':').map(Number);if(!h12())return `${p2(h)}:${p2(m)}`;const ap=h<12?'AM':'PM';return `${h%12||12}:${p2(m)} ${ap}`};
+const tmInput=(id,v,ph='—:—')=>`<input class="in tmi" type="text" id="${id}" data-tm data-v="${esc(v||'')}" value="${esc(fmtT(v))}" placeholder="${ph}" readonly inputmode="none" aria-label="Час">`;
+let TP=null;
+function openTP(input){const v=input.dataset.v||'';const[h,m]=/^\d{1,2}:\d{2}/.test(v)?v.split(':').map(Number):[null,null];TP={input,h,m};drawTP()}
+function closeTP(){TP=null;document.getElementById('tp')?.remove()}
+function drawTP(){if(!TP)return;let el=document.getElementById('tp');if(!el){el=document.createElement('div');el.id='tp';el.setAttribute('role','dialog');el.setAttribute('aria-label','Вибір часу');document.body.appendChild(el)}
+ const twelve=h12(),H=TP.h,M_=TP.m,pm=H!=null&&H>=12;
+ const hrs=twelve?[12,1,2,3,4,5,6,7,8,9,10,11]:[...Array(24).keys()];
+ const hOn=x=>H!=null&&(twelve?(H%12||12)===x:H===x);
+ const q=['09:00','12:00','15:00','18:00','19:00','20:00'];
+ el.innerHTML=`<div class="tph"><b>${H!=null?esc(fmtT(`${p2(H)}:${p2(M_??0)}`)):'Оберіть час'}</b>${twelve?`<div class="seg tpap"><button class="${H!=null&&!pm?'on':''}" data-a="tpAp" data-k="am">AM</button><button class="${pm?'on':''}" data-a="tpAp" data-k="pm">PM</button></div>`:''}</div>
+ <p class="tpl">Година</p><div class="tpg ${twelve?'h12':'h24'}">${hrs.map(x=>`<button class="${hOn(x)?'on':''}" data-a="tpH" data-n="${x}">${twelve?x:p2(x)}</button>`).join('')}</div>
+ <p class="tpl">Хвилини</p><div class="tpg mm">${[0,5,10,15,20,25,30,35,40,45,50,55].map(x=>`<button class="${M_===x?'on':''}" data-a="tpM" data-n="${x}">${p2(x)}</button>`).join('')}</div>
+ <div class="dpq">${q.map(v=>`<button data-a="tpQ" data-v="${v}">${esc(fmtT(v))}</button>`).join('')}</div>
+ <div class="dpf"><button class="btn gh sm" data-a="tpClear">Без часу</button><span class="sp"></span><button class="btn sm" data-a="tpDone">Готово</button></div>`;
+ const mob=innerWidth<600;el.classList.toggle('dpsheet',mob);
+ if(!mob){const r=TP.input.getBoundingClientRect(),W=312,Hh=el.offsetHeight||420;let left=Math.min(Math.max(8,r.left),innerWidth-W-8),top=r.bottom+8;if(top+Hh>innerHeight-8)top=Math.max(8,r.top-Hh-8);el.style.left=left+'px';el.style.top=top+'px'}else{el.style.left='';el.style.top=''}}
+function tpApply(){const i=TP.input;if(TP.h==null){i.dataset.v='';i.value=''}else{const v=`${p2(TP.h)}:${p2(TP.m??0)}`;i.dataset.v=v;i.value=fmtT(v)}i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))}
+document.addEventListener('click',e=>{const i=e.target.closest&&e.target.closest('input[data-tm]');if(i){e.preventDefault();openTP(i)}},true);
+document.addEventListener('keydown',e=>{const i=e.target;if(i&&i.matches&&i.matches('input[data-tm]')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openTP(i)}if(TP&&e.key==='Escape'){e.stopPropagation();closeTP()}},true);
+document.addEventListener('mousedown',e=>{if(TP&&!e.target.closest('#tp')&&!e.target.closest('input[data-tm]'))closeTP()});
 function dpSet(v){const i=DP.input;i.value=v;closeDP();i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))}
 document.addEventListener('click',e=>{const i=e.target.closest&&e.target.closest('input[type=date]');if(i){e.preventDefault();openDP(i)}},true);
 document.addEventListener('keydown',e=>{const i=e.target;if(i&&i.matches&&i.matches('input[type=date]')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openDP(i)}if(DP&&e.key==='Escape')closeDP()});
@@ -1313,6 +1338,13 @@ trkDel:b=>{const T=S.trk[b.dataset.s];if(T&&T.img){delete T.img[b.dataset.k];sav
 secTodayAdd:i=>{const val=i.value.trim();if(!val)return;const[tx,min]=parseMin(val),tk=t(tx,'d',{sec:i.dataset.s,...(min?{min}:{})}),s=S.sec.list.find(x=>x.id===i.dataset.s);if(s){const l=ensureLeaf(s),it={id:uid(),t:tx,st:0,due:today()};if(min)it.min=min;l.items.push(it);tk.iid=it.id;save('sec')}getDay(today()).tasks.push(tk);save('day');renderAll();setTimeout(()=>document.getElementById('st-'+i.dataset.s)?.focus(),30)},
 secOver:b=>{const t0=today(),id=b.dataset.s;let n=0;for(const[d,D]of Object.entries(S.day.days))if(d<t0)D.tasks.filter(x=>x.sec===id&&!x.done).forEach(x=>{moveTask(d,x.id,t0);n++});save('day');toast(`Перенесено на сьогодні: ${n}`);renderAll()},
 secFut:b=>{WV='all';AT='future';AS=b.dataset.s;location.hash='#week'},
+tpH:b=>{const n=+b.dataset.n;if(h12()){const pm=TP.h!=null&&TP.h>=12;TP.h=(n%12)+(pm?12:0)}else TP.h=n;if(TP.m==null)TP.m=0;tpApply();drawTP()},
+tpM:b=>{if(TP.h==null)TP.h=12;TP.m=+b.dataset.n;tpApply();closeTP()},
+tpAp:b=>{if(TP.h==null)TP.h=b.dataset.k==='pm'?12:0;else{const base=TP.h%12;TP.h=base+(b.dataset.k==='pm'?12:0)}if(TP.m==null)TP.m=0;tpApply();drawTP()},
+tpQ:b=>{const[h,m]=b.dataset.v.split(':').map(Number);TP.h=h;TP.m=m;tpApply();closeTP()},
+tpClear:()=>{TP.h=null;TP.m=null;tpApply();closeTP()},
+tpDone:()=>closeTP(),
+timeFmt:b=>{S.set.timeFmt=b.dataset.k;save('set');renderAll();if(window.CF&&CF.fmtChanged)CF.fmtChanged()},
 heroMode:b=>{S.set.heroMode=b.dataset.k;save('set');render()},
 bv:b=>{BV=b.dataset.k;try{localStorage.setItem('kab:bv',BV)}catch{}render()},
 secPick:b=>{S.set.secC[b.dataset.id]=b.dataset.c;save('set');render();renderNav()},
@@ -1577,7 +1609,7 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')e.currentTarge
 try{speechSynthesis.getVoices()}catch{}
 
 window.MD={hero,FB,FBH,get S(){return S},save,render,renderAll,toast,esc,svg,uid,today,dk,pd,addD,pl,loadJs,DN,MN,route,isBlogCF:()=>route()==='blog'&&BV==='cf',
- safeRender:()=>{const a=document.activeElement;if(a&&a.matches('input,textarea,select')&&a.closest('#view'))return false;render();return true}};
+ fmtT,tmInput,h12,safeRender:()=>{const a=document.activeElement;if(a&&a.matches('input,textarea,select')&&a.closest('#view'))return false;render();return true}};
 applyTheme();renderAll();FBH?initFB():initDB();
 let lastH=new Date().getHours(),lastD=today();
 setInterval(()=>{const h=new Date().getHours();if((h!==lastH||today()!==lastD)&&!document.activeElement.matches('input,textarea,select')){lastH=h;if(today()!==lastD){lastD=today();PD=today()}renderAll()}},60000);

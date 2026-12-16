@@ -994,7 +994,7 @@ body.cf-noscroll{overflow:hidden}
 .cf-fc .fc-toolbar-title{font-size:22px;text-transform:capitalize}
 .cf-fc .fc-col-header-cell-cushion,.cf-fc .fc-daygrid-day-number{color:var(--ink);text-decoration:none;font-weight:700}
 .cf-fc .fc-col-header-cell-cushion{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
-.cf-fc .fc-daygrid-day-frame{min-height:96px}
+.cf-fc .fc-dayGridMonth-view .fc-daygrid-day-frame{min-height:96px}
 .cf-fc .fc-event{border-radius:8px;cursor:pointer}
 .cf-fc .fc-daygrid-event{white-space:normal;margin:1px 3px}
 .cf-fc .st-published{opacity:.72}.cf-fc .st-draft{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.22) 0 6px,transparent 6px 12px)}
@@ -1020,3 +1020,30 @@ body.cf-noscroll{overflow:hidden}
 @media (max-width:760px){.cf-calw.full{grid-template-columns:minmax(0,1fr) !important;display:block}.cf-calw.full>*{margin-bottom:12px}.cf-calw .cf-cl,.cf-cv{width:auto !important;resize:none;max-width:none;position:static;max-height:260px !important}}
 @media (max-width:600px){.cf-fc .fc-toolbar{flex-wrap:wrap;gap:8px}.cf-fc .fc-toolbar-title{font-size:18px}.cf-cmain2{padding:10px}.cf-fc .fc-daygrid-day-frame{min-height:64px}}
 .pc.cfp::before{content:"🎬 ";font-size:.85em}
+/* вибір часу */
+#tp{position:fixed;z-index:120;width:312px;background:var(--card);border-radius:24px;padding:14px;box-shadow:0 24px 60px rgba(40,30,20,.28),0 0 0 1px var(--line);animation:dpin .16s ease-out}
+#tp.dpsheet{left:10px!important;right:10px;bottom:10px;top:auto!important;width:auto;border-radius:28px;padding:18px;animation:dpup .2s ease-out}
+.tph{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.tph b{font-family:var(--serif);font-size:26px;color:var(--prit);font-variant-numeric:tabular-nums}
+.tpap button{padding:5px 12px;min-height:30px;font-size:13px}
+.tpl{margin:8px 2px 4px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+.tpg{display:grid;gap:4px}.tpg.h24{grid-template-columns:repeat(6,1fr)}.tpg.h12{grid-template-columns:repeat(6,1fr)}.tpg.mm{grid-template-columns:repeat(6,1fr)}
+.tpg button{all:unset;cursor:pointer;text-align:center;padding:7px 0;border-radius:12px;font-weight:700;font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums;transition:background .12s}
+.tpg button:hover{background:var(--soft)}.tpg button:focus-visible{outline:2px solid var(--pri)}
+.tpg button.on{background:var(--pri2);color:var(--onpri)}
+#tp .dpq{margin-top:10px}
+.in.tmi{cursor:pointer;font-variant-numeric:tabular-nums}
+/* CF календар: дрібниці */
+.cf-evb{position:relative}
+.cf-evdel{all:unset;cursor:pointer;position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;display:none;place-items:center;background:rgba(0,0,0,.45);color:#fff;font-size:14px;line-height:1;z-index:2}
+.cf-evb:hover .cf-evdel,.cf-evdel:focus-visible{display:grid}
+@media (hover:none){.cf-evdel{display:none!important}}
+.cf-evb.tg{flex-direction:row;align-items:flex-start;gap:6px;overflow:hidden;height:100%}
+.cf-evb.tg .cf-evth{width:26px;flex:none;max-height:none}
+.cf-evb.tg .cf-evx b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cf-fc .fc-timegrid-event .fc-event-main{overflow:hidden}
+#cfundo{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:130;display:flex;align-items:center;gap:12px;background:var(--ink);color:var(--card);padding:10px 12px 10px 18px;border-radius:99px;box-shadow:0 14px 40px rgba(0,0,0,.3);font-weight:600;font-size:14px;max-width:calc(100vw - 24px)}
+#cfundo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cfundo button{all:unset;cursor:pointer;font-weight:800;color:var(--lime);padding:4px 8px}
+#cfundo .ic{color:var(--card);opacity:.7}
+#tp .dpq{grid-template-columns:repeat(3,1fr)}
