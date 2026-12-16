@@ -189,3 +189,5 @@ div.cf-si{cursor:default}
 .cf-ch h3{font-family:var(--serif);font-size:30px;margin:0;line-height:1}.cf-ch small{color:var(--mut)}
 .cf-cic{width:46px;height:46px;border-radius:14px;background:var(--soft);display:grid;place-items:center;font-size:22px;flex:none}
 @media(max-width:860px){.cf-colw{grid-template-columns:1fr}.cf-side{position:static;max-height:none;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px}.cf-sh{grid-column:1/-1}.cf-si .cf-ed{opacity:1}}
+.cf-hov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .25s;pointer-events:none;background:#000}
+.cf-hov.on{opacity:1}

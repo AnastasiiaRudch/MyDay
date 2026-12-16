@@ -56,7 +56,7 @@ function ensureListen() {
   if (C.listening && C.uid === u.uid) return;
   stopListen();
   C.uid = u.uid; C.listening = true;
-  restoreToken();
+  restoreToken(); swInit();
   loadGis();   // заздалегідь, щоб кнопка «Підключити» відкривала вікно Google одразу
   const ud = userDoc();
   C.unsub.push(ud.collection('cfVideos').onSnapshot(s => {
@@ -105,7 +105,7 @@ function requestToken(prompt) {
     try {
       C.tokenClient = google.accounts.oauth2.initTokenClient({
         client_id: cid, scope: SCOPE, hint: (M.FB.user && M.FB.user.email) || undefined,
-        callback: r => { if (r && r.access_token && google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) { C.token = r.access_token; C.exp = Date.now() + (+r.expires_in || 3600) * 1000; C.authErr = ''; keepToken(); ok(); setTimeout(() => document.querySelectorAll('[data-th]').forEach(p => thumbWant(p.dataset.th)), 50); } else no(new Error(r && r.error || 'DENIED')); },
+        callback: r => { if (r && r.access_token && google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) { C.token = r.access_token; C.exp = Date.now() + (+r.expires_in || 3600) * 1000; C.authErr = ''; keepToken(); swToken(); ok(); setTimeout(() => document.querySelectorAll('[data-th]').forEach(p => thumbWant(p.dataset.th)), 50); } else no(new Error(r && r.error || 'DENIED')); },
         error_callback: e => no(new Error(e && e.type || 'POPUP'))
       });
       C.tokenClient.requestAccessToken({prompt});
@@ -162,6 +162,66 @@ async function listAll(q, fields) {
   return out;
 }
 const qid = id => String(id).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+
+/* ---------- потокове відео через service worker (cf-sw.js) ---------- */
+let SWR = null;
+const swUsable = () => !!(SWR && navigator.serviceWorker && navigator.serviceWorker.controller);
+function swInit() {
+  if (SWR || !('serviceWorker' in navigator) || window.claude || !M.FBH) return;
+  SWR = 'pending';
+  navigator.serviceWorker.register('cf-sw.js', {scope: './'}).then(r => { SWR = r; navigator.serviceWorker.addEventListener('controllerchange', () => swToken()); swToken(); }).catch(() => { SWR = null; });
+}
+function swToken() {
+  return new Promise(ok => {
+    const ctl = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (!ctl) return ok(false);
+    const ch = new MessageChannel(); let done = false;
+    ch.port1.onmessage = () => { done = true; ok(true); };
+    ctl.postMessage({cfToken: tokenValid() ? C.token : null}, [ch.port2]);
+    setTimeout(() => { if (!done) ok(false); }, 600);
+  });
+}
+const streamUrl = v => `__cf/video/${encodeURIComponent(v.id)}?s=${v.sizeBytes || 0}`;
+
+// Кадр з відео як мініатюра — коли Drive ще не зробив свою
+let frameBusy = 0; const frameQ = [];
+function frameThumb(v) {
+  return new Promise(ok => {
+    const run = async () => {
+      frameBusy++;
+      const vid = document.createElement('video');
+      let fin = false; const end = blob => { if (fin) return; fin = true; clearTimeout(to); vid.removeAttribute('src'); vid.load(); frameBusy--; if (frameQ.length) frameQ.shift()(); ok(blob); };
+      const to = setTimeout(() => end(null), 25000);
+      vid.muted = true; vid.playsInline = true; vid.preload = 'auto'; vid.crossOrigin = 'anonymous';
+      vid.onerror = () => end(null);
+      vid.onloadedmetadata = () => { vid.currentTime = Math.min(1.2, (vid.duration || 2) * 0.15); };
+      vid.onseeked = () => { try { const w = 360, h = Math.round(w * (vid.videoHeight || 640) / (vid.videoWidth || 360)), cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(vid, 0, 0, w, h); cv.toBlob(b => end(b), 'image/jpeg', 0.78); } catch { end(null); } };
+      await swToken(); vid.src = streamUrl(v);
+    };
+    if (frameBusy < 2) run(); else frameQ.push(run);
+  });
+}
+
+// Перегляд при наведенні (комп'ютер): відео грає без звуку, вантажиться лише початок
+let hovT = null, hovEl = null;
+function hovStop() { clearTimeout(hovT); if (hovEl) { hovEl.pause(); hovEl.removeAttribute('src'); hovEl.load(); hovEl.remove(); hovEl = null; } }
+document.addEventListener('pointerover', e => {
+  if (e.pointerType !== 'mouse') return;
+  const th = e.target.closest && e.target.closest('.cf-card button.cf-th, .cf-row button.cf-th, .cf-mc .cf-th');
+  if (!th || th.contains(e.relatedTarget)) return;
+  hovStop();
+  const id = (th.dataset.id || (th.closest('[data-id]') || {}).dataset?.id), v = id && C.videos.get(id);
+  if (!v || C.sel || !tokenValid() || !swUsable() || C.settings.hoverPreview === false) return;
+  hovT = setTimeout(async () => {
+    await swToken();
+    const el = document.createElement('video');
+    el.className = 'cf-hov'; el.muted = true; el.playsInline = true; el.loop = true; el.autoplay = true; el.preload = 'auto';
+    el.addEventListener('playing', () => el.classList.add('on'), {once: true});
+    el.src = streamUrl(v); th.appendChild(el); hovEl = el;
+  }, 350);
+});
+document.addEventListener('pointerout', e => { if (!hovEl && !hovT) return; const th = e.target.closest && e.target.closest('.cf-th'); if (th && !th.contains(e.relatedTarget)) hovStop(); });
 
 /* ---------- синхронізація ---------- */
 function driveFields(f, folderId, folderName, roots) {
@@ -359,7 +419,7 @@ async function thumbLoad(id) {
   try {
     let link = C.thumbs[id];
     if (!link) { const m = await api('files/' + encodeURIComponent(id), {fields: 'thumbnailLink', supportsAllDrives: 'true'}); link = m.thumbnailLink; if (link) C.thumbs[id] = link; }
-    if (!link) { thumbUrl[id] = 'none'; return; }
+    if (!link) { await frameFallback(v, cache); return; }
     const big = link.replace(/=s\d+$/, '=s480');
     try {
       const r = await fetch(big, {headers: {Authorization: 'Bearer ' + C.token}});
@@ -367,9 +427,16 @@ async function thumbLoad(id) {
       const blob = await r.blob();
       if (cache) { try { await cache.put(thumbKey(v), new Response(blob, {headers: {'content-type': blob.type || 'image/jpeg'}})); } catch {} }
       thumbUrl[id] = URL.createObjectURL(blob);
-    } catch { thumbUrl[id] = big; }   // якщо запит із токеном заблоковано, пробуємо показати посилання напряму
+    } catch { if (await frameFallback(v, cache)) return; thumbUrl[id] = big; }
     thumbPaint(id);
-  } catch (e) { if (e.code !== 401) thumbUrl[id] = 'none'; }
+  } catch (e) { if (e.code !== 401) { if (!await frameFallback(v, cache)) thumbUrl[id] = 'none'; } }
+}
+async function frameFallback(v, cache) {
+  if (!swUsable()) { thumbUrl[v.id] = 'none'; return false; }
+  const blob = await frameThumb(v);
+  if (!blob) { thumbUrl[v.id] = 'none'; return false; }
+  if (cache) { try { await cache.put(thumbKey(v), new Response(blob, {headers: {'content-type': 'image/jpeg'}})); } catch {} }
+  thumbUrl[v.id] = URL.createObjectURL(blob); thumbPaint(v.id); return true;
 }
 function thumbScan() {
   if (!('IntersectionObserver' in window)) { document.querySelectorAll('[data-th]').forEach(p => thumbWant(p.dataset.th)); return; }
@@ -562,14 +629,15 @@ function drawModal() {
   let body;
   if (m.type === 'play') {
     const b = C.blob && C.blob.id === v.id ? C.blob : null;
-    const player = b && b.url ? `<video src="${b.url}" controls autoplay playsinline class="cf-vid"></video>`
+    const useStream = !m.drive && swUsable() && tokenValid();
+    const player = useStream && !(b && b.url) ? `<video src="${streamUrl(v)}" controls autoplay playsinline class="cf-vid"></video>` : b && b.url ? `<video src="${b.url}" controls autoplay playsinline class="cf-vid"></video>`
       : b && b.loading ? `<div class="cf-vload"><span class="cf-spin"></span><b>Завантажую відео…</b><span>${b.pct ? b.pct + '%' : ''}</span></div>`
       : `<iframe src="https://drive.google.com/file/d/${encodeURIComponent(v.id)}/preview" allow="autoplay; fullscreen" allowfullscreen title="${esc(title(v))}" class="cf-ifr"></iframe>`;
     body = `<div class="cf-stage ${vert ? 'v' : 'h'}">${player}</div>
-    <div class="cf-pact">${b && b.url ? '' : tokenValid() && (v.sizeBytes || 0) < 300 * 1048576 ? `<button class="btn gh sm" data-cfa="playHere" data-id="${esc(v.id)}">Не відтворюється? Відтворити через кабінет</button>` : ''}
+    <div class="cf-pact">${useStream ? `<button class="btn gh sm" data-cfa="playDrive" data-id="${esc(v.id)}">Плеєр Google Drive</button>` : m.drive && swUsable() && tokenValid() ? `<button class="btn gh sm" data-cfa="open" data-id="${esc(v.id)}">Плеєр кабінету</button>` : b && b.url ? '' : tokenValid() && (v.sizeBytes || 0) < 300 * 1048576 ? `<button class="btn gh sm" data-cfa="playHere" data-id="${esc(v.id)}">Не відтворюється? Відтворити через кабінет</button>` : ''}
     <a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Відкрити в Google Drive</a></div>
     ${b && b.err ? `<p class="cf-err">${esc(b.err)}</p>` : ''}
-    <p class="hint" style="margin:4px 0 0">Вбудований перегляд Drive працює, коли в браузері виконано вхід у Google. Якщо в Safari на iPhone видно лише сіре вікно — натисни «Відтворити через кабінет» або відкрий у Google Drive.</p>`;
+    <p class="hint" style="margin:4px 0 0">${useStream ? 'Відео грає напряму з твого Google Drive і вантажиться частинами — не потрібно чекати повного завантаження.' : 'Плеєр Drive працює, коли в браузері виконано вхід у Google. Якщо видно лише сіре вікно — відкрий у Google Drive.'}</p>`;
   } else {
     body = `<div class="cf-det"><div class="cf-th ${vert ? '' : 'wide'}">${thumbHtml(v)}</div><div class="cf-df">
     <label>Назва в кабінеті<input class="in" id="cf-d-t" value="${esc(v.customTitle || '')}" placeholder="${esc(title({originalFileName: v.originalFileName}))}"></label>
@@ -624,6 +692,7 @@ function setView() {
   <p class="hint">Вимкнення папки прибирає її лише з кабінету — на Google Drive вона лишається. Відео з неї не видаляються з відеотеки, а позначаються як «поза підключеними папками».</p></div>
   <div class="card"><div class="ch"><span class="eb"><i>(03)</i> Автосинхронізація</span></div>
   <div class="row" style="flex-wrap:wrap"><label class="cf-chk"><input type="checkbox" data-cfc="auto" ${s.autoSync !== false ? 'checked' : ''}> шукати нові відео, коли відкриваю Content Factory</label>
+  <label class="cf-chk"><input type="checkbox" data-cfc="hover" ${s.hoverPreview !== false ? 'checked' : ''}> показувати відео при наведенні на мініатюру</label>
   <label class="cf-chk">кожні <select data-cfc="autoMin">${[5,15,30,60].map(m => `<option value="${m}" ${(+(s.autoSyncMinutes || 15)) === m ? 'selected' : ''}>${m} хв</option>`).join('')}</select></label></div>
   <p class="hint">Без окремого сервера кабінет не стежить за Drive у фоні: нові відео зʼявляються, коли Content Factory відкритий.</p></div>
   ${s.clientId ? `<details class="cf-adv"><summary>Технічне: Client ID</summary><p class="hint">${esc(s.clientId)}</p><button class="btn gh sm" data-cfa="clientReset">Змінити Client ID</button></details>` : ''}`;
@@ -715,6 +784,7 @@ const ACT = {
   details: b => { C.menu = null; C.modal = {type: 'det', id: b.dataset.id}; drawModal(); M.render(); },
   modalClose: () => { C.modal = null; drawModal(); },
   playHere: b => playHere(b.dataset.id),
+  playDrive: b => { C.modal = {type: 'play', id: b.dataset.id, drive: true}; drawModal(); },
   fav: b => { const v = C.videos.get(b.dataset.id); C.menu = null; if (v) { userFields(v.id, {favorite: !v.favorite}); M.toast(v.favorite ? 'Прибрано з обраного' : 'Додано в обране'); } },
   arch: b => { const v = C.videos.get(b.dataset.id); C.menu = null; if (v) { userFields(v.id, {archived: !v.archived}); M.toast(v.archived ? 'Повернуто у відеотеку' : 'Сховано в архів кабінету. На Google Drive файл лишився'); if (C.modal) { C.modal = null; drawModal(); } } },
   detSave: b => { const id = b.dataset.id, g = x => document.getElementById(x);
@@ -743,6 +813,7 @@ document.addEventListener('change', e => {
   if (k === 'inc') userDoc().collection('cfFolders').doc(i.dataset.id).set({includeSubfolders: i.checked, updatedAt: now()}, {merge: true});
   if (k === 'auto') saveSettings({autoSync: i.checked});
   if (k === 'autoMin') saveSettings({autoSyncMinutes: +i.value});
+  if (k === 'hover') saveSettings({hoverPreview: i.checked});
   if (k === 'sort') { C.sort = i.value; M.render(); }
   if (k === 'folder') { C.f.folder = i.value; C.lim = 120; M.render(); }
   if (k === 'fl') { C.f[i.dataset.k] = i.value; C.lim = 120; M.render(); }
