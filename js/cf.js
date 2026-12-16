@@ -193,13 +193,13 @@ function frameThumb(v) {
       const vid = document.createElement('video');
       let fin = false; const end = blob => { if (fin) return; fin = true; clearTimeout(to); vid.removeAttribute('src'); vid.load(); frameBusy--; if (frameQ.length) frameQ.shift()(); ok(blob); };
       const to = setTimeout(() => end(null), 25000);
-      vid.muted = true; vid.playsInline = true; vid.preload = 'auto'; vid.crossOrigin = 'anonymous';
+      vid.muted = true; vid.playsInline = true; vid.preload = 'metadata'; vid.crossOrigin = 'anonymous';
       vid.onerror = () => end(null);
-      vid.onloadedmetadata = () => { vid.currentTime = Math.min(1.2, (vid.duration || 2) * 0.15); };
+      vid.onloadedmetadata = () => { vid.currentTime = Math.min(0.3, (vid.duration || 1) * 0.1); };   // кадр з самого початку — вантажиться найменше
       vid.onseeked = () => { try { const w = 360, h = Math.round(w * (vid.videoHeight || 640) / (vid.videoWidth || 360)), cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(vid, 0, 0, w, h); cv.toBlob(b => end(b), 'image/jpeg', 0.78); } catch { end(null); } };
       await swToken(); vid.src = streamUrl(v);
     };
-    if (frameBusy < 2) run(); else frameQ.push(run);
+    if (frameBusy < 1) run(); else frameQ.push(run);
   });
 }
 
