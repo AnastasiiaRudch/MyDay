@@ -32,7 +32,7 @@ const C = {
   q: '', lim: 120, qT: null,
   f: {prep: [], fav: false, av: 'all', ori: 'all', folder: '', dur: 'all', added: 'all', arch: false, col: '', cat: '', tag: ''},
   sort: 'new', menu: null, modal: null, blob: null, fOpen: false,
-  cols: new Map(), cats: new Map(), tags: new Map(),
+  cols: new Map(), cats: new Map(), tags: new Map(), plats: new Map(), accs: new Map(), acc: null,
   colSel: 'all', lm: null, sel: null, bm: null,
   autoT: null
 };
@@ -71,6 +71,8 @@ function ensureListen() {
     const map = k === 'col' ? C.cols : k === 'cat' ? C.cats : C.tags;
     C.unsub.push(ud.collection(coll).onSnapshot(s => { s.docChanges().forEach(ch => { if (ch.type === 'removed') map.delete(ch.doc.id); else map.set(ch.doc.id, {id: ch.doc.id, ...ch.doc.data()}); }); rerender(); }, () => {}));
   }
+  for (const [coll, map] of [['cfPlatforms', C.plats], ['cfAccounts', C.accs]])
+    C.unsub.push(ud.collection(coll).onSnapshot(s => { s.docChanges().forEach(ch => { if (ch.type === 'removed') map.delete(ch.doc.id); else map.set(ch.doc.id, {id: ch.doc.id, ...ch.doc.data()}); }); rerender(); if (C.acc) { keepAcc(); drawAcc(); } }, () => {}));
   C.unsub.push(ud.collection('cfSettings').doc('main').onSnapshot(s => { C.settings = s.exists ? s.data() : {}; C.loaded.s = true; rerender(); maybeAutoSync(); }, () => {}));
 }
 function stopListen() { C.unsub.forEach(f => { try { f(); } catch {} }); C.unsub = []; C.listening = false; C.videos.clear(); C.folders.clear(); C.cols.clear(); C.cats.clear(); C.tags.clear(); C.settings = {}; C.loaded = {v:false, f:false, s:false}; }
@@ -203,6 +205,8 @@ function frameThumb(v) {
   });
 }
 
+// ⚠️ НЕ ПРАЦЮЄ на реальних відео (16.12.2026: підготувалось лише перше прев'ю, решта ні). За замовчуванням вимкнено.
+// TODO: знайти робочий варіант миттєвого прев'ю при наведенні (див. README → «TODO»).
 // Короткі прев'ю для наведення: один раз записуємо перші ~3 с у маленький ролик (≈180 px)
 // і тримаємо в кеші браузера. Далі при наведенні він грає миттєво, без звернення до Drive.
 // Оригінали на Drive не змінюються й не копіюються туди; кеш живе лише в цьому браузері.
@@ -212,7 +216,7 @@ const prevKey = v => `prev/${v.id}?m=${encodeURIComponent(v.driveModifiedAt || v
 const canHover = () => !!(window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches);
 const recMime = () => { if (!window.MediaRecorder) return ''; for (const t of ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']) { try { if (MediaRecorder.isTypeSupported(t)) return t; } catch {} } return ''; };
 const prevOn = () => C.settings.hoverPreview !== false && canHover() && !!recMime() && !!(HTMLCanvasElement.prototype.captureStream);
-const prevAuto = () => prevOn() && C.settings.prevAuto !== false && !(navigator.connection && navigator.connection.saveData);
+const prevAuto = () => prevOn() && C.settings.prevAuto === true && !(navigator.connection && navigator.connection.saveData);
 async function prevGet(v) {
   if (prevUrl[v.id]) return prevUrl[v.id];
   try { const h = await (await caches.open(PCACHE)).match(prevKey(v)); if (h) return (prevUrl[v.id] = URL.createObjectURL(await h.blob())); } catch {}
@@ -321,7 +325,7 @@ document.addEventListener('pointerover', e => {
     // прев'ю ще немає: показуємо відео напряму з Drive і ставимо це відео першим у черзу на прев'ю
     if (hovId === id && th.isConnected) th.insertAdjacentHTML('beforeend', '<span class="cf-hovld" aria-hidden="true"></span>');
     await swToken(); hovShow(th, streamUrl(v), id);
-    prevWant(id, true);
+    if (prevAuto()) prevWant(id, true);
   }, 60);
 });
 document.addEventListener('pointerout', e => { if (!hovEl && !hovT) return; const th = e.target.closest && e.target.closest('.cf-th'); if (th && !th.contains(e.relatedTarget)) { hovStop(); prevPump(); } });
@@ -679,6 +683,71 @@ async function bmApply() {
   } catch { M.toast('Не вдалося зберегти — спробуй ще раз'); }
 }
 
+/* ---------- етап 4: соцмережі й акаунти ---------- */
+// Вбудовані платформи — константи (не в базі). Свої платформи — cfPlatforms/{id}, акаунти — cfAccounts/{id}.
+const PLATS = [
+  ['instagram', 'Instagram', '📸', '#E1306C'], ['youtube', 'YouTube', '▶️', '#FF0000'], ['tiktok', 'TikTok', '🎵', '#111111'],
+  ['telegram', 'Telegram', '✈️', '#229ED9'], ['facebook', 'Facebook', '📘', '#1877F2'], ['pinterest', 'Pinterest', '📌', '#E60023'], ['other', 'Інше', '🌐', '#6b6b6b']
+];
+const platList = () => [...PLATS.map(([id, name, icon, color]) => ({id, name, icon, color, builtin: true})),
+  ...[...C.plats.values()].sort((a, b) => String(a.name).localeCompare(b.name, 'uk'))];
+const platOf = id => platList().find(p => p.id === id) || {id, name: 'Невідома платформа', icon: '❔', color: '#999'};
+const accList = () => [...C.accs.values()].sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || String(a.name).localeCompare(b.name, 'uk'));
+async function saveDoc(coll, id, data) {
+  if (!id) { id = M.uid() + M.uid(); data.createdAt = now(); }
+  await userDoc().collection(coll).doc(id).set({...data, updatedAt: now()}, {merge: true});
+  return id;
+}
+function accCard() {
+  const accs = accList(), byP = platList().map(p => [p, accs.filter(a => a.platform === p.id)]).filter(([p, a]) => a.length);
+  const row = a => { const p = platOf(a.platform), col = a.color || p.color;
+    return `<li class="cf-acc ${a.active === false ? 'off' : ''}" style="--lc:${esc(col)}"><span class="cf-aic">${esc(a.icon || p.icon)}</span>
+    <div class="cf-ai"><b>${esc(a.name || a.handle || p.name)}</b><small>${a.handle ? esc(a.handle) : ''}${a.defaultTime ? ` · о ${esc(a.defaultTime)}` : ''}${a.active === false ? ' · вимкнено' : ''}</small></div>
+    <span class="sp"></span>${a.url ? `<a class="ic" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" aria-label="Відкрити профіль">↗</a>` : ''}
+    <button class="ic" data-cfa="acc" data-id="${esc(a.id)}" aria-label="Змінити акаунт «${esc(a.name || '')}»">✎</button></li>`; };
+  const customs = [...C.plats.values()];
+  return `<div class="card"><div class="ch"><span class="eb"><i>(04)</i> Соцмережі й акаунти</span><span class="sp"></span><button class="btn gh sm" data-cfa="plat">＋ Своя платформа</button><button class="btn sm" data-cfa="acc">＋ Акаунт</button></div>
+  ${byP.length ? byP.map(([p, a]) => `<div class="cf-pg"><div class="cf-ph2" style="--lc:${esc(p.color)}"><span>${esc(p.icon)}</span>${esc(p.name)}<em>${a.length}</em></div><ul class="list cf-al">${a.map(row).join('')}</ul></div>`).join('')
+    : '<p class="empty">Ще немає акаунтів. Додай свої сторінки в Instagram, YouTube, TikTok тощо — потім кожну публікацію в календарі можна буде привʼязати до потрібного акаунта.</p>'}
+  ${customs.length ? `<div class="cf-chips" style="margin-top:10px"><span class="hint" style="margin:0">Свої платформи:</span>${customs.map(p => `<button class="cf-chip" data-cfa="plat" data-id="${esc(p.id)}">${esc(p.icon || '🌐')} ${esc(p.name)} ✎</button>`).join('')}</div>` : ''}
+  <p class="hint">Кабінет нічого не публікує сам і не підключається до соцмереж — тут лише твій довідник: куди, о котрій і з якими хештегами планувати.</p></div>`;
+}
+function drawAcc() {
+  let el = document.getElementById('cfacc');
+  if (!C.acc) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'cfacc'; el.className = 'cf-modal'; el.setAttribute('role', 'dialog'); document.body.appendChild(el); }
+  const A = C.acc;
+  if (A.kind === 'plat') {
+    const x = A.id ? C.plats.get(A.id) || {} : {}; if (A.color === undefined) A.color = x.color || COLC[(C.plats.size + 7) % COLC.length];
+    const used = A.id ? accList().filter(a => a.platform === A.id).length : 0;
+    el.innerHTML = `<div class="cf-mbox cf-small"><div class="cf-mh"><b>${A.id ? 'Змінити платформу' : 'Своя платформа'}</b><span class="sp"></span><button class="ic" data-cfa="accClose" aria-label="Закрити">×</button></div><div class="cf-vbody cf-df">
+    <label>Назва<input class="in" id="cf-a-name" value="${esc(A._name ?? x.name ?? '')}" placeholder="Напр. Threads, VK Video, Likee"></label>
+    <label>Іконка (емодзі)<input class="in" id="cf-a-icon" value="${esc(A._icon ?? x.icon ?? '')}" placeholder="🧵" maxlength="4"></label>
+    ${palHtml(A.color)}
+    <div class="row"><button class="btn" data-cfa="platSave">Зберегти</button>${A.id ? `<span class="sp"></span>${used ? `<small class="hint" style="margin:0">Видалити не можна: є ${used} ${pl(used, ['акаунт','акаунти','акаунтів'])}</small>` : A.del ? '<button class="btn acc sm" data-cfa="platDel">Так, видалити</button>' : '<button class="btn gh sm" data-cfa="platDel">Видалити</button>'}` : ''}</div></div></div>`;
+    return;
+  }
+  const x = A.id ? C.accs.get(A.id) || {} : {};
+  if (A.platform === undefined) { A.platform = x.platform || 'instagram'; A.color = x.color || ''; A.active = x.active !== false; }
+  const p = platOf(A.platform), v = (k, d = '') => esc(A['_' + k] ?? x[k] ?? d);
+  el.innerHTML = `<div class="cf-mbox"><div class="cf-mh"><b>${A.id ? 'Змінити акаунт' : 'Новий акаунт'}</b><span class="sp"></span><button class="ic" data-cfa="accClose" aria-label="Закрити">×</button></div><div class="cf-vbody cf-df">
+  <div><span class="cf-lab">Платформа</span><div class="cf-chips">${platList().map(q => `<button class="cf-chip ${A.platform === q.id ? 'on' : ''}" data-cfa="accPlat" data-v="${esc(q.id)}">${esc(q.icon)} ${esc(q.name)}</button>`).join('')}</div></div>
+  <div class="g2"><label>Назва (для себе)<input class="in" id="cf-a-name" value="${v('name')}" placeholder="Напр. Pie my Dog — основний"></label>
+  <label>Нік / канал<input class="in" id="cf-a-handle" value="${v('handle')}" placeholder="@piemydog"></label></div>
+  <label>Посилання на профіль<input class="in" id="cf-a-url" value="${v('url')}" placeholder="https://instagram.com/…" inputmode="url"></label>
+  <div class="g2"><label>Час публікації за замовчуванням<input class="in" type="time" id="cf-a-time" value="${v('defaultTime')}"></label>
+  <label>Іконка (емодзі)<input class="in" id="cf-a-icon" value="${v('icon')}" placeholder="${esc(p.icon)}" maxlength="4"></label></div>
+  ${palHtml(A.color || p.color)}
+  <label>Хештеги за замовчуванням<textarea id="cf-a-tags" rows="2" placeholder="#aicartoon #reels #animation">${v('defaultHashtags')}</textarea></label>
+  <label>Шаблон підпису<textarea id="cf-a-cap" rows="4" placeholder="{назва}&#10;&#10;{хештеги}">${v('captionTemplate')}</textarea></label>
+  <p class="hint" style="margin:-4px 0 0">У шаблоні можна писати <b>{назва}</b> і <b>{хештеги}</b> — під час планування вони підставляться самі.</p>
+  <label class="cf-chk"><input type="checkbox" id="cf-a-act" ${A.active ? 'checked' : ''}> активний (показувати під час планування)</label>
+  <div class="row"><button class="btn" data-cfa="accSave">Зберегти</button>${A.id ? `<span class="sp"></span>${A.del ? '<button class="btn acc sm" data-cfa="accDel">Так, видалити</button>' : '<button class="btn gh sm" data-cfa="accDel">Видалити</button>'}` : ''}</div>
+  ${A.id && A.del ? '<p class="hint">Якщо акаунт просто більше не використовуєш — краще зняти «активний»: тоді він зникне з планування, але лишиться в історії публікацій.</p>' : ''}</div></div>`;
+}
+const palHtml = cur => `<div><span class="cf-lab">Колір</span><div class="cf-pal">${COLC.map(cc => `<button class="${cur === cc ? 'on' : ''}" style="background:${cc}" data-cfa="accColor" data-v="${cc}" aria-label="Колір ${cc}"></button>`).join('')}<input type="color" data-cfc="accColor" value="${esc(cur || '#6b6b6b')}" aria-label="Свій колір"></div></div>`;
+const keepAcc = () => { if (!C.acc) return; ['name','handle','url','time','icon','tags','cap'].forEach(k => { const el = document.getElementById('cf-a-' + k); if (el) C.acc['_' + ({time: 'defaultTime', tags: 'defaultHashtags', cap: 'captionTemplate'}[k] || k)] = el.value; }); const a = document.getElementById('cf-a-act'); if (a) C.acc.active = a.checked; };
+
 /* ---------- колекції, категорії, теги ---------- */
 async function saveLabel(kind, id, data) {
   const coll = userDoc().collection(LBL[kind][0]);
@@ -804,9 +873,10 @@ function setView() {
   <div class="card"><div class="ch"><span class="eb"><i>(03)</i> Автосинхронізація</span></div>
   <div class="row" style="flex-wrap:wrap"><label class="cf-chk"><input type="checkbox" data-cfc="auto" ${s.autoSync !== false ? 'checked' : ''}> шукати нові відео, коли відкриваю Content Factory</label>
   <label class="cf-chk"><input type="checkbox" data-cfc="hover" ${s.hoverPreview !== false ? 'checked' : ''}> показувати відео при наведенні на мініатюру</label>
-  <label class="cf-chk"><input type="checkbox" data-cfc="prevAuto" ${s.prevAuto !== false ? 'checked' : ''}> готувати прев'ю заздалегідь (щоб при наведенні грало одразу)</label>
-  <label class="cf-chk">кожні <select data-cfc="autoMin">${[5,15,30,60].map(m => `<option value="${m}" ${(+(s.autoSyncMinutes || 15)) === m ? 'selected' : ''}>${m} хв</option>`).join('')}</select></label></div>
-  <p class="hint">Без окремого сервера кабінет не стежить за Drive у фоні: нові відео зʼявляються, коли Content Factory відкритий.</p><p class="hint">Прев'ю — це перші 3 секунди кожного відео у зменшеному вигляді. Кабінет готує їх по одному, коли відкрита відеотека, і зберігає лише в цьому браузері. Один раз на кожне відео завантажується його початок (зазвичай 10–30 МБ), далі наведення працює миттєво й без інтернет-трафіку. На Drive нічого не змінюється.</p></div>
+  <label class="cf-chk">кожні <select data-cfc="autoMin">${[5,15,30,60].map(m => `<option value="${m}" ${(+(s.autoSyncMinutes || 15)) === m ? 'selected' : ''}>${m} хв</option>`).join('')}</select></label>
+  <label class="cf-chk"><input type="checkbox" data-cfc="prevAuto" ${s.prevAuto === true ? 'checked' : ''}> готувати прев'ю заздалегідь <b>(експериментально, поки не працює)</b></label></div>
+  <p class="hint">Без окремого сервера кабінет не стежить за Drive у фоні: нові відео зʼявляються, коли Content Factory відкритий.</p><p class="hint">⚠️ Готові прев\'ю поки не працюють як слід: на реальних відео підготувалось лише перше, тому їх вимкнено. Буде перероблено. Прев'ю — це перші 3 секунди кожного відео у зменшеному вигляді. Кабінет готує їх по одному, коли відкрита відеотека, і зберігає лише в цьому браузері. Один раз на кожне відео завантажується його початок (зазвичай 10–30 МБ), далі наведення працює миттєво й без інтернет-трафіку. На Drive нічого не змінюється.</p></div>
+  ${accCard()}
   ${s.clientId ? `<details class="cf-adv"><summary>Технічне: Client ID</summary><p class="hint">${esc(s.clientId)}</p><button class="btn gh sm" data-cfa="clientReset">Змінити Client ID</button></details>` : ''}`;
 }
 function clientIdForm() {
@@ -868,6 +938,22 @@ const ACT = {
   bmClose: () => { C.bm = null; drawBm(); },
   bmApply: () => bmApply(),
   bmNew: async b => { const kk = b.dataset.kk, inp = document.getElementById('cf-bm-new'), n = inp.value.trim(); if (!n) return; const id = await saveLabel(kk, null, {name: n, color: COLC[(kk === 'col' ? C.cols.size : kk === 'cat' ? C.cats.size : C.tags.size) % COLC.length], ...(kk === 'col' ? {icon: '', description: '', parentCollectionId: null} : {})}); C.bm.v = id; setTimeout(drawBm, 60); },
+  acc: b => { C.acc = {kind: 'acc', id: b.dataset.id || null}; drawAcc(); setTimeout(() => document.getElementById('cf-a-name')?.focus(), 30); },
+  plat: b => { C.acc = {kind: 'plat', id: b.dataset.id || null}; drawAcc(); setTimeout(() => document.getElementById('cf-a-name')?.focus(), 30); },
+  accClose: () => { C.acc = null; drawAcc(); },
+  accPlat: b => { keepAcc(); C.acc.platform = b.dataset.v; drawAcc(); },
+  accColor: b => { keepAcc(); C.acc.color = b.dataset.v; drawAcc(); },
+  accSave: async () => { keepAcc(); const A = C.acc, name = (A._name || '').trim(), handle = (A._handle || '').trim(), url = (A._url || '').trim();
+    if (!name && !handle) return M.toast('Вкажи назву або нік');
+    if (url && !/^https?:\/\//i.test(url)) return M.toast('Посилання має починатися з https://');
+    const data = {platform: A.platform, name, handle, url, defaultTime: A._defaultTime || '', icon: (A._icon || '').trim(), color: A.color || '', defaultHashtags: (A._defaultHashtags || '').trim(), captionTemplate: A._captionTemplate || '', active: A.active !== false};
+    if (!A.id) data.sortOrder = Math.max(0, ...accList().map(a => a.sortOrder || 0)) + 1;
+    try { await saveDoc('cfAccounts', A.id, data); C.acc = null; drawAcc(); M.toast('Акаунт збережено'); M.render(); } catch { M.toast('Не вдалося зберегти'); } },
+  accDel: async () => { const A = C.acc; if (!A.del) { keepAcc(); A.del = true; return drawAcc(); } try { await userDoc().collection('cfAccounts').doc(A.id).delete(); C.acc = null; drawAcc(); M.toast('Акаунт видалено'); M.render(); } catch { M.toast('Не вдалося видалити'); } },
+  platSave: async () => { keepAcc(); const A = C.acc, name = (A._name || '').trim(); if (!name) return M.toast('Потрібна назва');
+    if (platList().some(p => p.id !== A.id && p.name.toLowerCase() === name.toLowerCase())) return M.toast('Така платформа вже є');
+    try { await saveDoc('cfPlatforms', A.id, {name, icon: (A._icon || '').trim() || '🌐', color: A.color}); C.acc = null; drawAcc(); M.toast('Платформу збережено'); M.render(); } catch { M.toast('Не вдалося зберегти'); } },
+  platDel: async () => { const A = C.acc; if (accList().some(a => a.platform === A.id)) return; if (!A.del) { keepAcc(); A.del = true; return drawAcc(); } try { await userDoc().collection('cfPlatforms').doc(A.id).delete(); C.acc = null; drawAcc(); M.render(); } catch { M.toast('Не вдалося видалити'); } },
   lm: b => { C.lm = {kind: b.dataset.k, id: b.dataset.id || null}; drawLm(); setTimeout(() => document.getElementById('cf-lm-n')?.focus(), 30); },
   lmClose: () => { C.lm = null; drawLm(); },
   lmColor: b => { C.lm.color = b.dataset.v; keepLm(); drawLm(); },
@@ -916,6 +1002,7 @@ document.addEventListener('click', e => {
   else if (e.target.id === 'cfmodal') { C.modal = null; drawModal(); }
   else if (e.target.id === 'cfbm') { C.bm = null; drawBm(); }
   else if (e.target.id === 'cflm') { C.lm = null; drawLm(); }
+  else if (e.target.id === 'cfacc') { C.acc = null; drawAcc(); }
   if (C.menu && !(e.target.closest && e.target.closest('.cf-menu,[data-cfa=menu]'))) { C.menu = null; M.render(); }
 });
 document.addEventListener('change', e => {
@@ -932,6 +1019,7 @@ document.addEventListener('change', e => {
   if (k === 'fl') { C.f[i.dataset.k] = i.value; C.lim = 120; M.render(); }
   if (k === 'lmParent' && C.lm) C.lm.parent = i.value;
   if (k === 'lmColor' && C.lm) { C.lm.color = i.value; keepLm(); drawLm(); }
+  if (k === 'accColor' && C.acc) { keepAcc(); C.acc.color = i.value; drawAcc(); }
 });
 document.addEventListener('input', e => {
   const i = e.target; if (!i.dataset || i.dataset.cfi !== 'q') return;
@@ -940,7 +1028,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.cfe === 'qadd') { quickAdd(e.target); return; }
   if (e.key === 'Enter' && e.target.id === 'cf-bm-new') { ACT.bmNew({dataset: {kk: e.target.dataset.kk}}); return; }
-  if (e.key !== 'Escape') return; if (C.lm) { C.lm = null; drawLm(); } else if (C.bm) { C.bm = null; drawBm(); } else if (C.modal) { C.modal = null; drawModal(); } else if (C.browse) { C.browse = null; drawBrowse(); } else if (C.menu) { C.menu = null; M.render(); } });
+  if (e.key !== 'Escape') return; if (C.acc) { C.acc = null; drawAcc(); } else if (C.lm) { C.lm = null; drawLm(); } else if (C.bm) { C.bm = null; drawBm(); } else if (C.modal) { C.modal = null; drawModal(); } else if (C.browse) { C.browse = null; drawBrowse(); } else if (C.menu) { C.menu = null; M.render(); } });
 // повернення на вкладку — тихо перевірити нові відео, якщо дані застаріли
 document.addEventListener('visibilitychange', () => { if (!document.hidden && M.isBlogCF()) { maybeAutoSync(); prevPump(); } });
 setInterval(() => { if (M.isBlogCF()) maybeAutoSync(); }, 60000);

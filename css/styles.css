@@ -948,3 +948,16 @@ div.cf-si{cursor:default}
 .cf-hov.on{opacity:1}
 .cf-hovld{position:absolute;right:10px;top:10px;width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.55);border-top-color:#fff;animation:cfspin .8s linear infinite;z-index:3;pointer-events:none}
 @keyframes cfspin{to{transform:rotate(360deg)}}
+/* CF: соцмережі й акаунти */
+.cf-pg{margin-top:12px}
+.cf-ph2{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;padding:4px 2px 6px;border-bottom:2px solid var(--lc)}
+.cf-ph2 em{font-style:normal;font-size:12px;color:var(--mut);font-weight:600;margin-left:auto}
+.cf-al{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+.cf-acc{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:var(--soft);border-left:4px solid var(--lc)}
+.cf-acc.off{opacity:.55}
+.cf-aic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--lc) 18%,var(--card));font-size:17px;flex:none}
+.cf-ai{display:flex;flex-direction:column;min-width:0}
+.cf-ai b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cf-ai small{color:var(--mut);font-size:12px}
+.cf-acc a.ic{text-decoration:none}
+.cf-mbox .cf-chip:not(.on){background:var(--soft)}
