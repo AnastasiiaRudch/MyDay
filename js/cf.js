@@ -174,6 +174,13 @@ function swInit() {
   SWR = 'pending';
   navigator.serviceWorker.register('cf-sw.js', {scope: './'}).then(r => { SWR = r; navigator.serviceWorker.addEventListener('controllerchange', () => swToken()); swToken(); }).catch(() => { SWR = null; });
 }
+// service worker просить ключ, коли його перезапустив браузер
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => {
+  if (!e.data || !e.data.cfNeedToken || !e.ports || !e.ports[0]) return;
+  const port = e.ports[0], t0 = Date.now();
+  if (!tokenValid()) silentRefresh();
+  (function wait() { if (tokenValid() || Date.now() - t0 > 8000) port.postMessage({cfToken: tokenValid() ? C.token : null}); else setTimeout(wait, 250); })();
+});
 function swToken() {
   return new Promise(ok => {
     const ctl = navigator.serviceWorker && navigator.serviceWorker.controller;
@@ -877,7 +884,7 @@ function fcEvents() {
 function evHtml(ev, vt) {
   const p = C.pubs.get(ev.id); if (!p) return esc(ev.title);
   const a = pubAcc(p), pf = platOf(p.platform || 'other'), v = C.videos.get(p.videoId);
-  const tg = vt.startsWith('timeGrid'), big = C.calMode === 'exp' || (C.calThumbs && vt !== 'listMonth' && (vt !== 'timeGridWeek' || C.calFull)), st = p.status || 'SCHEDULED';
+  const tg = vt.startsWith('timeGrid'), big = C.calMode === 'exp' || (C.calThumbs && vt !== 'listMonth' && true), st = p.status || 'SCHEDULED';
   const th = big && p.videoId ? `<span class="cf-evth">${v ? thumbHtml(v) : '<span class="cf-ph">🎬</span>'}</span>` : '';
   const who = `${esc(a ? a.icon || platOf(a.platform).icon : pf.icon)} ${esc(a ? a.name || a.handle : pf.name)}`;
   return `<span class="cf-evb ${big ? 'big' : ''} ${tg ? 'tg' : ''}" title="${esc(pubTitle(p))}">${th}<span class="cf-evx"><b>${st === 'PUBLISHED' ? '✓ ' : st === 'DRAFT' ? '✎ ' : ''}${p.time ? `<time>${esc(M.fmtT(p.time))}</time> ` : ''}${esc(shortT(pubTitle(p)))}</b>${big || tg || vt === 'listMonth' ? `<small>${who}${st !== 'SCHEDULED' ? ' · ' + PSTAT[st][0].toLowerCase() : ''}</small>` : ''}</span><button class="cf-evdel" data-cfa="pubX" data-id="${esc(p.id)}" aria-label="Прибрати з календаря" title="Прибрати з календаря">×</button></span>`;
@@ -1065,7 +1072,7 @@ function drawModal() {
   if (m.type === 'play') {
     const b = C.blob && C.blob.id === v.id ? C.blob : null;
     const useStream = !m.drive && swUsable() && tokenValid();
-    const player = useStream && !(b && b.url) ? `<video src="${streamUrl(v)}" controls autoplay playsinline class="cf-vid"></video>` : b && b.url ? `<video src="${b.url}" controls autoplay playsinline class="cf-vid"></video>`
+    const player = useStream && !(b && b.url) ? `<video data-src="${streamUrl(v)}" controls autoplay playsinline class="cf-vid"></video>` : b && b.url ? `<video src="${b.url}" controls autoplay playsinline class="cf-vid"></video>`
       : b && b.loading ? `<div class="cf-vload"><span class="cf-spin"></span><b>Завантажую відео…</b><span>${b.pct ? b.pct + '%' : ''}</span></div>`
       : `<iframe src="https://drive.google.com/file/d/${encodeURIComponent(v.id)}/preview" allow="autoplay; fullscreen" allowfullscreen title="${esc(title(v))}" class="cf-ifr"></iframe>`;
     body = `<div class="cf-stage ${vert ? 'v' : 'h'}">${player}</div>
@@ -1088,6 +1095,7 @@ function drawModal() {
     <a href="${driveUrl(v.id)}" target="_blank" rel="noopener" class="cf-link">↗ Відкрити в Google Drive</a></div></div>`;
   }
   el.innerHTML = `<div class="cf-mbox cf-vbox"><div class="cf-mh"><b>${esc(title(v))}</b><span class="sp"></span><button class="ic" data-cfa="modalClose" aria-label="Закрити">×</button></div>${nav}<div class="cf-vbody">${body}</div></div>`;
+  const sv = el.querySelector('video[data-src]'); if (sv) swToken().then(() => { if (sv.isConnected) { sv.src = sv.dataset.src; sv.play().catch(() => {}); } });
 }
 function freeBlob() { if (C.blob && C.blob.url) URL.revokeObjectURL(C.blob.url); if (C.blob && C.blob.ctrl) C.blob.ctrl.abort(); C.blob = null; }
 async function playHere(id) {

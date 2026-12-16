@@ -17,11 +17,24 @@ self.addEventListener('fetch', e => {
   if (u.origin !== self.location.origin) return;
   const m = u.pathname.match(/\/__cf\/video\/([A-Za-z0-9_-]+)$/);
   if (!m) return;
-  e.respondWith(stream(m[1], +u.searchParams.get('s') || 0, e.request));
+  e.respondWith(stream(m[1], +u.searchParams.get('s') || 0, e.request, e.clientId));
 });
 
-async function stream(id, size, req) {
-  if (!TOKEN) return new Response('', {status: 401});
+// Браузер вимикає «сплячий» service worker і памʼять із ключем зникає — тоді просимо ключ у відкритої сторінки
+async function getToken(clientId) {
+  if (TOKEN) return TOKEN;
+  let c = clientId ? await self.clients.get(clientId) : null;
+  if (!c) c = (await self.clients.matchAll({type: 'window'}))[0];
+  if (!c) return null;
+  return new Promise(ok => {
+    const ch = new MessageChannel(), t = setTimeout(() => ok(null), 9000);
+    ch.port1.onmessage = e => { clearTimeout(t); TOKEN = (e.data && e.data.cfToken) || null; ok(TOKEN); };
+    c.postMessage({cfNeedToken: true}, [ch.port2]);
+  });
+}
+
+async function stream(id, size, req, clientId) {
+  if (!(await getToken(clientId))) return new Response('', {status: 401});
   const h = {Authorization: 'Bearer ' + TOKEN};
   const range = req.headers.get('range');
   let start = 0, end = null;
@@ -36,8 +49,13 @@ async function stream(id, size, req) {
     }
   }
   let r;
-  try { r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`, {headers: h}); }
+  const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`;
+  try { r = await fetch(url, {headers: h}); }
   catch { return new Response('', {status: 502}); }
+  if (r.status === 401) {   // ключ застарів — беремо свіжий і пробуємо ще раз
+    TOKEN = null;
+    if (await getToken(clientId)) { h.Authorization = 'Bearer ' + TOKEN; try { r = await fetch(url, {headers: h}); } catch { return new Response('', {status: 502}); } }
+  }
   if (!r.ok) return new Response('', {status: r.status});
   const hd = new Headers({'Content-Type': r.headers.get('content-type') || 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store'});
   const len = r.headers.get('content-length');
