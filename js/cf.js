@@ -11,7 +11,8 @@ const SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 const GIS_SRC = 'https://accounts.google.com/gsi/client';
 const API = 'https://www.googleapis.com/drive/v3/';
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
-const VIDEO_FIELDS = 'id,name,mimeType,size,createdTime,modifiedTime,thumbnailLink,webViewLink,parents,videoMediaMetadata,md5Checksum,trashed';
+const VIDEO_FIELDS = 'id,name,mimeType,size,createdTime,modifiedTime,thumbnailLink,webViewLink,parents,videoMediaMetadata,md5Checksum,trashed,shortcutDetails';
+const SHORTCUT = 'application/vnd.google-apps.shortcut';
 // поля, які належать Google Drive; синхронізація змінює тільки їх
 const DRIVE_KEYS = ['originalFileName','mimeType','sizeBytes','durationMs','width','height','driveFolderId','driveFolderName','rootFolderIds','md5Checksum','driveCreatedAt','driveModifiedAt','availabilityStatus'];
 const AV = {AVAILABLE:'доступне', OUTSIDE_CONNECTED_FOLDERS:'поза підключеними папками', TRASHED:'у кошику Drive', ACCESS_DENIED:'немає доступу', UNAVAILABLE:'недоступне', UNKNOWN:'невідомо'};
@@ -173,8 +174,15 @@ async function syncAll(manual) {
         if (visited.has(id + '|' + rid)) continue;
         visited.add(id + '|' + rid);
         C.sync.folders++; C.sync.msg = `Папка «${name}»…`; rerender();
-        const kids = await listAll(`'${qid(id)}' in parents and trashed=false and (mimeType contains 'video/' or mimeType='${FOLDER_MIME}')`, VIDEO_FIELDS);
+        const kids = await listAll(`'${qid(id)}' in parents and trashed=false and (mimeType contains 'video/' or mimeType='${FOLDER_MIME}' or mimeType='${SHORTCUT}')`, VIDEO_FIELDS);
+        const viaShortcut = [];
         for (const k of kids) {
+          if (k.mimeType === SHORTCUT) {   // ярлик: папка → обходимо (з захистом від циклів), відео → беремо оригінал
+            const sd = k.shortcutDetails || {};
+            if (sd.targetMimeType === FOLDER_MIME && f.includeSubfolders !== false) queue.push([sd.targetId, k.name]);
+            else if (String(sd.targetMimeType || '').startsWith('video/') && sd.targetId) viaShortcut.push(sd.targetId);
+            continue;
+          }
           if (k.mimeType === FOLDER_MIME) { if (f.includeSubfolders !== false) queue.push([k.id, k.name]); continue; }
           const prev = seen.get(k.id);
           if (prev) { prev.roots.add(rid); continue; }
@@ -182,8 +190,16 @@ async function syncAll(manual) {
           perRoot[rid]++;
           if (k.thumbnailLink) C.thumbs[k.id] = k.thumbnailLink;
         }
+        for (const tid of viaShortcut) {
+          if (seen.has(tid)) { seen.get(tid).roots.add(rid); continue; }
+          try { const t = await api('files/' + encodeURIComponent(tid), {fields: VIDEO_FIELDS, supportsAllDrives: 'true'}); if (!t.trashed) { seen.set(t.id, {file: t, folderId: id, folderName: name, roots: new Set([rid])}); perRoot[rid]++; if (t.thumbnailLink) C.thumbs[t.id] = t.thumbnailLink; } } catch {}
+        }
       }
-      await ud.collection('cfFolders').doc(f.id).set({syncStatus: 'OK', lastSuccessfulSyncAt: now(), videoCount: perRoot[rid], updatedAt: now()}, {merge: true});
+      let diag = null;
+      if (!perRoot[rid]) {   // нічого не знайшли — подивимось, що взагалі лежить у папці, щоб пояснити чому
+        try { const any = await api('files', {q: `'${qid(rid)}' in parents and trashed=false`, fields: 'files(mimeType)', pageSize: '200', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true'}); const t = {}; (any.files || []).forEach(x => { const k = x.mimeType === FOLDER_MIME ? 'папки' : x.mimeType === SHORTCUT ? 'ярлики' : (x.mimeType.split('/')[0] === 'image' ? 'фото' : x.mimeType.split('/').pop()); t[k] = (t[k] || 0) + 1; }); diag = {total: (any.files || []).length, types: t}; } catch {}
+      }
+      await ud.collection('cfFolders').doc(f.id).set({syncStatus: 'OK', lastSuccessfulSyncAt: now(), videoCount: perRoot[rid], foldersScanned: [...visited].filter(x => x.endsWith('|' + rid)).length, diag, updatedAt: now()}, {merge: true});
     } catch (e) {
       complete = false;
       if (e.code === 401) { C.sync = {...C.sync, running: false, err: 'Доступ до Google Drive завершився — натисни «Підключити знову»'}; rerender(); return; }
@@ -350,7 +366,8 @@ function clientIdForm() {
 function folderRow(f) {
   const st = {OK: 'синхронізовано', IDLE: 'очікує', ERROR: 'помилка', ACCESS_DENIED: 'немає доступу', TRASHED: 'у кошику Drive'}[f.syncStatus] || '—';
   return `<li class="trow cf-frow ${f.active === false ? 'off' : ''}"><span class="cf-fic">📁</span><div class="tt"><span>${esc(f.name)}</span><small>${esc(f.path || '')}</small>
-  <small>${f.active === false ? 'вимкнена' : st} · ${f.videoCount || 0} відео · ${fmtWhen(f.lastSuccessfulSyncAt)}</small></div>
+  <small>${f.active === false ? 'вимкнена' : st} · ${f.videoCount || 0} відео${f.foldersScanned ? ` · переглянуто папок: ${f.foldersScanned}` : ''} · ${fmtWhen(f.lastSuccessfulSyncAt)}</small>
+  ${f.syncStatus === 'OK' && !f.videoCount && f.diag ? `<small class="cf-diag">Відео не знайдено. ${f.diag.total ? 'У папці: ' + Object.entries(f.diag.types).map(([k, n]) => `${k} — ${n}`).join(', ') + '.' : 'Папка порожня.'} ${f.includeSubfolders === false && f.diag.types && f.diag.types['папки'] ? 'Увімкни «вкладені», щоб шукати в підпапках.' : ''}</small>` : ''}</div>
   <label class="cf-chk" title="Шукати відео й у вкладених папках"><input type="checkbox" data-cfc="inc" data-id="${esc(f.id)}" ${f.includeSubfolders !== false ? 'checked' : ''}> вкладені</label>
   <a class="ic" href="${folderUrl(f.googleDriveFolderId || f.id)}" target="_blank" rel="noopener" title="Відкрити в Google Drive" aria-label="Відкрити в Google Drive">↗</a>
   <button class="btn gh sm" data-cfa="toggleFolder" data-id="${esc(f.id)}">${f.active === false ? 'Увімкнути' : 'Вимкнути'}</button></li>`;

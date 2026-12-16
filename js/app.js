@@ -1056,6 +1056,7 @@ function catCard(){const C=S.set.cats||[],used=id=>S.day.routines.filter(r=>r.ca
 const editPal=()=>{const p=palOf(SEL||S.set.active);return p.builtin?null:p};
 function afterPal(p,full=true){save('set');if(p.id===S.set.active)applyTheme();if(full)render()}
 
+const stkR=()=>route()==='blog'&&BV==='cf'?'blog-cf':route();
 /* ---------- стікери ---------- */
 const STK_CDN='https://cdn.jsdelivr.net/npm/@lobehub/fluent-emoji-3d@1.1.0/assets/';
 const STK_THEMES=[['🎄','christmas','christmas,santa,snowman,wrapped gift,bell celebration,candle,deer,snowflake,cookie,mitten,sled,christmas tree,firework,sparkles,ribbon,gingerbread,star'],['❄️','зима','snowflake,snowman,cold face,mitten,scarf,ice skate,skis,snow,sled,penguin,polar bear'],['🌸','квіти','flower,blossom,rose,tulip,hibiscus,sunflower,bouquet,lotus,hyacinth,seedling,herb,four leaf clover,leaf'],['☕','кава','coffee,hot beverage,teacup,croissant,shortcake,cookie,doughnut,bagel,waffle,mate,teapot'],['🔮','магія','crystal ball,magic wand,sparkles,crescent moon,candle,hamsa,nazar,mage,fairy,joker,flower playing cards,game die,star'],['🌙','місяць','moon,crescent,star,night,comet,milky way,ringed planet'],['🐱','кіт','cat,kitten,tiger face,lion face,paw prints'],['❤️','серце','heart,love letter,kiss,rose,ribbon,couple'],['📚','книга','book,books,notebook,ledger,scroll,pencil,graduation,bookmark,glasses'],['🎨','мистецтво','artist palette,paintbrush,crayon,framed picture,performing arts,art'],['🍓','фрукти','strawberry,red apple,green apple,cherries,peach,lemon,grapes,watermelon,banana,pear,kiwi,blueberries,mango,pineapple,tangerine'],['✨','зірка','star,sparkles,glowing star,dizzy,shooting star,comet'],['🧶','рукоділля','yarn,thread,knot,sewing needle,scissors,safety pin,coat,mitten'],['🎹','музика','musical,piano,guitar,violin,microphone,headphone,trumpet,saxophone,drum,banjo,accordion'],['🏃','спорт','running,soccer,basketball,tennis,yoga,lotus position,weight lifting,medal,trophy,bicycle,swimming,volleyball'],['🍰','десерт','birthday cake,shortcake,cupcake,pie,candy,lollipop,chocolate,ice cream,doughnut,cookie,custard,honey pot,shaved ice']];
@@ -1068,10 +1069,10 @@ async function stkSearch(q){const idx=await stkIndex();q=norm(q).trim();const th
  else if(q){const ts=q.split(/\s+/);r=idx.filter(([,k])=>ts.every(t=>k.includes(t)));if(!r.length)r=idx.filter(([,k])=>ts.some(t=>t.length>2&&k.includes(t)))}
  if(!q)r=shuf(idx);else if(th)r=shuf(r);STK.res=q?r:r.slice(0,200);STK.i=0;STK.q=q;stkPanel()}
 function stkLayer(){let L=document.getElementById('stkl');const app=document.querySelector('.app');if(!app)return;if(!L){L=document.createElement('div');L.id='stkl';app.appendChild(L)}
- const r=route(),d=stkDev(),items=S.stk.hide?[]:S.stk.items.filter(x=>x.r===r&&x.dev===d);
+ const r=stkR(),d=stkDev(),items=S.stk.hide?[]:S.stk.items.filter(x=>x.r===r&&x.dev===d);
  L.innerHTML=items.map(x=>`<div class="stkr ${STK.sel===x.id?'sel':''}" data-sid="${x.id}" style="left:${x.x}px;top:${x.y}px;width:${x.w}px;transform:rotate(${x.rot||0}deg)"><img src="${esc(stkSrc(x.src))}" alt="" draggable="false">${STK.sel===x.id?`<button class="sh del" data-sh="del" aria-label="Видалити стікер">×</button><button class="sh rot" data-sh="rot" aria-label="Повернути">⟳</button><button class="sh siz" data-sh="siz" aria-label="Змінити розмір">⤡</button><button class="sh up" data-sh="up" aria-label="Наперед">⇡</button>`:''}</div>`).join('')}
 function stkPanel(){let P=document.getElementById('stkp');if(!STK.open){if(P)P.remove();return}if(!P){P=document.createElement('div');P.id='stkp';document.body.appendChild(P)}
- const cur=STK.res[STK.i],n=S.stk.items.filter(x=>x.r===route()&&x.dev===stkDev()).length,inClaude=!!window.claude;
+ const cur=STK.res[STK.i],n=S.stk.items.filter(x=>x.r===stkR()&&x.dev===stkDev()).length,inClaude=!!window.claude;
  P.innerHTML=`<div class="stkh"><b class="serif" style="font-size:24px">Стікери</b><span class="sp"></span><button class="ic" data-a="stkClose" aria-label="Закрити">×</button></div>
  <div class="seg" style="margin-bottom:12px"><button class="${STK.tab==='find'?'on':''}" data-a="stkTab" data-k="find">Пошук</button><button class="${STK.tab==='own'?'on':''}" data-a="stkTab" data-k="own">Своя картинка</button></div>
  ${STK.tab==='find'?`<div class="row"><input class="in" id="stkq" value="${esc(STK.q)}" placeholder="Тема: christmas, квіти, кава…" data-enter="stkGo"><button class="btn sm" data-a="stkGo">Шукати</button></div>
@@ -1104,7 +1105,7 @@ async function stkFinish(blob,outline){const img=await createImageBitmap(blob);l
  ox.drawImage(c,a,b,W,H,R+2,R+2,W*sc,H*sc);
  let url=o.toDataURL('image/webp',.82);if(!url.startsWith('data:image/webp'))url=o.toDataURL('image/png');return url}
 function stkPut(src){const app=document.querySelector('.app').getBoundingClientRect(),w=stkDev()==='m'?110:150,id=uid();
- S.stk.items.push({id,r:route(),dev:stkDev(),src,x:Math.round(innerWidth/2-app.left-w/2+(Math.random()*60-30)),y:Math.round(innerHeight/2-app.top-w/2+(Math.random()*60-30)),w,rot:Math.round(Math.random()*16-8)});
+ S.stk.items.push({id,r:stkR(),dev:stkDev(),src,x:Math.round(innerWidth/2-app.left-w/2+(Math.random()*60-30)),y:Math.round(innerHeight/2-app.top-w/2+(Math.random()*60-30)),w,rot:Math.round(Math.random()*16-8)});
  S.stk.hide=false;STK.sel=id;save('stk');stkLayer();if(stkDev()==='m'){STK.open=false;stkPanel()}toast('Стікер приліплено — тягни його куди хочеш')}
 let STD=null;
 document.addEventListener('pointerdown',e=>{const s=e.target.closest('.stkr');if(!s){if(STK.sel&&!e.target.closest('#stkp')){STK.sel=null;stkLayer()}return}
