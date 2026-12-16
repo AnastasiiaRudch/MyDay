@@ -28,6 +28,8 @@ const C = {
   sync: {running:false, msg:'', done:0, folders:0, err:'', last:null},
   browse: null,              // стан вікна вибору папок
   q: '', lim: 120, qT: null,
+  f: {prep: [], fav: false, av: 'all', ori: 'all', folder: '', dur: 'all', added: 'all', arch: false},
+  sort: 'new', menu: null, modal: null, blob: null, fOpen: false,
   autoT: null
 };
 
@@ -40,7 +42,7 @@ const fmtWhen = iso => { if (!iso) return '—'; const d = new Date(iso); return
 const title = v => v.customTitle || String(v.originalFileName || 'Без назви').replace(/\.[a-z0-9]{2,4}$/i, '');
 const driveUrl = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
 const folderUrl = id => `https://drive.google.com/drive/folders/${encodeURIComponent(id)}`;
-const rerender = () => { if (M.isBlogCF()) M.safeRender(); };
+const rerender = () => { if (M.isBlogCF()) M.safeRender(); if (C.modal && document.getElementById('cfmodal') && (C.modal.type === 'det' ? !document.querySelector('#cfmodal :focus') : !document.querySelector('#cfmodal iframe,#cfmodal video'))) drawModal(); };
 const userDoc = () => M.FB.fs.collection('users').doc(C.uid);
 
 /* ---------- Firestore: окремі документи, слухачі вмикаються лише в Content Factory ---------- */
@@ -319,27 +321,128 @@ function dashView() {
   <div class="card"><div class="ch"><span class="eb"><i>(02)</i> Нещодавно додані</span><span class="sp"></span><button class="btn gh sm" data-cfa="tab" data-k="lib">Уся відеотека</button></div>
   ${recent.length ? `<div class="cf-mini">${recent.map(cardMini).join('')}</div>` : '<p class="empty">Ще немає відео — підключи папку в Налаштуваннях.</p>'}</div></div>`;
 }
-const thumbHtml = v => { const t = C.thumbs[v.id]; return t ? `<img src="${esc(t)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-cferr="1">` : `<span class="cf-ph">🎬</span>`; };
-const cardMini = v => `<a class="cf-mc" href="${driveUrl(v.id)}" target="_blank" rel="noopener"><div class="cf-th">${thumbHtml(v)}</div><small>${esc(title(v))}</small></a>`;
+// мініатюра: свіжий thumbnailLink із синхронізації; інакше — мініатюра Drive через сесію Google у браузері; інакше — заглушка
+const thumbHtml = v => { const t = C.thumbs[v.id] || `https://drive.google.com/thumbnail?id=${encodeURIComponent(v.id)}&sz=w480`; return `<img src="${esc(t)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-cferr="1">`; };
+const cardMini = v => `<button class="cf-mc" data-cfa="open" data-id="${esc(v.id)}"><div class="cf-th">${thumbHtml(v)}</div><small>${esc(title(v))}</small></button>`;
+const SORTS = [['new','Спершу нові'],['old','Спершу старі'],['az','Назва А–Я'],['za','Назва Я–А'],['mod','Нещодавно змінені'],['durU','Тривалість ↑'],['durD','Тривалість ↓'],['sizeD','Розмір ↓']];
+const DURS = [['all','будь-яка'],['s30','до 30 с'],['s60','30–60 с'],['m3','1–3 хв'],['long','довші за 3 хв']];
+const ADDED = [['all','будь-коли'],['d7','за 7 днів'],['d30','за 30 днів']];
+const fActive = () => { const f = C.f; return f.prep.length + (f.fav ? 1 : 0) + (f.av !== 'all' ? 1 : 0) + (f.ori !== 'all' ? 1 : 0) + (f.folder ? 1 : 0) + (f.dur !== 'all' ? 1 : 0) + (f.added !== 'all' ? 1 : 0) + (f.arch ? 1 : 0); };
+function filtered() {
+  const f = C.f, q = C.q.trim().toLowerCase(), t0 = Date.now();
+  let a = [...C.videos.values()].filter(v => f.arch ? v.archived : !v.archived);
+  if (q) a = a.filter(v => [v.customTitle, v.originalFileName, v.driveFolderName, v.notes].some(x => String(x || '').toLowerCase().includes(q)));
+  if (f.prep.length) a = a.filter(v => f.prep.includes(v.preparationStatus || 'RAW'));
+  if (f.fav) a = a.filter(v => v.favorite);
+  if (f.av === 'ok') a = a.filter(v => v.availabilityStatus === 'AVAILABLE'); else if (f.av === 'bad') a = a.filter(v => v.availabilityStatus !== 'AVAILABLE');
+  if (f.ori !== 'all') a = a.filter(v => { if (!v.width || !v.height) return false; return f.ori === 'v' ? v.height > v.width : f.ori === 'h' ? v.width > v.height : v.width === v.height; });
+  if (f.folder) a = a.filter(v => v.driveFolderName === f.folder);
+  if (f.dur !== 'all') a = a.filter(v => { const s = (v.durationMs || 0) / 1000; return f.dur === 's30' ? s > 0 && s <= 30 : f.dur === 's60' ? s > 30 && s <= 60 : f.dur === 'm3' ? s > 60 && s <= 180 : s > 180; });
+  if (f.added !== 'all') { const lim = t0 - (f.added === 'd7' ? 7 : 30) * 864e5; a = a.filter(v => Date.parse(v.importedAt || v.driveCreatedAt || 0) >= lim); }
+  const T = v => title(v).toLowerCase(), D = v => String(v.driveCreatedAt || v.importedAt || '');
+  const S = {new: (x, y) => D(y).localeCompare(D(x)), old: (x, y) => D(x).localeCompare(D(y)), az: (x, y) => T(x).localeCompare(T(y), 'uk'), za: (x, y) => T(y).localeCompare(T(x), 'uk'),
+    mod: (x, y) => String(y.driveModifiedAt || '').localeCompare(String(x.driveModifiedAt || '')), durU: (x, y) => (x.durationMs || 0) - (y.durationMs || 0), durD: (x, y) => (y.durationMs || 0) - (x.durationMs || 0), sizeD: (x, y) => (y.sizeBytes || 0) - (x.sizeBytes || 0)};
+  return a.sort(S[C.sort] || S.new);
+}
 function libView() {
   if (!C.loaded.v) return `<div class="card"><div class="cf-grid">${'<div class="cf-card sk"><div class="cf-th"></div><div class="cf-sk"></div></div>'.repeat(8)}</div></div>`;
-  const q = C.q.trim().toLowerCase();
-  let vids = [...C.videos.values()].filter(v => !v.archived);
-  if (q) vids = vids.filter(v => [v.customTitle, v.originalFileName, v.driveFolderName, v.notes].some(x => String(x || '').toLowerCase().includes(q)));
-  vids.sort((a, b) => String(b.driveCreatedAt || b.importedAt).localeCompare(String(a.driveCreatedAt || a.importedAt)));
-  const shown = vids.slice(0, C.lim);
-  if (!C.videos.size) return `<div class="card cf-empty"><div class="cf-ill">📂</div><h3>Відеотека порожня</h3><p>Підключи Google Drive і папку з відео — вони зʼявляться тут.</p><button class="btn" data-cfa="tab" data-k="set">До налаштувань</button></div>`;
-  return `<div class="card"><div class="cf-tool"><input class="in" data-cfi="q" value="${esc(C.q)}" placeholder="Пошук: назва, папка, нотатки" aria-label="Пошук відео"><span class="cf-cnt">${vids.length} ${pl(vids.length, ['відео','відео','відео'])}</span>${tokenValid() ? `<button class="btn gh sm" data-cfa="sync">↻ Синхронізувати</button>` : ''}</div>
-  ${!Object.keys(C.thumbs).length && C.videos.size ? '<p class="hint" style="margin:0 0 10px">Мініатюри підтягуються з Google Drive під час синхронізації — підключи Drive, щоб їх побачити.</p>' : ''}
-  ${shown.length ? `<div class="cf-grid">${shown.map(card).join('')}</div>` : `<p class="empty">Нічого не знайдено за «${esc(C.q)}». <button class="btn gh sm" data-cfa="qClear">Скинути пошук</button></p>`}
+  if (!C.videos.size) return `<div class="card cf-empty"><div class="cf-ill">📂</div><h3>Відеотека порожня</h3><p>${C.folders.size ? 'У підключених папках ще немає відео. Додай їх на Google Drive і натисни «Синхронізувати».' : 'Підключи Google Drive і папку з відео — вони зʼявляться тут.'}</p><button class="btn" data-cfa="tab" data-k="set">До налаштувань</button></div>`;
+  const vids = filtered(), shown = vids.slice(0, C.lim), mode = C.settings.libraryView || 'grid', fa = fActive();
+  const folders = [...new Set([...C.videos.values()].map(v => v.driveFolderName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'uk'));
+  const chip = (k, val, n, on) => `<button class="cf-chip ${on ? 'on' : ''}" data-cfa="f" data-k="${k}" data-v="${esc(val)}">${n}</button>`;
+  return `<div class="card cf-lib"><div class="cf-tool"><input class="in" data-cfi="q" value="${esc(C.q)}" placeholder="Пошук: назва, папка, нотатки" aria-label="Пошук відео">
+  <button class="btn gh sm ${C.fOpen || fa ? 'on' : ''}" data-cfa="fToggle">Фільтри${fa ? ` · ${fa}` : ''}</button>
+  <select data-cfc="sort" aria-label="Сортування">${SORTS.map(([k, n]) => `<option value="${k}" ${C.sort === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+  <div class="cf-seg" role="group" aria-label="Вигляд">${[['grid','▦','Сітка'],['list','☰','Список'],['compact','⊞','Компактно']].map(([k, i, n]) => `<button class="${mode === k ? 'on' : ''}" data-cfa="viewMode" data-k="${k}" title="${n}" aria-label="${n}">${i}</button>`).join('')}</div>
+  ${tokenValid() ? `<button class="btn gh sm" data-cfa="sync" ${C.sync.running ? 'disabled' : ''}>↻ Синхронізувати</button>` : ''}</div>
+  ${C.fOpen ? `<div class="cf-filters">
+   <div><span>Статус</span>${Object.entries(PREP).map(([k, n]) => chip('prep', k, n, C.f.prep.includes(k))).join('')}</div>
+   <div><span>Тип</span>${chip('fav', '1', '★ обране', C.f.fav)}${[['all','усі'],['v','вертикальні'],['h','горизонтальні']].map(([k, n]) => chip('ori', k, n, C.f.ori === k)).join('')}</div>
+   <div><span>Тривалість</span>${DURS.map(([k, n]) => chip('dur', k, n, C.f.dur === k)).join('')}</div>
+   <div><span>Додано</span>${ADDED.map(([k, n]) => chip('added', k, n, C.f.added === k)).join('')}</div>
+   <div><span>Доступність</span>${[['all','усі'],['ok','доступні'],['bad','з проблемами']].map(([k, n]) => chip('av', k, n, C.f.av === k)).join('')}${chip('arch', '1', '🗄 архів', C.f.arch)}</div>
+   ${folders.length > 1 ? `<div><span>Папка</span><select data-cfc="folder" aria-label="Папка"><option value="">усі папки</option>${folders.map(x => `<option ${C.f.folder === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>` : ''}
+   ${fa ? '<div><button class="btn gh sm" data-cfa="fClear">Скинути всі фільтри</button></div>' : ''}</div>` : ''}
+  <p class="cf-cnt">${vids.length} ${pl(vids.length, ['відео','відео','відео'])}${vids.length !== C.videos.size ? ` з ${C.videos.size}` : ''}</p>
+  ${shown.length ? (mode === 'list' ? `<div class="cf-list">${shown.map(rowItem).join('')}</div>` : `<div class="cf-grid ${mode === 'compact' ? 'compact' : ''}">${shown.map(card).join('')}</div>`)
+    : `<div class="cf-empty" style="padding:24px"><p>Нічого не знайдено${C.q ? ` за «${esc(C.q)}»` : ''}.</p><button class="btn gh sm" data-cfa="fClear">Скинути пошук і фільтри</button></div>`}
   ${vids.length > C.lim ? `<div class="row" style="justify-content:center;margin-top:14px"><button class="btn gh" data-cfa="more">Показати ще ${Math.min(120, vids.length - C.lim)}</button></div>` : ''}</div>`;
 }
-function card(v) {
-  const av = v.availabilityStatus || 'UNKNOWN', vert = v.height && v.width ? v.height >= v.width : true;
-  return `<article class="cf-card ${av !== 'AVAILABLE' ? 'miss' : ''}"><a class="cf-th ${vert ? '' : 'wide'}" href="${driveUrl(v.id)}" target="_blank" rel="noopener" aria-label="Відкрити «${esc(title(v))}» у Google Drive">${thumbHtml(v)}<span class="cf-play">▶</span>${v.durationMs ? `<span class="cf-dur">${fmtDur(v.durationMs)}</span>` : ''}</a>
-  <div class="cf-ci"><b title="${esc(v.originalFileName)}">${esc(title(v))}</b><small>📁 ${esc(v.driveFolderName || '')}${v.sizeBytes ? ' · ' + fmtSize(v.sizeBytes) : ''}</small>
-  <div class="cf-badges"><em class="cf-st ${v.preparationStatus || 'RAW'}">${PREP[v.preparationStatus] || 'сире'}</em>${av !== 'AVAILABLE' ? `<em class="cf-av">${AV[av] || av}</em>` : ''}</div></div></article>`;
+const badges = v => { const av = v.availabilityStatus || 'UNKNOWN'; return `<div class="cf-badges"><em class="cf-st ${v.preparationStatus || 'RAW'}">${PREP[v.preparationStatus] || 'сире'}</em>${av !== 'AVAILABLE' ? `<em class="cf-av">${AV[av] || av}</em>` : ''}</div>`; };
+const menuBtn = v => `<button class="cf-dots" data-cfa="menu" data-id="${esc(v.id)}" aria-label="Дії з відео" aria-haspopup="menu">⋯</button>${C.menu === v.id ? menuHtml(v) : ''}`;
+function menuHtml(v) {
+  return `<div class="cf-menu" role="menu"><button data-cfa="open" data-id="${esc(v.id)}" role="menuitem">▶ Переглянути</button><button data-cfa="details" data-id="${esc(v.id)}" role="menuitem">✎ Деталі й назва</button>
+  <button data-cfa="fav" data-id="${esc(v.id)}" role="menuitem">${v.favorite ? '☆ Прибрати з обраного' : '★ В обране'}</button><button data-cfa="arch" data-id="${esc(v.id)}" role="menuitem">${v.archived ? '↩ Повернути з архіву' : '🗄 В архів (лише в кабінеті)'}</button>
+  <a href="${driveUrl(v.id)}" target="_blank" rel="noopener" role="menuitem">↗ Відкрити в Google Drive</a></div>`;
 }
+function card(v) {
+  const vert = v.height && v.width ? v.height >= v.width : true;
+  return `<article class="cf-card ${v.availabilityStatus !== 'AVAILABLE' ? 'miss' : ''}"><button class="cf-th ${vert ? '' : 'wide'}" data-cfa="open" data-id="${esc(v.id)}" aria-label="Переглянути «${esc(title(v))}»">${thumbHtml(v)}<span class="cf-play">▶</span>${v.durationMs ? `<span class="cf-dur">${fmtDur(v.durationMs)}</span>` : ''}${v.favorite ? '<span class="cf-fav">★</span>' : ''}</button>
+  <div class="cf-ci"><div class="cf-crow"><b title="${esc(v.originalFileName)}">${esc(title(v))}</b>${menuBtn(v)}</div><small>📁 ${esc(v.driveFolderName || '')}${v.sizeBytes ? ' · ' + fmtSize(v.sizeBytes) : ''}</small>${badges(v)}</div></article>`;
+}
+function rowItem(v) {
+  return `<div class="cf-row ${v.availabilityStatus !== 'AVAILABLE' ? 'miss' : ''}"><button class="cf-th" data-cfa="open" data-id="${esc(v.id)}" aria-label="Переглянути «${esc(title(v))}»">${thumbHtml(v)}</button>
+  <div class="cf-ci"><b>${v.favorite ? '★ ' : ''}${esc(title(v))}</b><small>${esc(v.originalFileName || '')}</small><small>📁 ${esc(v.driveFolderName || '')}${v.durationMs ? ' · ' + fmtDur(v.durationMs) : ''}${v.width ? ` · ${v.width}×${v.height}` : ''}${v.sizeBytes ? ' · ' + fmtSize(v.sizeBytes) : ''}</small></div>
+  ${badges(v)}<span class="cf-rd">${v.driveCreatedAt ? new Date(v.driveCreatedAt).toLocaleDateString('uk-UA', {day: 'numeric', month: 'short'}) : ''}</span><div class="cf-rm">${menuBtn(v)}</div></div>`;
+}
+
+/* ---------- перегляд і деталі (власне вікно модуля) ---------- */
+function drawModal() {
+  let el = document.getElementById('cfmodal');
+  const m = C.modal, v = m && C.videos.get(m.id);
+  if (!m || !v) { if (el) el.remove(); freeBlob(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'cfmodal'; el.className = 'cf-modal'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); document.body.appendChild(el); }
+  el.setAttribute('aria-label', title(v));
+  const vert = v.height && v.width ? v.height >= v.width : true;
+  const nav = `<div class="cf-vtabs"><button class="${m.type === 'play' ? 'on' : ''}" data-cfa="open" data-id="${esc(v.id)}">Перегляд</button><button class="${m.type === 'det' ? 'on' : ''}" data-cfa="details" data-id="${esc(v.id)}">Деталі</button></div>`;
+  let body;
+  if (m.type === 'play') {
+    const b = C.blob && C.blob.id === v.id ? C.blob : null;
+    const player = b && b.url ? `<video src="${b.url}" controls autoplay playsinline class="cf-vid"></video>`
+      : b && b.loading ? `<div class="cf-vload"><span class="cf-spin"></span><b>Завантажую відео…</b><span>${b.pct ? b.pct + '%' : ''}</span></div>`
+      : `<iframe src="https://drive.google.com/file/d/${encodeURIComponent(v.id)}/preview" allow="autoplay; fullscreen" allowfullscreen title="${esc(title(v))}" class="cf-ifr"></iframe>`;
+    body = `<div class="cf-stage ${vert ? 'v' : 'h'}">${player}</div>
+    <div class="cf-pact">${b && b.url ? '' : tokenValid() && (v.sizeBytes || 0) < 300 * 1048576 ? `<button class="btn gh sm" data-cfa="playHere" data-id="${esc(v.id)}">Не відтворюється? Відтворити через кабінет</button>` : ''}
+    <a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Відкрити в Google Drive</a></div>
+    ${b && b.err ? `<p class="cf-err">${esc(b.err)}</p>` : ''}
+    <p class="hint" style="margin:4px 0 0">Вбудований перегляд Drive працює, коли в браузері виконано вхід у Google. Якщо в Safari на iPhone видно лише сіре вікно — натисни «Відтворити через кабінет» або відкрий у Google Drive.</p>`;
+  } else {
+    body = `<div class="cf-det"><div class="cf-th ${vert ? '' : 'wide'}">${thumbHtml(v)}</div><div class="cf-df">
+    <label>Назва в кабінеті<input class="in" id="cf-d-t" value="${esc(v.customTitle || '')}" placeholder="${esc(title({originalFileName: v.originalFileName}))}"></label>
+    <label>Статус підготовки<select id="cf-d-p">${Object.entries(PREP).map(([k, n]) => `<option value="${k}" ${(v.preparationStatus || 'RAW') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label class="cf-chk"><input type="checkbox" id="cf-d-f" ${v.favorite ? 'checked' : ''}> ★ в обраному</label>
+    <label>Нотатки<textarea id="cf-d-n" rows="4" placeholder="Ідеї для підпису, де використати, що доробити…">${esc(v.notes || '')}</textarea></label>
+    <div class="row"><button class="btn" data-cfa="detSave" data-id="${esc(v.id)}">Зберегти</button><button class="btn gh" data-cfa="arch" data-id="${esc(v.id)}">${v.archived ? 'Повернути з архіву' : 'В архів'}</button></div>
+    <dl class="cf-dl"><dt>Файл</dt><dd>${esc(v.originalFileName || '')}</dd><dt>Папка</dt><dd>${esc(v.driveFolderName || '')}</dd>
+    <dt>Тривалість</dt><dd>${fmtDur(v.durationMs) || '—'}</dd><dt>Розмір</dt><dd>${fmtSize(v.sizeBytes) || '—'}${v.width ? ` · ${v.width}×${v.height}` : ''}</dd>
+    <dt>Створено в Drive</dt><dd>${fmtWhen(v.driveCreatedAt)}</dd><dt>Додано в кабінет</dt><dd>${fmtWhen(v.importedAt)}</dd>
+    <dt>Доступність</dt><dd>${AV[v.availabilityStatus] || '—'}</dd></dl>
+    <a href="${driveUrl(v.id)}" target="_blank" rel="noopener" class="cf-link">↗ Відкрити в Google Drive</a></div></div>`;
+  }
+  el.innerHTML = `<div class="cf-mbox cf-vbox"><div class="cf-mh"><b>${esc(title(v))}</b><span class="sp"></span><button class="ic" data-cfa="modalClose" aria-label="Закрити">×</button></div>${nav}<div class="cf-vbody">${body}</div></div>`;
+}
+function freeBlob() { if (C.blob && C.blob.url) URL.revokeObjectURL(C.blob.url); if (C.blob && C.blob.ctrl) C.blob.ctrl.abort(); C.blob = null; }
+async function playHere(id) {
+  freeBlob();
+  const ctrl = new AbortController(), b = C.blob = {id, loading: true, pct: 0, ctrl};
+  drawModal();
+  try {
+    if (!tokenValid()) throw Object.assign(new Error('AUTH'), {code: 401});
+    const r = await fetch(API + 'files/' + encodeURIComponent(id) + '?alt=media&supportsAllDrives=true', {headers: {Authorization: 'Bearer ' + C.token}, signal: ctrl.signal});
+    if (!r.ok) throw Object.assign(new Error('HTTP'), {code: r.status});
+    const total = +r.headers.get('content-length') || 0, reader = r.body.getReader(), parts = [];
+    let got = 0;
+    for (;;) { const {done, value} = await reader.read(); if (done) break; parts.push(value); got += value.length; if (total) { const p = Math.round(got / total * 100); if (p !== b.pct) { b.pct = p; if (C.blob === b) { const s = document.querySelector('#cfmodal .cf-vload span:last-child'); if (s) s.textContent = p + '%'; } } } }
+    if (C.blob !== b) return;
+    b.url = URL.createObjectURL(new Blob(parts, {type: (C.videos.get(id) || {}).mimeType || 'video/mp4'})); b.loading = false;
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    b.loading = false; b.err = e.code === 401 ? 'Доступ до Drive завершився — підключи знову в Налаштуваннях' : e.code === 403 || e.code === 404 ? 'Немає доступу до цього файлу' : 'Не вдалося завантажити відео';
+  }
+  drawModal();
+}
+const userFields = (id, patch) => userDoc().collection('cfVideos').doc(id).set({...patch, updatedAt: now()}, {merge: true}).catch(() => M.toast('Не вдалося зберегти — перевір інтернет'));
+
 function setView() {
   const s = C.settings, conn = tokenValid(), folders = [...C.folders.values()].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
   const total = [...C.videos.values()].filter(v => v.availabilityStatus === 'AVAILABLE').length;
@@ -392,12 +495,31 @@ const ACT = {
   clientSave: () => { const v = (document.getElementById('cf-cid').value || '').trim(); if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)) return M.toast('Client ID має закінчуватися на .apps.googleusercontent.com'); saveSettings({clientId: v}).then(() => M.toast('Client ID збережено')); },
   clientReset: () => saveSettings({clientId: ''}),
   more: () => { C.lim += 120; M.render(); },
-  qClear: () => { C.q = ''; M.render(); }
+  qClear: () => { C.q = ''; M.render(); },
+  fToggle: () => { C.fOpen = !C.fOpen; M.render(); },
+  f: b => { const f = C.f, k = b.dataset.k, v = b.dataset.v;
+    if (k === 'prep') f.prep = f.prep.includes(v) ? f.prep.filter(x => x !== v) : [...f.prep, v];
+    else if (k === 'fav' || k === 'arch') f[k] = !f[k]; else f[k] = v;
+    C.lim = 120; M.render(); },
+  fClear: () => { C.f = {prep: [], fav: false, av: 'all', ori: 'all', folder: '', dur: 'all', added: 'all', arch: false}; C.q = ''; C.lim = 120; M.render(); },
+  viewMode: b => { C.settings.libraryView = b.dataset.k; saveSettings({libraryView: b.dataset.k}); M.render(); },
+  menu: b => { C.menu = C.menu === b.dataset.id ? null : b.dataset.id; M.render(); },
+  open: b => { C.menu = null; if (!C.blob || C.blob.id !== b.dataset.id) freeBlob(); C.modal = {type: 'play', id: b.dataset.id}; drawModal(); M.render(); },
+  details: b => { C.menu = null; C.modal = {type: 'det', id: b.dataset.id}; drawModal(); M.render(); },
+  modalClose: () => { C.modal = null; drawModal(); },
+  playHere: b => playHere(b.dataset.id),
+  fav: b => { const v = C.videos.get(b.dataset.id); C.menu = null; if (v) { userFields(v.id, {favorite: !v.favorite}); M.toast(v.favorite ? 'Прибрано з обраного' : 'Додано в обране'); } },
+  arch: b => { const v = C.videos.get(b.dataset.id); C.menu = null; if (v) { userFields(v.id, {archived: !v.archived}); M.toast(v.archived ? 'Повернуто у відеотеку' : 'Сховано в архів кабінету. На Google Drive файл лишився'); if (C.modal) { C.modal = null; drawModal(); } } },
+  detSave: b => { const id = b.dataset.id, g = x => document.getElementById(x);
+    userFields(id, {customTitle: g('cf-d-t').value.trim(), preparationStatus: g('cf-d-p').value, favorite: g('cf-d-f').checked, notes: g('cf-d-n').value}).then(() => M.toast('Збережено'));
+    C.modal = {type: 'det', id}; }
 };
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-cfa]');
   if (b && ACT[b.dataset.cfa]) { e.preventDefault(); ACT[b.dataset.cfa](b); }
   else if (C.browse && e.target.id === 'cfbrowse') { C.browse = null; drawBrowse(); }
+  else if (e.target.id === 'cfmodal') { C.modal = null; drawModal(); }
+  if (C.menu && !(e.target.closest && e.target.closest('.cf-menu,[data-cfa=menu]'))) { C.menu = null; M.render(); }
 });
 document.addEventListener('change', e => {
   const i = e.target; if (!i.dataset || !i.dataset.cfc) return;
@@ -406,15 +528,20 @@ document.addEventListener('change', e => {
   if (k === 'inc') userDoc().collection('cfFolders').doc(i.dataset.id).set({includeSubfolders: i.checked, updatedAt: now()}, {merge: true});
   if (k === 'auto') saveSettings({autoSync: i.checked});
   if (k === 'autoMin') saveSettings({autoSyncMinutes: +i.value});
+  if (k === 'sort') { C.sort = i.value; M.render(); }
+  if (k === 'folder') { C.f.folder = i.value; C.lim = 120; M.render(); }
 });
 document.addEventListener('input', e => {
   const i = e.target; if (!i.dataset || i.dataset.cfi !== 'q') return;
   C.q = i.value; clearTimeout(C.qT);
   C.qT = setTimeout(() => { const p = i.selectionStart; C.lim = 120; M.render(); const n = document.querySelector('[data-cfi=q]'); if (n) { n.focus(); n.setSelectionRange(p, p); } }, 250);
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && C.browse) { C.browse = null; drawBrowse(); } });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (C.modal) { C.modal = null; drawModal(); } else if (C.browse) { C.browse = null; drawBrowse(); } else if (C.menu) { C.menu = null; M.render(); } });
 // мініатюра, що не завантажилась (протермінований thumbnailLink) → заглушка
-document.addEventListener('error', e => { const t = e.target; if (t && t.dataset && t.dataset.cferr) { t.replaceWith(Object.assign(document.createElement('span'), {className: 'cf-ph', textContent: '🎬'})); } }, true);
+document.addEventListener('error', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.cferr) return;
+  const id = t.closest('[data-id]') && t.closest('[data-id]').dataset.id, alt = id && `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w480`;
+  if (alt && t.dataset.cferr === '1' && !t.src.startsWith('https://drive.google.com/thumbnail')) { t.dataset.cferr = '2'; t.src = alt; return; }
+  t.replaceWith(Object.assign(document.createElement('span'), {className: 'cf-ph', textContent: '🎬'})); }, true);
 // повернення на вкладку — тихо перевірити нові відео, якщо дані застаріли
 document.addEventListener('visibilitychange', () => { if (!document.hidden && M.isBlogCF()) maybeAutoSync(); });
 setInterval(() => { if (M.isBlogCF()) maybeAutoSync(); }, 60000);

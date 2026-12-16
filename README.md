@@ -95,6 +95,8 @@ dictionaries/    файли словників для імпорту
 
 **Етап 1 (готово):** вкладки Огляд · Відеотека · Колекції · Календар · Ідеї · Опубліковано · Налаштування; підключення Google Drive (Google Identity Services, scope `drive.readonly`, токен тільки в памʼяті); власне вікно вибору папок (Мій диск / Доступні мені, вкладені папки); синхронізація з пагінацією, обходом вкладених папок без повторів, повторами при 429/5xx; базова відеотека з пошуком.
 
+**Етап 2 (готово):** відеотека — сітка / список / компактно (зберігається в `cfSettings.libraryView`), пошук, фільтри (статус, обране, орієнтація, тривалість, дата додавання, доступність, архів, папка), сортування, меню дій, перегляд (Drive preview + «відтворити через кабінет» через API у тимчасовий Blob URL, звільняється при закритті), деталі (назва в кабінеті, статус підготовки, обране, нотатки, архів). Мініатюри: `thumbnailLink` із синхронізації → `drive.google.com/thumbnail?id=…` → заглушка.
+
 **Firestore** (правило `users/{uid}/{document=**}` уже покриває ці колекції):
 - `users/{uid}/cfVideos/{googleDriveFileId}` — ID документа = ID файлу Drive, тож дублікатів не буває. Синхронізація змінює тільки поля Drive (`originalFileName, mimeType, sizeBytes, durationMs, width, height, driveFolderId, driveFolderName, rootFolderIds, md5Checksum, driveCreatedAt, driveModifiedAt, availabilityStatus`) і лише якщо вони змінились. Поля користувача (`customTitle, collectionIds, categoryIds, tagIds, notes, favorite, preparationStatus, archived…`) не чіпаються.
 - `users/{uid}/cfFolders/{driveFolderId}` — `{name, path, includeSubfolders, active, syncStatus, lastSuccessfulSyncAt, videoCount}`.
