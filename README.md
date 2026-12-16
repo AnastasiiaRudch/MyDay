@@ -88,3 +88,16 @@ dictionaries/    файли словників для імпорту
 
 ### Синхронізація «Сьогодні» в розділах
 Справа, додана в картку «Сьогодні · розділ», стає пунктом розділу (у підрозділі TODO або першому звичайному) з датою на сьогодні й привʼязаною задачею плану (`task.iid`). Підрозділ з назвою «Сьогодні» — автоматичний: показує всі пункти розділу на сьогодні (з датою або повторенням). Відмітка задачі ↔ статус пункту «готово», перенесення → дата пункту. Старі задачі розділу без пункту отримують пункт автоматично.
+
+## Content Factory (Блог → перемикач «Блог | Content Factory»)
+
+Окремий модуль: `js/cf.js` і `css/cf.css` (класи `cf-*`, власні атрибути подій `data-cfa / data-cfc / data-cfi`). З `js/app.js` використовує лише `window.MD` (helpers) і перемикач у `pBlog`.
+
+**Етап 1 (готово):** вкладки Огляд · Відеотека · Колекції · Календар · Ідеї · Опубліковано · Налаштування; підключення Google Drive (Google Identity Services, scope `drive.readonly`, токен тільки в памʼяті); власне вікно вибору папок (Мій диск / Доступні мені, вкладені папки); синхронізація з пагінацією, обходом вкладених папок без повторів, повторами при 429/5xx; базова відеотека з пошуком.
+
+**Firestore** (правило `users/{uid}/{document=**}` уже покриває ці колекції):
+- `users/{uid}/cfVideos/{googleDriveFileId}` — ID документа = ID файлу Drive, тож дублікатів не буває. Синхронізація змінює тільки поля Drive (`originalFileName, mimeType, sizeBytes, durationMs, width, height, driveFolderId, driveFolderName, rootFolderIds, md5Checksum, driveCreatedAt, driveModifiedAt, availabilityStatus`) і лише якщо вони змінились. Поля користувача (`customTitle, collectionIds, categoryIds, tagIds, notes, favorite, preparationStatus, archived…`) не чіпаються.
+- `users/{uid}/cfFolders/{driveFolderId}` — `{name, path, includeSubfolders, active, syncStatus, lastSuccessfulSyncAt, videoCount}`.
+- `users/{uid}/cfSettings/main` — `{clientId, driveConnected, driveEmail, lastSyncAt, lastSyncComplete, autoSync, autoSyncMinutes}`.
+
+Статуси доступності: `AVAILABLE, OUTSIDE_CONNECTED_FOLDERS, TRASHED, ACCESS_DENIED, UNAVAILABLE, UNKNOWN` — виставляються лише після повної успішної синхронізації. `thumbnailLink` не зберігається (тимчасовий), живе в памʼяті.

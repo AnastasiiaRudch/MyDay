@@ -891,12 +891,14 @@ let ENR={};function resView(r){if(!ENR[r.id]){ENR[r.id]=1;setTimeout(()=>enrichR
   <p class="hint" style="text-align:center">Окремий набір: ці слова не потрапляють у щоденні картки, поки не перенесеш їх в основні.</p>`:`<p class="empty">${ex?'На сьогодні все повторено ✓':'Додай незнайомі слова — тут зʼявляться картки саме з них.'}</p>`}</div>${resQs(r)}</div></div>`}
 /* ---------- БЛОГ ---------- */
 let BM=today().slice(0,7),BD=today();
-function pBlog(){const t0=today(),[y,m]=BM.split('-').map(Number);
+let BV=(()=>{try{return localStorage.getItem('kab:bv')||'blog'}catch{return 'blog'}})();
+const blogSw=()=>`<div class="tabs">${[['blog','Блог'],['cf','Content Factory']].map(([k,n])=>`<button class="${BV===k?'on':''}" data-a="bv" data-k="${k}">${n}</button>`).join('')}</div>`;
+function pBlog(){if(BV==='cf')return blogSw()+(window.CF?window.CF.view():'<div class="card"><p class="empty">Content Factory завантажується…</p></div>');const t0=today(),[y,m]=BM.split('-').map(Number);
  const mPosts=Object.entries(S.blog.posts).filter(([d])=>d.startsWith(BM)).flatMap(([,a])=>a);
  const first=new Date(y,m-1,1),off=(first.getDay()+6)%7,start=addD(dk(first),-off);
  const cells=[...Array(Math.ceil((off+new Date(y,m,0).getDate())/7)*7)].map((_,i)=>addD(start,i));
  const sel=postsOf(BD);
- const HB=hdrOf('blog','Блог і контент');return hero('<i>(05)</i> Проєкт',esc(HB.t),'Instagram, YouTube і Telegram: план тижня, ідеї, календар',[[mPosts.length,'публікацій за місяць'],[mPosts.filter(p=>p.pub).length,'вже вийшло'],[S.blog.ideas.length,'ідей у банку']],esc(HB.s))
+ const HB=hdrOf('blog','Блог і контент');return blogSw()+hero('<i>(05)</i> Проєкт',esc(HB.t),'Instagram, YouTube і Telegram: план тижня, ідеї, календар',[[mPosts.length,'публікацій за місяць'],[mPosts.filter(p=>p.pub).length,'вже вийшло'],[S.blog.ideas.length,'ідей у банку']],esc(HB.s))
  +secToday('blog',postsOf(t0).length?`<ul class="list">${postsOf(t0).map(p=>`<li class="trow ${p.pub?'done':''}"><input type="checkbox" data-c="pubTog" data-d="${t0}" data-id="${p.id}" ${p.pub?'checked':''} aria-label="Опубліковано"><div class="tt"><span>${esc(p.t)}</span><em>${PL[p.pl][0]}</em><small>публікація</small></div></li>`).join('')}</ul>`:'')
  +pubWeek('01','План тижня по майданчиках')
  +`<div class="g3"><div class="card"><div class="ch"><span class="eb"><i>(02)</i> Банк ідей</span></div><div class="addrow" style="margin-top:0"><input class="in" id="in-idea" data-enter="addIdea" placeholder="Ідея для посту"><select id="ipl" aria-label="Майданчик">${Object.entries(PL).map(([k,[n]])=>`<option value="${k}">${n}</option>`).join('')}</select><button class="btn sm" data-a="go" data-t="in-idea">Додати</button></div>
@@ -1305,6 +1307,7 @@ secTodayAdd:i=>{const val=i.value.trim();if(!val)return;const[tx,min]=parseMin(v
 secOver:b=>{const t0=today(),id=b.dataset.s;let n=0;for(const[d,D]of Object.entries(S.day.days))if(d<t0)D.tasks.filter(x=>x.sec===id&&!x.done).forEach(x=>{moveTask(d,x.id,t0);n++});save('day');toast(`Перенесено на сьогодні: ${n}`);renderAll()},
 secFut:b=>{WV='all';AT='future';AS=b.dataset.s;location.hash='#week'},
 heroMode:b=>{S.set.heroMode=b.dataset.k;save('set');render()},
+bv:b=>{BV=b.dataset.k;try{localStorage.setItem('kab:bv',BV)}catch{}render()},
 secPick:b=>{S.set.secC[b.dataset.id]=b.dataset.c;save('set');render();renderNav()},
 allSec:b=>{AS=b.dataset.k;render()},
 allMore:()=>{ALIM+=300;render()},
@@ -1565,6 +1568,8 @@ document.addEventListener('keydown',e=>{if(GS&&!GS.over&&route()==='lang'&&(LT==
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')e.currentTarget.classList.remove('open')});
 try{speechSynthesis.getVoices()}catch{}
 
+window.MD={hero,FB,FBH,get S(){return S},save,render,renderAll,toast,esc,svg,uid,today,dk,pd,addD,pl,loadJs,DN,MN,route,isBlogCF:()=>route()==='blog'&&BV==='cf',
+ safeRender:()=>{const a=document.activeElement;if(a&&a.matches('input,textarea,select')&&a.closest('#view'))return false;render();return true}};
 applyTheme();renderAll();FBH?initFB():initDB();
 let lastH=new Date().getHours(),lastD=today();
 setInterval(()=>{const h=new Date().getHours();if((h!==lastH||today()!==lastD)&&!document.activeElement.matches('input,textarea,select')){lastH=h;if(today()!==lastD){lastD=today();PD=today()}renderAll()}},60000);
