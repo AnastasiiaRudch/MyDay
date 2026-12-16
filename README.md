@@ -107,3 +107,6 @@ dictionaries/    файли словників для імпорту
 - `users/{uid}/cfSettings/main` — `{clientId, driveConnected, driveEmail, lastSyncAt, lastSyncComplete, autoSync, autoSyncMinutes}`.
 
 Статуси доступності: `AVAILABLE, OUTSIDE_CONNECTED_FOLDERS, TRASHED, ACCESS_DENIED, UNAVAILABLE, UNKNOWN` — виставляються лише після повної успішної синхронізації. `thumbnailLink` не зберігається (тимчасовий), живе в памʼяті.
+
+### Прев'ю при наведенні
+Перші 3 секунди кожного відео записуються один раз у маленький ролик (180 px, WebM) і зберігаються в Cache Storage браузера (`cf-prev-v1`). Спершу ті, що на екрані, потім решта (від нових). При наведенні грає готове прев'ю миттєво; якщо його ще немає — відео з Drive напряму, а це відео стає першим у черзі. Вимикається в Налаштуваннях Content Factory. Drive не змінюється.

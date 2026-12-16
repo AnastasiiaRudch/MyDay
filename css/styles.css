@@ -946,3 +946,5 @@ div.cf-si{cursor:default}
 @media(max-width:860px){.cf-colw{grid-template-columns:1fr}.cf-side{position:static;max-height:none;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px}.cf-sh{grid-column:1/-1}.cf-si .cf-ed{opacity:1}}
 .cf-hov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .25s;pointer-events:none;background:#000}
 .cf-hov.on{opacity:1}
+.cf-hovld{position:absolute;right:10px;top:10px;width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.55);border-top-color:#fff;animation:cfspin .8s linear infinite;z-index:3;pointer-events:none}
+@keyframes cfspin{to{transform:rotate(360deg)}}

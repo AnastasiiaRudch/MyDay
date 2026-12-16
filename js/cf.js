@@ -203,25 +203,128 @@ function frameThumb(v) {
   });
 }
 
-// Перегляд при наведенні (комп'ютер): відео грає без звуку, вантажиться лише початок
-let hovT = null, hovEl = null;
-function hovStop() { clearTimeout(hovT); if (hovEl) { hovEl.pause(); hovEl.removeAttribute('src'); hovEl.load(); hovEl.remove(); hovEl = null; } }
+// Короткі прев'ю для наведення: один раз записуємо перші ~3 с у маленький ролик (≈180 px)
+// і тримаємо в кеші браузера. Далі при наведенні він грає миттєво, без звернення до Drive.
+// Оригінали на Drive не змінюються й не копіюються туди; кеш живе лише в цьому браузері.
+const PCACHE = 'cf-prev-v1', PREV_SEC = 3, prevUrl = {}, prevQ = [], prevIn = new Set(), prevBad = new Set(), prevDone = new Set();
+let prevBusy = false, prevT = null;
+const prevKey = v => `prev/${v.id}?m=${encodeURIComponent(v.driveModifiedAt || v.sizeBytes || '')}`;
+const canHover = () => !!(window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches);
+const recMime = () => { if (!window.MediaRecorder) return ''; for (const t of ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']) { try { if (MediaRecorder.isTypeSupported(t)) return t; } catch {} } return ''; };
+const prevOn = () => C.settings.hoverPreview !== false && canHover() && !!recMime() && !!(HTMLCanvasElement.prototype.captureStream);
+const prevAuto = () => prevOn() && C.settings.prevAuto !== false && !(navigator.connection && navigator.connection.saveData);
+async function prevGet(v) {
+  if (prevUrl[v.id]) return prevUrl[v.id];
+  try { const h = await (await caches.open(PCACHE)).match(prevKey(v)); if (h) return (prevUrl[v.id] = URL.createObjectURL(await h.blob())); } catch {}
+  return null;
+}
+function prevWant(id, first) {
+  if (!id || prevUrl[id] || prevBad.has(id) || !prevOn()) return;
+  if (!first && !prevAuto()) return;
+  const i = prevQ.indexOf(id); if (i >= 0) prevQ.splice(i, 1);
+  first ? prevQ.unshift(id) : prevQ.push(id); prevIn.add(id); prevPump();
+}
+function prevPump() {
+  clearTimeout(prevT);
+  if (prevBusy) return;
+  // спершу ті, що на екрані, потім решта відеотеки — від нових до старих
+  if (!prevQ.length && prevAuto() && M.isBlogCF()) {
+    const next = [...C.videos.values()].filter(v => v.id && v.availabilityStatus === 'AVAILABLE' && !prevUrl[v.id] && !prevBad.has(v.id) && !prevDone.has(v.id))
+      .sort((a, b) => String(b.driveCreatedAt || '').localeCompare(String(a.driveCreatedAt || '')))[0];
+    if (next) prevQ.push(next.id);
+  }
+  if (!prevQ.length) return;
+  // не заважаємо мініатюрам, наведенню й прихованій вкладці
+  if (document.hidden || hovEl || thumbBusy || frameBusy || !tokenValid() || !swUsable() || !M.isBlogCF()) { prevT = setTimeout(prevPump, 1500); return; }
+  const id = prevQ.shift(), v = C.videos.get(id);
+  if (!v || v.availabilityStatus && v.availabilityStatus !== 'AVAILABLE') { prevIn.delete(id); return prevPump(); }
+  prevBusy = true;
+  (async () => {
+    let ok = !!(await prevGet(v));
+    if (!ok) ok = await prevMake(v);
+    if (!ok && !document.hidden) prevBad.add(id);
+    if (!ok && document.hidden) prevQ.unshift(id);
+    prevDone.add(id); prevIn.delete(id); prevBusy = false; prevT = setTimeout(prevPump, 300);
+  })();
+}
+function prevMake(v) {
+  return new Promise(async done => {
+    const mime = recMime(); if (!mime) return done(false);
+    await swToken();
+    const vid = document.createElement('video'), w = 180, ar = v.width && v.height ? v.height / v.width : 16 / 9, h = Math.round(w * ar / 2) * 2;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d');
+    let rec, chunks = [], fin = false, started = false;
+    const clean = () => { clearTimeout(to); document.removeEventListener('visibilitychange', onHide); try { vid.pause(); } catch {} vid.removeAttribute('src'); vid.load(); };
+    const fail = () => { if (fin) return; fin = true; clean(); try { rec && rec.state !== 'inactive' && rec.stop(); } catch {} done(false); };
+    const finish = () => {
+      if (fin) return; fin = true;
+      rec.onstop = async () => {
+        clean();
+        const blob = new Blob(chunks, {type: mime.split(';')[0]});
+        if (blob.size < 2000) return done(false);
+        try { await (await caches.open(PCACHE)).put(prevKey(v), new Response(blob, {headers: {'content-type': blob.type}})); } catch {}
+        prevUrl[v.id] = URL.createObjectURL(blob); done(true);
+      };
+      try { rec.stop(); } catch { done(false); }
+    };
+    const onHide = () => { if (document.hidden) fail(); };
+    document.addEventListener('visibilitychange', onHide);
+    const to = setTimeout(fail, 120000);
+    const limit = () => Math.min(PREV_SEC, (vid.duration || PREV_SEC) - 0.05);
+    const draw = () => {
+      if (fin) return;
+      try { g.drawImage(vid, 0, 0, w, h); } catch { return fail(); }
+      if (vid.currentTime >= limit() || vid.ended) return finish();
+      setTimeout(draw, 40);
+    };
+    vid.muted = true; vid.playsInline = true; vid.preload = 'auto'; vid.crossOrigin = 'anonymous';
+    vid.onerror = fail; vid.onended = () => { if (started) finish(); };
+    // поки відео підвантажується — запис на паузі, щоб у прев'ю не було «завислих» кадрів
+    vid.onwaiting = () => { if (rec && rec.state === 'recording') rec.pause(); };
+    vid.onplaying = () => {
+      if (fin) return;
+      if (!started) {
+        started = true;
+        try { rec = new MediaRecorder(cv.captureStream(24), {mimeType: mime, videoBitsPerSecond: 450000}); } catch { return fail(); }
+        rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+        rec.start(); draw();
+      } else if (rec && rec.state === 'paused') rec.resume();
+    };
+    vid.src = streamUrl(v);
+    vid.play().catch(fail);
+  });
+}
+
+// Перегляд при наведенні (комп'ютер)
+let hovT = null, hovEl = null, hovId = null;
+function hovStop() { clearTimeout(hovT); hovT = null; hovId = null; document.querySelectorAll('.cf-hovld').forEach(x => x.remove()); if (hovEl) { hovEl.pause(); hovEl.removeAttribute('src'); hovEl.load(); hovEl.remove(); hovEl = null; } }
+function hovShow(th, src, id) {
+  if (hovId !== id || !th.isConnected) return;
+  const el = document.createElement('video');
+  el.className = 'cf-hov'; el.muted = true; el.playsInline = true; el.loop = true; el.autoplay = true; el.preload = 'auto';
+  el.addEventListener('playing', () => { el.classList.add('on'); th.querySelectorAll('.cf-hovld').forEach(x => x.remove()); }, {once: true});
+  el.src = src; th.appendChild(el); hovEl = el;
+}
 document.addEventListener('pointerover', e => {
   if (e.pointerType !== 'mouse') return;
   const th = e.target.closest && e.target.closest('.cf-card button.cf-th, .cf-row button.cf-th, .cf-mc .cf-th');
   if (!th || th.contains(e.relatedTarget)) return;
   hovStop();
   const id = (th.dataset.id || (th.closest('[data-id]') || {}).dataset?.id), v = id && C.videos.get(id);
-  if (!v || C.sel || !tokenValid() || !swUsable() || C.settings.hoverPreview === false) return;
+  if (!v || C.sel || C.settings.hoverPreview === false) return;
+  hovId = id;
+  if (prevUrl[id]) { hovT = setTimeout(() => hovShow(th, prevUrl[id], id), 60); return; }   // готове прев'ю — одразу
   hovT = setTimeout(async () => {
-    await swToken();
-    const el = document.createElement('video');
-    el.className = 'cf-hov'; el.muted = true; el.playsInline = true; el.loop = true; el.autoplay = true; el.preload = 'auto';
-    el.addEventListener('playing', () => el.classList.add('on'), {once: true});
-    el.src = streamUrl(v); th.appendChild(el); hovEl = el;
-  }, 350);
+    const u = await prevGet(v);
+    if (u) return hovShow(th, u, id);
+    if (!tokenValid() || !swUsable()) return;
+    // прев'ю ще немає: показуємо відео напряму з Drive і ставимо це відео першим у черзу на прев'ю
+    if (hovId === id && th.isConnected) th.insertAdjacentHTML('beforeend', '<span class="cf-hovld" aria-hidden="true"></span>');
+    await swToken(); hovShow(th, streamUrl(v), id);
+    prevWant(id, true);
+  }, 60);
 });
-document.addEventListener('pointerout', e => { if (!hovEl && !hovT) return; const th = e.target.closest && e.target.closest('.cf-th'); if (th && !th.contains(e.relatedTarget)) hovStop(); });
+document.addEventListener('pointerout', e => { if (!hovEl && !hovT) return; const th = e.target.closest && e.target.closest('.cf-th'); if (th && !th.contains(e.relatedTarget)) { hovStop(); prevPump(); } });
 
 /* ---------- синхронізація ---------- */
 function driveFields(f, folderId, folderName, roots) {
@@ -443,6 +546,14 @@ function thumbScan() {
   if (!thumbObs) thumbObs = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { thumbObs.unobserve(x.target); thumbWant(x.target.dataset.th); } }), {rootMargin: '300px'});
   document.querySelectorAll('[data-th]:not([data-tho])').forEach(p => { p.dataset.tho = '1'; thumbObs.observe(p); });
 }
+// прев'ю — для карток, які видно на екрані (незалежно від того, чи мініатюра вже в кеші)
+let prevObs = null;
+function prevScan() {
+  if (!prevAuto() || !('IntersectionObserver' in window)) return;
+  if (!prevObs) prevObs = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { prevObs.unobserve(x.target); prevWant(x.target.dataset.vid); } }), {rootMargin: '200px'});
+  document.querySelectorAll('[data-vid]:not([data-pvo])').forEach(p => { p.dataset.pvo = '1'; prevObs.observe(p); });
+}
+new MutationObserver(() => { if (document.querySelector('[data-vid]:not([data-pvo])')) prevScan(); }).observe(document.body, {childList: true, subtree: true});
 new MutationObserver(() => { if (document.querySelector('[data-th]:not([data-tho])')) thumbScan(); }).observe(document.body, {childList: true, subtree: true});
 const retryThumbs = () => { for (const id of Object.keys(thumbUrl)) if (thumbUrl[id] === 'none') delete thumbUrl[id]; document.querySelectorAll('[data-th]').forEach(p => thumbWant(p.dataset.th)); };
 const cardMini = v => `<button class="cf-mc" data-cfa="open" data-id="${esc(v.id)}"><div class="cf-th">${thumbHtml(v)}</div><small>${esc(title(v))}</small></button>`;
@@ -693,8 +804,9 @@ function setView() {
   <div class="card"><div class="ch"><span class="eb"><i>(03)</i> Автосинхронізація</span></div>
   <div class="row" style="flex-wrap:wrap"><label class="cf-chk"><input type="checkbox" data-cfc="auto" ${s.autoSync !== false ? 'checked' : ''}> шукати нові відео, коли відкриваю Content Factory</label>
   <label class="cf-chk"><input type="checkbox" data-cfc="hover" ${s.hoverPreview !== false ? 'checked' : ''}> показувати відео при наведенні на мініатюру</label>
+  <label class="cf-chk"><input type="checkbox" data-cfc="prevAuto" ${s.prevAuto !== false ? 'checked' : ''}> готувати прев'ю заздалегідь (щоб при наведенні грало одразу)</label>
   <label class="cf-chk">кожні <select data-cfc="autoMin">${[5,15,30,60].map(m => `<option value="${m}" ${(+(s.autoSyncMinutes || 15)) === m ? 'selected' : ''}>${m} хв</option>`).join('')}</select></label></div>
-  <p class="hint">Без окремого сервера кабінет не стежить за Drive у фоні: нові відео зʼявляються, коли Content Factory відкритий.</p></div>
+  <p class="hint">Без окремого сервера кабінет не стежить за Drive у фоні: нові відео зʼявляються, коли Content Factory відкритий.</p><p class="hint">Прев'ю — це перші 3 секунди кожного відео у зменшеному вигляді. Кабінет готує їх по одному, коли відкрита відеотека, і зберігає лише в цьому браузері. Один раз на кожне відео завантажується його початок (зазвичай 10–30 МБ), далі наведення працює миттєво й без інтернет-трафіку. На Drive нічого не змінюється.</p></div>
   ${s.clientId ? `<details class="cf-adv"><summary>Технічне: Client ID</summary><p class="hint">${esc(s.clientId)}</p><button class="btn gh sm" data-cfa="clientReset">Змінити Client ID</button></details>` : ''}`;
 }
 function clientIdForm() {
@@ -814,6 +926,7 @@ document.addEventListener('change', e => {
   if (k === 'auto') saveSettings({autoSync: i.checked});
   if (k === 'autoMin') saveSettings({autoSyncMinutes: +i.value});
   if (k === 'hover') saveSettings({hoverPreview: i.checked});
+  if (k === 'prevAuto') { saveSettings({prevAuto: i.checked}); if (i.checked) { document.querySelectorAll('[data-pvo]').forEach(p => delete p.dataset.pvo); setTimeout(prevScan, 50); } }
   if (k === 'sort') { C.sort = i.value; M.render(); }
   if (k === 'folder') { C.f.folder = i.value; C.lim = 120; M.render(); }
   if (k === 'fl') { C.f[i.dataset.k] = i.value; C.lim = 120; M.render(); }
@@ -829,9 +942,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.da
   if (e.key === 'Enter' && e.target.id === 'cf-bm-new') { ACT.bmNew({dataset: {kk: e.target.dataset.kk}}); return; }
   if (e.key !== 'Escape') return; if (C.lm) { C.lm = null; drawLm(); } else if (C.bm) { C.bm = null; drawBm(); } else if (C.modal) { C.modal = null; drawModal(); } else if (C.browse) { C.browse = null; drawBrowse(); } else if (C.menu) { C.menu = null; M.render(); } });
 // повернення на вкладку — тихо перевірити нові відео, якщо дані застаріли
-document.addEventListener('visibilitychange', () => { if (!document.hidden && M.isBlogCF()) maybeAutoSync(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && M.isBlogCF()) { maybeAutoSync(); prevPump(); } });
 setInterval(() => { if (M.isBlogCF()) maybeAutoSync(); }, 60000);
 
-window.CF = {view, _state: C};
+window.CF = {view, _state: C, _prev: () => ({q: [...prevQ], bad: [...prevBad], ready: Object.keys(prevUrl), busy: prevBusy, hov: !!hovEl, tb: thumbBusy, fb: frameBusy, auto: prevAuto()})};
 if (M.isBlogCF()) M.render();
 })();
