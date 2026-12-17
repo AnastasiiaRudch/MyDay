@@ -1152,3 +1152,4 @@ body.cf-noscroll{overflow:hidden}
 .cf-menu.cf-qfm>.cf-qfh:hover{background:none}
 .cf-filters{position:relative}
 .cf-fx{position:absolute;top:8px;right:8px;width:30px;height:30px;font-size:18px;z-index:2}
+.cf-mcn{color:var(--mut);font-weight:600;margin-left:4px}

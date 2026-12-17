@@ -806,7 +806,7 @@ function menuHtml(v) {
     <div class="cf-mcl">${tc.map(catBtn).join('')}<button data-cfa="menuSub" data-k="cat" data-id="${esc(v.id)}" class="cf-more">${tc.length ? 'Інші категорії…' : '＋ Створити категорію'} ›</button></div>
     <div class="cf-mct"><b>Статус</b></div>
     <div class="cf-mcl">${ts.map(stBtn).join('')}${ts.length < Object.keys(PREP).length ? `<button data-cfa="menuSub" data-k="st" data-id="${esc(v.id)}" class="cf-more">Інші статуси… ›</button>` : ''}</div>
-    <div class="cf-mcl cf-msep"><button data-cfa="fav" data-id="${esc(v.id)}" role="menuitem">${v.favorite ? '☆ Прибрати з обраного' : '★ В обране'}</button><button data-cfa="details" data-id="${esc(v.id)}" role="menuitem">✎ Деталі</button></div></div>`;
+    <div class="cf-mcl cf-msep"><button data-cfa="mPlan" data-id="${esc(v.id)}" role="menuitem">📅 Запланувати${(() => { const n = [...C.pubs.values()].filter(p => p.videoId === v.id && p.status !== 'CANCELLED').length; return n ? ` <small class="cf-mcn">· уже ${n}</small>` : ''; })()}</button><button data-cfa="fav" data-id="${esc(v.id)}" role="menuitem">${v.favorite ? '☆ Прибрати з обраного' : '★ В обране'}</button><button data-cfa="details" data-id="${esc(v.id)}" role="menuitem">✎ Деталі</button></div></div>`;
 }
 const labelDots = v => { const L = [...labelsOf(v, 'col'), ...labelsOf(v, 'cat')].slice(0, 4), T = labelsOf(v, 'tag').slice(0, 3); return L.length || T.length ? `<div class="cf-lbl">${L.map(x => `<i style="--lc:${esc(x.color || '#999')}" title="${esc(x.name)}">${esc(x.icon || '')}${esc(x.name)}</i>`).join('')}${T.map(x => `<i class="t">#${esc(x.name)}</i>`).join('')}</div>` : ''; };
 function card(v) {
@@ -1546,6 +1546,7 @@ const ACT = {
   fClear: () => { C.f = {prep: [], fav: false, av: 'all', ori: 'all', folder: [], dur: 'all', added: 'all', arch: false, col: [], cat: '', tag: [], smart: []}; C.qf = null; C.q = ''; C.lim = 120; M.render(); },
   viewMode: b => { C.settings.libraryView = b.dataset.k; saveSettings({libraryView: b.dataset.k}); M.render(); },
   menu: b => { C.menu = C.menu === b.dataset.id ? null : b.dataset.id; C.menuSub = null; M.render(); },
+  mPlan: b => { C.menu = null; C.menuSub = null; M.render(); openPubNew(todayK(), '', b.dataset.id); },
   menuX: () => { C.menu = null; C.menuSub = null; M.render(); },
   stMove: b => { const L = prepList(), i = L.findIndex(x => x.id === b.dataset.k), j = i + +b.dataset.n; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; savePrep(L); M.render(); },
   stAdd: () => { const el = document.getElementById('cf-st-new'), n = (el && el.value || '').trim(); if (!n) return M.toast('Впиши назву статусу'); if (prepList().some(x => x.name.toLowerCase() === n.toLowerCase())) return M.toast('Такий статус уже є'); savePrep([...prepList(), {id: 'S' + M.uid(), name: n}]); M.render(); },
