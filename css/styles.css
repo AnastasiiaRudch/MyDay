@@ -1065,8 +1065,23 @@ body.cf-noscroll{overflow:hidden}
 .cf-md.pick{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pri) 35%,transparent)}
 .cf-mlh{display:flex;align-items:center;gap:8px;margin:14px 2px 8px}.cf-mlh b{text-transform:capitalize}
 .cf-ml{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.cf-ml button{all:unset;cursor:pointer;display:flex;gap:10px;align-items:center;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:14px;background:var(--soft);border-left:4px solid var(--lc)}
+.cf-ml button:not(.cf-mlth){all:unset;cursor:pointer;display:flex;gap:10px;align-items:center;flex:1;min-width:0;box-sizing:border-box;padding:10px 12px;border-radius:14px;background:var(--soft);border-left:4px solid var(--lc)}
 .cf-ml time{font-weight:800;font-variant-numeric:tabular-nums;min-width:44px}
 .cf-ml span{display:flex;flex-direction:column;min-width:0}.cf-ml b{font-size:14px}.cf-ml small{font-size:12px;color:var(--mut)}
 .cf-dvr.on{box-shadow:inset 0 0 0 2px var(--pri)}
 .cf-dvth,.cf-evth,.cf-pvth,.cf-mc .cf-th{position:relative}
+/* CF телефон: плеєр, мініатюри в календарі, найближчі */
+.cf-modal.cf-phone .cf-mbox{max-height:100vh;height:100dvh;border-radius:0}
+.cf-modal.cf-phone .cf-vtabs{display:none}
+.cf-pframe{width:100%;height:calc(100dvh - 150px);min-height:360px;border-radius:16px;overflow:hidden;background:#000}
+.cf-pframe iframe{width:100%;height:100%;border:0;display:block}
+.cf-ml li{display:flex;gap:8px;align-items:stretch}
+.cf-mlth,.cf-agth{all:unset;cursor:pointer;position:relative;flex:none;width:54px;aspect-ratio:9/16;border-radius:10px;overflow:hidden;background:var(--soft);display:grid;place-items:center}
+.cf-mlth img,.cf-agth img{width:100%;height:100%;object-fit:cover;display:block}
+.cf-mlth i,.cf-agth i{position:absolute;inset:auto auto 6px 6px;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.88);color:#222;font-style:normal;font-size:10px;display:grid;place-items:center}
+.cf-mlth .cf-ph,.cf-agth .cf-ph{font-size:18px}
+.cf-ag{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:12px}
+.cf-agi{display:flex;flex-direction:column;gap:6px}
+.cf-agi .cf-agth{width:100%;border-bottom:3px solid var(--lc)}
+.cf-agi .cf-agth i{width:30px;height:30px;font-size:12px;inset:auto auto 8px 8px}
+.cf-agt{all:unset;cursor:pointer;display:flex;flex-direction:column}.cf-agt b{font-size:12px}.cf-agt small{font-size:11px;color:var(--mut)}

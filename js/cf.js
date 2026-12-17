@@ -542,7 +542,8 @@ function dashView() {
 // Мініатюри: кеш браузера (Cache Storage) → авторизований запит до Drive → заглушка. Завантажуються лише видимі.
 const TCACHE = 'cf-thumbs-v1', thumbUrl = {}, thumbQ = [], thumbIn = new Set(); let thumbBusy = 0, thumbObs = null;
 const thumbKey = v => 'https://cf.thumb/' + encodeURIComponent(v.id) + '/' + encodeURIComponent(v.driveModifiedAt || '');
-const thumbHtml = v => { const u = thumbUrl[v.id]; return u && u !== 'none' ? `<img src="${esc(u)}" alt="" draggable="false" decoding="async">` : `<span class="cf-ph" data-th="${esc(v.id)}">🎬</span>`; };
+window.__cfThE = (img, id) => { thumbUrl[id] = 'none'; img.replaceWith(Object.assign(document.createElement('span'), {className: 'cf-ph', textContent: '🎬'})); };
+const thumbHtml = v => { const u = thumbUrl[v.id]; if (!u && !v.thumbKey && isPhone() && v.id) return `<img src="https://drive.google.com/thumbnail?id=${encodeURIComponent(v.id)}&sz=w320" alt="" draggable="false" decoding="async" loading="lazy" referrerpolicy="no-referrer" onerror="__cfThE(this,'${esc(v.id)}')">`; return u && u !== 'none' ? `<img src="${esc(u)}" alt="" draggable="false" decoding="async">` : `<span class="cf-ph" data-th="${esc(v.id)}">🎬</span>`; };
 function thumbPaint(id) { const u = thumbUrl[id]; if (!u || u === 'none') return; document.querySelectorAll(`[data-th="${CSS.escape(id)}"]`).forEach(ph => { const img = new Image(); img.alt = ''; img.draggable = false; img.decoding = 'async'; img.src = u; img.onerror = () => { thumbUrl[id] = 'none'; img.replaceWith(Object.assign(document.createElement('span'), {className: 'cf-ph', textContent: '🎬'})); }; ph.replaceWith(img); }); }
 function thumbWant(id) { if (thumbUrl[id] || thumbIn.has(id)) return; thumbIn.add(id); thumbQ.push(id); thumbPump(); }
 function thumbPump() { while (thumbBusy < 4 && thumbQ.length) { const id = thumbQ.shift(); thumbBusy++; thumbLoad(id).finally(() => { thumbBusy--; thumbIn.delete(id); thumbPump(); }); } }
@@ -997,8 +998,18 @@ function phoneCal() {
   <div class="card cf-mcal"><div class="cf-mh2"><button class="ic" data-cfa="mMon" data-k="-1" aria-label="Попередній місяць">‹</button><b>${esc(mt)}</b><button class="ic" data-cfa="mMon" data-k="1" aria-label="Наступний місяць">›</button></div>
   <div class="cf-mg">${['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map(x => `<small>${x}</small>`).join('')}${cells}</div>
   <div class="cf-mlh"><b>${esc(dl)}</b><span class="sp"></span><button class="btn sm" data-cfa="mNew">＋ Публікація</button></div>
-  ${list.length ? `<ul class="cf-ml">${list.map(p => { const a = pubAcc(p), st = p.status || 'SCHEDULED'; return `<li><button data-cfa="pubOpen" data-id="${esc(p.id)}" style="--lc:${esc(pubColor(p))}"><time>${p.time ? esc(M.fmtT(p.time)) : '—'}</time><span><b>${st === 'PUBLISHED' ? '✓ ' : st === 'DRAFT' ? '✎ ' : ''}${esc(shortT(pubTitle(p)))}</b><small>${esc(a ? (a.icon || platOf(a.platform).icon) + ' ' + (a.name || a.handle) : platOf(p.platform || 'other').name)}${st !== 'SCHEDULED' ? ' · ' + PSTAT[st][0].toLowerCase() : ''}</small></span></button></li>`; }).join('')}</ul>` : '<p class="empty">Немає публікацій на цей день</p>'}
-  <label class="cf-chk" style="margin-top:8px"><input type="checkbox" data-cfc="calCancel" ${C.calCancel ? 'checked' : ''}> показувати скасовані</label></div>`;
+  ${list.length ? `<ul class="cf-ml">${list.map(p => { const a = pubAcc(p), st = p.status || 'SCHEDULED', v = C.videos.get(p.videoId); return `<li>${v ? `<button class="cf-mlth" data-cfa="open" data-id="${esc(v.id)}" aria-label="Переглянути відео">${thumbHtml(v)}<i>▶</i></button>` : ''}<button data-cfa="pubOpen" data-id="${esc(p.id)}" style="--lc:${esc(pubColor(p))}"><time>${p.time ? esc(M.fmtT(p.time)) : '—'}</time><span><b>${st === 'PUBLISHED' ? '✓ ' : st === 'DRAFT' ? '✎ ' : ''}${esc(shortT(pubTitle(p)))}</b><small>${esc(a ? (a.icon || platOf(a.platform).icon) + ' ' + (a.name || a.handle) : platOf(p.platform || 'other').name)}${st !== 'SCHEDULED' ? ' · ' + PSTAT[st][0].toLowerCase() : ''}</small></span></button></li>`; }).join('')}</ul>` : '<p class="empty">Немає публікацій на цей день</p>'}
+  <label class="cf-chk" style="margin-top:8px"><input type="checkbox" data-cfc="calCancel" ${C.calCancel ? 'checked' : ''}> показувати скасовані</label></div>
+  ${agenda()}`;
+}
+// найближчі публікації з мініатюрами — щоб одразу було видно, що і коли виходить
+function agenda() {
+  const t0 = todayK(), up = [...C.pubs.values()].filter(p => p.date >= t0 && p.status !== 'CANCELLED' && p.status !== 'PUBLISHED').sort((a, b) => (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99'))).slice(0, 12);
+  if (!up.length) return '';
+  return `<div class="card" style="margin-top:14px"><div class="cf-sh"><b>Найближчі публікації</b></div><div class="cf-ag">${up.map(p => { const v = C.videos.get(p.videoId), a = pubAcc(p);
+    const dl = new Date(p.date + 'T12:00').toLocaleDateString('uk', {weekday: 'short', day: 'numeric', month: 'short'});
+    return `<div class="cf-agi" style="--lc:${esc(pubColor(p))}">${v ? `<button class="cf-agth" data-cfa="open" data-id="${esc(v.id)}" aria-label="Переглянути відео">${thumbHtml(v)}<i>▶</i></button>` : '<span class="cf-agth"><span class="cf-ph">🎬</span></span>'}
+    <button class="cf-agt" data-cfa="pubOpen" data-id="${esc(p.id)}"><b>${esc(dl)}${p.time ? ' · ' + esc(M.fmtT(p.time)) : ''}</b><small>${esc(a ? (a.icon || platOf(a.platform).icon) + ' ' + (a.name || a.handle) : platOf(p.platform || 'other').name)}</small></button></div>`; }).join('')}</div></div>`;
 }
 function phoneVids() {
   const list = calVids(), cntP = id => [...C.pubs.values()].filter(p => p.videoId === id && p.status !== 'CANCELLED').length;
@@ -1174,7 +1185,10 @@ function drawModal() {
     const b = C.blob && C.blob.id === v.id ? C.blob : null;
     const useStream = !m.drive && swUsable() && tokenValid();
     // без доступу до Drive нічого не вантажимо самі: мініатюра + кнопки (на телефоні — відкрити в Google Drive)
-    if (!useStream && !m.drive && !b) {
+    if (isPhone() && !b) {
+      body = `<div class="cf-pframe"><iframe src="https://drive.google.com/file/d/${encodeURIComponent(v.id)}/preview" allow="autoplay; fullscreen" allowfullscreen title="${esc(title(v))}"></iframe></div>
+      <div class="cf-pact"><a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Google Drive</a></div>`;
+    } else if (!useStream && !m.drive && !b) {
       body = `<div class="cf-stage ${vert ? 'v' : 'h'} cf-poster"><div class="cf-th">${thumbHtml(v)}</div>
       <a class="cf-bigplay" href="${driveUrl(v.id)}" target="_blank" rel="noopener" aria-label="Відкрити відео в Google Drive">▶</a></div>
       <div class="cf-pact"><a class="btn sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">▶ Відкрити в Google Drive</a>
@@ -1205,7 +1219,8 @@ function drawModal() {
     <dt>Доступність</dt><dd>${AV[v.availabilityStatus] || '—'}</dd></dl>
     <a href="${driveUrl(v.id)}" target="_blank" rel="noopener" class="cf-link">↗ Відкрити в Google Drive</a></div></div>`;
   }
-  el.innerHTML = `<div class="cf-mbox cf-vbox"><div class="cf-mh"><b>${esc(title(v))}</b><span class="sp"></span><button class="ic" data-cfa="modalClose" aria-label="Закрити">×</button></div>${nav}<div class="cf-vbody">${body}</div></div>`;
+  el.classList.toggle('cf-phone', isPhone() && m.type === 'play');
+  el.innerHTML = `<div class="cf-mbox cf-vbox"><div class="cf-mh"><b>${esc(isPhone() ? shortT(title(v)) : title(v))}</b><span class="sp"></span><button class="ic" data-cfa="modalClose" aria-label="Закрити">×</button></div>${nav}<div class="cf-vbody">${body}</div></div>`;
   const sv = el.querySelector('video[data-src]'); if (sv) swToken().then(() => { if (sv.isConnected) { sv.src = sv.dataset.src; sv.play().catch(() => {}); } });
 }
 function freeBlob() { if (C.blob && C.blob.url) URL.revokeObjectURL(C.blob.url); if (C.blob && C.blob.ctrl) C.blob.ctrl.abort(); C.blob = null; }
