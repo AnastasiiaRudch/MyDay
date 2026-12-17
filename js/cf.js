@@ -1355,12 +1355,13 @@ function drawModal() {
     const b = C.blob && C.blob.id === v.id ? C.blob : null;
     const useStream = !m.drive && swUsable() && tokenValid();
     // без доступу до Drive нічого не вантажимо самі: мініатюра + кнопки (на телефоні — відкрити в Google Drive)
-    if (isPhone() && !b && !useStream && !m.drive) {
+    const homeApp = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    if (isPhone() && !b && !useStream && !m.drive && homeApp) {
       body = `<div class="cf-stage ${vert ? 'v' : 'h'} cf-poster"><div class="cf-th">${thumbHtml(v)}</div>
       <button class="cf-bigplay" data-cfa="playRedir" data-id="${esc(v.id)}" aria-label="Програти">▶</button></div>
       <div class="cf-pact"><button class="btn sm" data-cfa="playRedir" data-id="${esc(v.id)}">▶ Програти</button><button class="btn gh sm" data-cfa="playDrive" data-id="${esc(v.id)}">Плеєр Google</button><a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Google Drive</a></div>
       <p class="hint" style="margin:4px 0 0;text-align:center">«Програти» на хвилинку відкриє сторінку Google, щоб дати кабінету доступ до відео на годину, і повернеться сюди.</p>`;
-    } else if (isPhone() && !b && m.drive) {
+    } else if (isPhone() && !b && !useStream) {
       body = `<div class="cf-pframe"><iframe src="https://drive.google.com/file/d/${encodeURIComponent(v.id)}/preview" allow="autoplay; fullscreen" allowfullscreen title="${esc(title(v))}"></iframe></div>
       <div class="cf-pact"><a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Google Drive</a></div>
       <p class="hint" style="margin:4px 0 0;text-align:center">Якщо замість відео Google просить «Дозволити файли cookie» — натисни цю кнопку й підтвердь. Якщо бачиш помилку Google — відкрий у Google Drive.</p>`;
