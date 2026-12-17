@@ -1103,7 +1103,7 @@ body.cf-noscroll{overflow:hidden}
 .cf-mcat .cf-qadd{margin:6px;width:calc(100% - 12px);box-sizing:border-box}
 /* плеєр Google на телефоні: керування меншого розміру */
 .cf-pframe{position:relative}
-.cf-pframe iframe{position:absolute;left:0;top:0;width:142.86%;height:142.86%;transform:scale(.7);transform-origin:0 0}
+.cf-pframe iframe{position:absolute;left:0;top:0;width:200%;height:200%;transform:scale(.5);transform-origin:0 0}
 .cf-menu.cf-mcat>.cf-mct{display:flex;cursor:default;padding:4px 6px 6px}.cf-menu.cf-mcat>.cf-mct:hover{background:none}
 .cf-menu.cf-mcat>.cf-mcl{display:flex;flex-direction:column;padding:0;cursor:default;max-height:260px;overflow:auto}.cf-menu.cf-mcat>.cf-mcl:hover{background:none}
 .cf-mcl>button{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;font-size:13.5px;font-weight:600;color:var(--ink)}
@@ -1147,3 +1147,8 @@ body.cf-noscroll{overflow:hidden}
 .cf-stl select{border-radius:12px;padding:6px 8px;background:var(--soft);border:0;color:var(--ink)}
 .cf-mct .cf-mx{width:26px;height:26px;font-size:16px}
 .cf-menu.cf-mcat>.cf-mct{align-items:center}
+
+.cf-menu.cf-qfm>.cf-qfh{display:flex;align-items:center;padding:4px 4px 6px 10px;cursor:default;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.cf-menu.cf-qfm>.cf-qfh:hover{background:none}
+.cf-filters{position:relative}
+.cf-fx{position:absolute;top:8px;right:8px;width:30px;height:30px;font-size:18px;z-index:2}

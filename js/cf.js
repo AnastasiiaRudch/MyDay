@@ -741,7 +741,7 @@ function quickBtns(folders) {
     if (k === 'fav') return `<button class="btn gh sm cf-qf ${f.fav ? 'on' : ''}" data-cfa="f" data-k="fav" data-v="1">★ Обране</button>`;
     const multi = !['dur', 'added'].includes(k), opts = C.qf === k ? qfOpts(k, folders) : [];
     return `<div class="cf-qfw"><button class="btn gh sm cf-qf ${n ? 'on' : ''}" data-cfa="qf" data-k="${k}" aria-expanded="${C.qf === k}">${QF[k][0]} ${QF[k][1]}${n && multi ? ` · ${n}` : ''} ▾</button>
-    ${C.qf === k ? `<div class="cf-menu cf-qfm" role="menu">${opts.length ? opts.map(([fk, v, lbl, on]) => `<button data-cfa="f" data-k="${fk}" data-v="${esc(v)}" role="menuitem${multi ? 'checkbox' : 'radio'}" aria-checked="${on}" class="${on ? 'on' : ''}">${multi ? `<i class="cf-ck ${on ? 'on' : ''}" style="--lc:var(--pri)">${on ? '✓' : ''}</i>` : on ? '● ' : '○ '}${esc(lbl)}</button>`).join('') : '<p class="hint" style="padding:6px 10px;margin:0">Немає варіантів</p>'}
+    ${C.qf === k ? `<div class="cf-menu cf-qfm" role="menu"><div class="cf-qfh"><b>${QF[k][1]}</b><span class="sp"></span><button class="ic cf-mx" data-cfa="qfX" aria-label="Закрити">×</button></div>${opts.length ? opts.map(([fk, v, lbl, on]) => `<button data-cfa="f" data-k="${fk}" data-v="${esc(v)}" role="menuitem${multi ? 'checkbox' : 'radio'}" aria-checked="${on}" class="${on ? 'on' : ''}">${multi ? `<i class="cf-ck ${on ? 'on' : ''}" style="--lc:var(--pri)">${on ? '✓' : ''}</i>` : on ? '● ' : '○ '}${esc(lbl)}</button>`).join('') : '<p class="hint" style="padding:6px 10px;margin:0">Немає варіантів</p>'}
     ${n ? `<button data-cfa="qfClr" data-k="${k}" class="cf-qfc">Очистити</button>` : ''}</div>` : ''}</div>`;
   }).join('');
 }
@@ -758,7 +758,7 @@ function libView() {
   <button class="btn gh sm ${C.sel ? 'on' : ''}" data-cfa="selMode">${C.sel ? 'Готово' : '☑ Вибрати'}</button>
 </div>
   ${bulkBar(vids)}
-  ${C.fOpen ? `<div class="cf-filters">
+  ${C.fOpen ? `<div class="cf-filters"><button class="ic cf-fx" data-cfa="fToggle" aria-label="Закрити фільтри" title="Закрити">×</button>
    <div><span>Колекція</span>${folders.map(x => chip('folder', x, '📁 ' + esc(x), C.f.folder.includes(x))).join('')}</div>
    <div><span>Категорія</span>${smartList().filter(x => x[0] !== 'all').map(([k, n, ic]) => chip('smart', k, ic + ' ' + n, C.f.smart.includes(k))).join('')}${colTree().map(([x]) => chip('col', x.id, esc((x.icon || '') + ' ' + x.name), C.f.col.includes(x.id))).join('')}</div>
    ${C.tags.size ? `<div><span>Теги</span>${[...C.tags.values()].map(x => chip('tag', x.id, '#' + esc(x.name), C.f.tag.includes(x.id))).join('')}</div>` : ''}
@@ -1536,6 +1536,7 @@ const ACT = {
     if (['prep','folder','col','smart','tag'].includes(k)) f[k] = f[k].includes(v) ? f[k].filter(x => x !== v) : [...f[k], v];
     else if (k === 'fav' || k === 'arch') f[k] = !f[k]; else { f[k] = f[k] === v && ['dur', 'added'].includes(k) ? 'all' : v; if (['dur', 'added'].includes(k)) C.qf = null; }
     C.lim = 120; M.render(); },
+  qfX: () => { C.qf = null; M.render(); },
   qf: b => { C.qf = C.qf === b.dataset.k ? null : b.dataset.k; M.render(); },
   qfClr: b => { const k = b.dataset.k, f = C.f; if (k === 'cat') { f.smart = []; f.col = []; } else if (['folder','prep','tag'].includes(k)) f[k] = []; else f[k] = 'all'; C.qf = null; C.lim = 120; M.render(); },
   sortSet: b => { C.sort = b.dataset.k; M.render(); },
