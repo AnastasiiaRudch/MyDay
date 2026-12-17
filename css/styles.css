@@ -1103,7 +1103,8 @@ body.cf-noscroll{overflow:hidden}
 .cf-mcat .cf-qadd{margin:6px;width:calc(100% - 12px);box-sizing:border-box}
 /* плеєр Google на телефоні: керування меншого розміру */
 .cf-pframe{position:relative}
-.cf-pframe iframe{position:absolute;left:0;top:0;width:200%;height:200%;transform:scale(.5);transform-origin:0 0}
+.cf-pframe iframe{position:absolute;left:0;top:0;width:100%;height:100%}
+@media(max-width:600px){.cf-pframe iframe{position:absolute;left:0;top:0;width:200%;height:200%;transform:scale(.5);transform-origin:0 0}}
 .cf-menu.cf-mcat>.cf-mct{display:flex;cursor:default;padding:4px 6px 6px}.cf-menu.cf-mcat>.cf-mct:hover{background:none}
 .cf-menu.cf-mcat>.cf-mcl{display:flex;flex-direction:column;padding:0;cursor:default;max-height:260px;overflow:auto}.cf-menu.cf-mcat>.cf-mcl:hover{background:none}
 .cf-mcl>button{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;font-size:13.5px;font-weight:600;color:var(--ink)}
