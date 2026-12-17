@@ -1121,3 +1121,13 @@ body.cf-noscroll{overflow:hidden}
 .cf-reset{all:unset;cursor:pointer;margin-left:10px;padding:4px 10px;border-radius:99px;background:var(--pri2);color:var(--onpri);font-size:12px;font-weight:700}
 .cf-tb{display:flex;align-items:center;gap:10px}.cf-tb progress{flex:1;max-width:220px;height:6px;accent-color:var(--pri)}
 .cf-si>button.cf-ed{flex:none;width:26px;height:26px;display:grid;place-items:center;border-radius:8px}
+/* CF: швидкі фільтри */
+.cf-qfw{position:relative;display:inline-flex}
+.cf-qf.on{background:var(--pri2);color:var(--onpri);border-color:transparent}
+.cf-menu.cf-qfm{left:0;right:auto;top:42px;max-height:340px;overflow:auto;min-width:240px}
+.cf-qfm>button{display:flex;align-items:center;gap:8px}
+.cf-qfm>button.on{font-weight:800}
+.cf-qfm>.cf-qfc{color:var(--mut);font-size:12.5px;border-top:1px solid var(--line);border-radius:0 0 10px 10px;margin-top:4px}
+.cf-sortseg button{padding:6px 12px;font-size:13px}
+@media(max-width:600px){.cf-menu.cf-qfm{position:fixed;left:10px!important;right:10px;top:auto;bottom:90px;max-height:60vh;min-width:0;z-index:120}}
+.cf-seg.cf-sortseg button{width:auto;padding:0 14px;border-radius:99px;font-size:13px;font-weight:700}
