@@ -809,14 +809,25 @@ function menuHtml(v) {
     <div class="cf-mcl cf-msep"><button data-cfa="mPlan" data-id="${esc(v.id)}" role="menuitem">📅 Запланувати${(() => { const n = [...C.pubs.values()].filter(p => p.videoId === v.id && p.status !== 'CANCELLED').length; return n ? ` <small class="cf-mcn">· уже ${n}</small>` : ''; })()}</button><button data-cfa="fav" data-id="${esc(v.id)}" role="menuitem">${v.favorite ? '☆ Прибрати з обраного' : '★ В обране'}</button><button data-cfa="details" data-id="${esc(v.id)}" role="menuitem">✎ Деталі</button></div></div>`;
 }
 const labelDots = v => { const L = [...labelsOf(v, 'col'), ...labelsOf(v, 'cat')].slice(0, 4), T = labelsOf(v, 'tag').slice(0, 3); return L.length || T.length ? `<div class="cf-lbl">${L.map(x => `<i style="--lc:${esc(x.color || '#999')}" title="${esc(x.name)}">${esc(x.icon || '')}${esc(x.name)}</i>`).join('')}${T.map(x => `<i class="t">#${esc(x.name)}</i>`).join('')}</div>` : ''; };
+// мітка дати публікації на мініатюрі: найближча запланована (або остання опублікована)
+function planTag(v) {
+  const ps = [...C.pubs.values()].filter(p => p.videoId === v.id && p.date && p.status !== 'CANCELLED');
+  if (!ps.length) return '';
+  const t0 = todayK(), up = ps.filter(p => p.status !== 'PUBLISHED' && p.date >= t0).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+  const p = up[0] || ps.sort((a, b) => b.date.localeCompare(a.date))[0], late = p.status !== 'PUBLISHED' && p.date < t0;
+  const d = new Date(p.date + 'T12:00').toLocaleDateString('uk', {day: 'numeric', month: 'short'}).replace('.', '');
+  const icon = p.status === 'PUBLISHED' ? '✓' : late ? '⚠' : p.date === t0 ? '⏰' : '📅';
+  const today = p.status !== 'PUBLISHED' && p.date === t0;
+  return `<span class="cf-plan ${p.status === 'PUBLISHED' ? 'done' : late ? 'late' : today ? 'today' : 'up'}" title="${p.status === 'PUBLISHED' ? 'Опубліковано' : late ? 'Дата вже минула' : today ? 'Сьогодні' : 'Заплановано'}">${icon} ${esc(d)}${p.time ? ' · ' + esc(M.fmtT(p.time)) : ''}${ps.length > 1 ? ` <em>+${ps.length - 1}</em>` : ''}</span>`;
+}
 function card(v) {
   const vert = v.height && v.width ? v.height >= v.width : true, sel = C.sel, on = sel && sel.has(v.id);
-  return `<article class="cf-card ${v.availabilityStatus !== 'AVAILABLE' ? 'miss' : ''} ${on ? 'sel' : ''}" draggable="${sel ? 'false' : 'true'}" data-vid="${esc(v.id)}"><button class="cf-th ${vert ? '' : 'wide'}" data-cfa="${sel ? 'selT' : 'open'}" data-id="${esc(v.id)}" aria-label="${sel ? 'Вибрати' : 'Переглянути'} «${esc(title(v))}»" ${sel ? `aria-pressed="${on}"` : ''}>${thumbHtml(v)}${sel ? `<span class="cf-chk2">${on ? '✓' : ''}</span>` : '<span class="cf-play">▶</span>'}${v.durationMs ? `<span class="cf-dur">${fmtDur(v.durationMs)}</span>` : ''}${v.favorite ? '<span class="cf-fav">★</span>' : ''}</button>
+  return `<article class="cf-card ${v.availabilityStatus !== 'AVAILABLE' ? 'miss' : ''} ${on ? 'sel' : ''}" draggable="${sel ? 'false' : 'true'}" data-vid="${esc(v.id)}"><button class="cf-th ${vert ? '' : 'wide'}" data-cfa="${sel ? 'selT' : 'open'}" data-id="${esc(v.id)}" aria-label="${sel ? 'Вибрати' : 'Переглянути'} «${esc(title(v))}»" ${sel ? `aria-pressed="${on}"` : ''}>${thumbHtml(v)}${sel ? `<span class="cf-chk2">${on ? '✓' : ''}</span>` : '<span class="cf-play">▶</span>'}${v.durationMs ? `<span class="cf-dur">${fmtDur(v.durationMs)}</span>${planTag(v)}` : ''}${v.favorite ? '<span class="cf-fav">★</span>' : ''}</button>
   <div class="cf-ci"><div class="cf-crow"><b title="${esc(v.originalFileName)}">${esc(title(v))}</b>${menuBtn(v)}</div><small>📁 ${esc(v.driveFolderName || '')}${v.sizeBytes ? ' · ' + fmtSize(v.sizeBytes) : ''}</small>${badges(v)}${labelDots(v)}</div></article>`;
 }
 function rowItem(v) {
   const sel = C.sel, on = sel && sel.has(v.id);
-  return `<div class="cf-row ${v.availabilityStatus !== 'AVAILABLE' ? 'miss' : ''} ${on ? 'sel' : ''}" draggable="${sel ? 'false' : 'true'}" data-vid="${esc(v.id)}"><button class="cf-th" data-cfa="${sel ? 'selT' : 'open'}" data-id="${esc(v.id)}" aria-label="Переглянути «${esc(title(v))}»">${thumbHtml(v)}</button>
+  return `<div class="cf-row ${v.availabilityStatus !== 'AVAILABLE' ? 'miss' : ''} ${on ? 'sel' : ''}" draggable="${sel ? 'false' : 'true'}" data-vid="${esc(v.id)}"><button class="cf-th" data-cfa="${sel ? 'selT' : 'open'}" data-id="${esc(v.id)}" aria-label="Переглянути «${esc(title(v))}»">${thumbHtml(v)}${planTag(v)}</button>
   <div class="cf-ci"><b>${v.favorite ? '★ ' : ''}${esc(title(v))}</b><small>${esc(v.originalFileName || '')}</small><small>📁 ${esc(v.driveFolderName || '')}${v.durationMs ? ' · ' + fmtDur(v.durationMs) : ''}${v.width ? ` · ${v.width}×${v.height}` : ''}${v.sizeBytes ? ' · ' + fmtSize(v.sizeBytes) : ''}</small>${labelDots(v)}</div>
   ${badges(v)}<span class="cf-rd">${v.driveCreatedAt ? new Date(v.driveCreatedAt).toLocaleDateString('uk-UA', {day: 'numeric', month: 'short'}) : ''}</span><div class="cf-rm">${menuBtn(v)}</div></div>`;
 }
