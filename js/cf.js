@@ -99,7 +99,28 @@ const tokenValid = () => C.token && Date.now() < C.exp - 60000;
 // (не localStorage і не Firestore): він зникає разом із вкладкою і привʼязаний до акаунта Firebase.
 const TK = 'cf:tok';
 function keepToken() { try { if (C.token) sessionStorage.setItem(TK, JSON.stringify({t: C.token, e: C.exp, u: M.FB.user && M.FB.user.uid})); else sessionStorage.removeItem(TK); } catch {} }
-function restoreToken() { try { const x = JSON.parse(sessionStorage.getItem(TK) || 'null'); if (x && x.t && x.e > Date.now() + 60000 && M.FB.user && x.u === M.FB.user.uid) { C.token = x.t; C.exp = x.e; } } catch {} }
+function restoreToken() { try { const x = JSON.parse(sessionStorage.getItem(TK) || 'null'); if (x && x.t && x.e > Date.now() + 60000 && M.FB.user && (x.u === M.FB.user.uid || x.u === '*')) { C.token = x.t; C.exp = x.e; if (x.u === '*') keepToken(); } } catch {} }
+/* --- вхід через перехід на сторінку Google (для iPhone/iPad, зокрема застосунку з початкового екрана) ---
+   Вікна Google там працюють ненадійно, а плеєр Google усередині сторінки не бачить твій вхід (окреме сховище cookie).
+   Тому на сенсорних пристроях доступ на годину береться переходом на accounts.google.com і поверненням назад. */
+const redirUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
+function redirectAuth(videoId) {
+  if (!C.settings.clientId) return M.toast('Спершу підключи Google Drive на комп\'ютері');
+  try { sessionStorage.setItem('cf:pend', videoId || ''); } catch {}
+  const q = new URLSearchParams({client_id: C.settings.clientId, redirect_uri: redirUri(), response_type: 'token', scope: SCOPE, include_granted_scopes: 'true', state: 'cfplay'});
+  if (M.FB.user && M.FB.user.email) q.set('login_hint', M.FB.user.email);
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q);
+}
+(function catchRedirect() {
+  const h = location.hash || '';
+  if (!/state=cfplay/.test(h) || !/(access_token|error)=/.test(h)) return;
+  const q = new URLSearchParams(h.slice(1)), t = q.get('access_token');
+  if (t) { C.token = t; C.exp = Date.now() + (+(q.get('expires_in') || 3600) - 60) * 1000; try { sessionStorage.setItem(TK, JSON.stringify({t: C.token, e: C.exp, u: '*'})); } catch {} }
+  history.replaceState(null, '', location.pathname + location.search + '#blog');
+  setTimeout(() => { M.render(); if (!t) M.toast(q.get('error') === 'access_denied' ? 'Доступ не надано' : 'Google не дав доступ: ' + (q.get('error') || '')); }, 0);
+  let pend = ''; try { pend = sessionStorage.getItem('cf:pend') || ''; sessionStorage.removeItem('cf:pend'); } catch {}
+  if (t && pend) { const tryOpen = (n) => { if (C.videos.get(pend)) { C.modal = {type: 'play', id: pend}; drawModal(); } else if (n < 40) setTimeout(() => tryOpen(n + 1), 250); }; tryOpen(0); }
+})();
 // Тихе оновлення: Google дозволяє відкрити своє вікно лише у відповідь на дію людини,
 // тому, коли доступ закінчився або закінчується, оновлюємо його при першому ж натисканні в Content Factory.
 let silentBusy = false;
@@ -184,7 +205,6 @@ const swUsable = () => !!(SWR && SWR !== 'off' && navigator.serviceWorker && nav
 function swInit() {
   if (SWR || !('serviceWorker' in navigator) || window.claude || !M.FBH) return;
   // на телефоні плеєр кабінету не потрібен — прибираємо фонового помічника, щоб не займав памʼять
-  if (isPhone()) { SWR = 'off'; navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => { if (/cf-sw\.js/.test((r.active || r.waiting || r.installing || {}).scriptURL || '')) r.unregister(); })).catch(() => {}); return; }
   SWR = 'pending';
   navigator.serviceWorker.register('cf-sw.js', {scope: './'}).then(r => { SWR = r; navigator.serviceWorker.addEventListener('controllerchange', () => swToken()); swToken(); }).catch(() => { SWR = null; });
 }
@@ -1335,7 +1355,12 @@ function drawModal() {
     const b = C.blob && C.blob.id === v.id ? C.blob : null;
     const useStream = !m.drive && swUsable() && tokenValid();
     // без доступу до Drive нічого не вантажимо самі: мініатюра + кнопки (на телефоні — відкрити в Google Drive)
-    if (isPhone() && !b) {
+    if (isPhone() && !b && !useStream && !m.drive) {
+      body = `<div class="cf-stage ${vert ? 'v' : 'h'} cf-poster"><div class="cf-th">${thumbHtml(v)}</div>
+      <button class="cf-bigplay" data-cfa="playRedir" data-id="${esc(v.id)}" aria-label="Програти">▶</button></div>
+      <div class="cf-pact"><button class="btn sm" data-cfa="playRedir" data-id="${esc(v.id)}">▶ Програти</button><button class="btn gh sm" data-cfa="playDrive" data-id="${esc(v.id)}">Плеєр Google</button><a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Google Drive</a></div>
+      <p class="hint" style="margin:4px 0 0;text-align:center">«Програти» на хвилинку відкриє сторінку Google, щоб дати кабінету доступ до відео на годину, і повернеться сюди.</p>`;
+    } else if (isPhone() && !b && m.drive) {
       body = `<div class="cf-pframe"><iframe src="https://drive.google.com/file/d/${encodeURIComponent(v.id)}/preview" allow="autoplay; fullscreen" allowfullscreen title="${esc(title(v))}"></iframe></div>
       <div class="cf-pact"><a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Google Drive</a></div>
       <p class="hint" style="margin:4px 0 0;text-align:center">Якщо замість відео Google просить «Дозволити файли cookie» — натисни цю кнопку й підтвердь. Якщо бачиш помилку Google — відкрий у Google Drive.</p>`;
@@ -1574,6 +1599,7 @@ const ACT = {
   details: b => { C.menu = null; C.modal = {type: 'det', id: b.dataset.id}; drawModal(); M.render(); },
   modalClose: () => { C.modal = null; drawModal(); },
   playHere: b => playHere(b.dataset.id),
+  playRedir: b => redirectAuth(b.dataset.id),
   playKab: b => { const id = b.dataset.id; requestToken('').then(() => { C.modal = {type: 'play', id}; drawModal(); }).catch(() => M.toast('Доступ не надано')); },
   playDrive: b => { C.modal = {type: 'play', id: b.dataset.id, drive: true}; drawModal(); },
   fav: b => { const v = C.videos.get(b.dataset.id); C.menu = null; if (v) { userFields(v.id, {favorite: !v.favorite}); M.toast(v.favorite ? 'Прибрано з обраного' : 'Додано в обране'); } },
