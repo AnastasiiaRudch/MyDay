@@ -178,7 +178,7 @@ function swInit() {
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => {
   if (!e.data || !e.data.cfNeedToken || !e.ports || !e.ports[0]) return;
   const port = e.ports[0], t0 = Date.now();
-  if (!tokenValid()) silentRefresh();
+  if (!tokenValid() && !isPhone()) silentRefresh();
   (function wait() { if (tokenValid() || Date.now() - t0 > 8000) port.postMessage({cfToken: tokenValid() ? C.token : null}); else setTimeout(wait, 250); })();
 });
 function swToken() {
@@ -504,7 +504,7 @@ function syncBar() {
   const s = C.sync;
   if (s.running) return `<div class="cf-sync on"><span class="cf-spin"></span><b>Синхронізація</b><span>${esc(s.msg)}</span><span class="sp"></span><small>папок: ${s.folders}</small></div>`;
   if (s.err) return `<div class="cf-sync err"><b>⚠️</b><span>${esc(s.err)}</span><span class="sp"></span><button class="btn sm" data-cfa="reconnect">Підключити знову</button><button class="ic" data-cfa="errX" aria-label="Закрити">×</button></div>`;
-  if (C.settings.driveConnected && !tokenValid() && C.tab !== 'set') return `<div class="cf-sync"><span>Доступ до Google Drive оновиться сам при першому натисканні тут. Якщо ні — натисни кнопку.</span><span class="sp"></span><button class="btn sm" data-cfa="reconnect">Оновити доступ</button></div>`;
+  if (C.settings.driveConnected && !tokenValid() && C.tab !== 'set') return `<div class="cf-sync"><span>${isPhone() ? 'Доступ до Google Drive закінчився (він діє годину). Натисни кнопку, щоб оновити. Якщо сайт відкритий усередині Instagram чи Telegram, краще відкрий його в Safari.' : 'Доступ до Google Drive оновиться сам при першому натисканні тут. Якщо ні — натисни кнопку.'}</span><span class="sp"></span><button class="btn sm" data-cfa="reconnect">Оновити доступ</button></div>`;
   return '';
 }
 function soon() {
@@ -1273,6 +1273,8 @@ document.addEventListener('pointerdown', e => {
   if (!M.isBlogCF() || !(e.target.closest && e.target.closest('#view,#cfmodal,#cfbrowse'))) return;
   const b = e.target.closest('[data-cfa]');
   if (b && ['connect','reconnect','disconnect','clientSave','clientReset'].includes(b.dataset.cfa)) return;
+  // на телефоні вікно Google відкриваємо лише кнопкою: автоматичне вікно у вбудованих браузерах (Instagram, Telegram…) може «покласти» сторінку
+  if (isPhone()) return;
   silentRefresh();
 }, true);
 document.addEventListener('click', e => {
