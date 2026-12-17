@@ -977,7 +977,37 @@ function calVids() {
   if (q) list = list.filter(v => title(v).toLowerCase().includes(q) || String(v.originalFileName || '').toLowerCase().includes(q));
   return list.sort((a, b) => String(b.driveCreatedAt || b.importedAt || '').localeCompare(String(a.driveCreatedAt || a.importedAt || '')));
 }
+/* --- календар для телефона: без FullCalendar (на iPhone він «кладе» сторінку) --- */
+function phoneCal() {
+  const mc = C.mcal || (C.mcal = {m: todayK().slice(0, 7), d: todayK()});
+  const [y, m] = mc.m.split('-').map(Number), days = new Date(y, m, 0).getDate(), off = (new Date(y, m - 1, 1).getDay() + 6) % 7, t0 = todayK();
+  const byD = {};
+  for (const p of C.pubs.values()) if (p.date && (p.status !== 'CANCELLED' || C.calCancel)) (byD[p.date] = byD[p.date] || []).push(p);
+  const mt = new Date(y, m - 1, 1).toLocaleDateString('uk', {month: 'long', year: 'numeric'});
+  const cells = [...Array(off)].map(() => '<span></span>').join('') + [...Array(days)].map((_, i) => {
+    const d = `${mc.m}-${String(i + 1).padStart(2, '0')}`, ps = byD[d] || [];
+    return `<button class="cf-md ${d === t0 ? 'td' : ''} ${d === mc.d ? 'on' : ''} ${C.pickV ? 'pick' : ''}" data-cfa="mDay" data-d="${d}" aria-label="${i + 1}${ps.length ? ', публікацій: ' + ps.length : ''}"><b>${i + 1}</b><i>${ps.slice(0, 4).map(p => `<em style="background:${esc(pubColor(p))}"></em>`).join('')}</i></button>`;
+  }).join('');
+  const list = (byD[mc.d] || []).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+  const dl = new Date(mc.d + 'T12:00').toLocaleDateString('uk', {weekday: 'long', day: 'numeric', month: 'long'});
+  const pv = C.pickV && C.videos.get(C.pickV);
+  return `${pv ? `<div class="cf-sync on"><span>Обери день для «${esc(shortT(title(pv)))}»</span><span class="sp"></span><button class="ic" data-cfa="pickX" aria-label="Скасувати">×</button></div>` : ''}
+  <div class="card cf-mcal"><div class="cf-mh2"><button class="ic" data-cfa="mMon" data-k="-1" aria-label="Попередній місяць">‹</button><b>${esc(mt)}</b><button class="ic" data-cfa="mMon" data-k="1" aria-label="Наступний місяць">›</button></div>
+  <div class="cf-mg">${['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map(x => `<small>${x}</small>`).join('')}${cells}</div>
+  <div class="cf-mlh"><b>${esc(dl)}</b><span class="sp"></span><button class="btn sm" data-cfa="mNew">＋ Публікація</button></div>
+  ${list.length ? `<ul class="cf-ml">${list.map(p => { const a = pubAcc(p), st = p.status || 'SCHEDULED'; return `<li><button data-cfa="pubOpen" data-id="${esc(p.id)}" style="--lc:${esc(pubColor(p))}"><time>${p.time ? esc(M.fmtT(p.time)) : '—'}</time><span><b>${st === 'PUBLISHED' ? '✓ ' : st === 'DRAFT' ? '✎ ' : ''}${esc(shortT(pubTitle(p)))}</b><small>${esc(a ? (a.icon || platOf(a.platform).icon) + ' ' + (a.name || a.handle) : platOf(p.platform || 'other').name)}${st !== 'SCHEDULED' ? ' · ' + PSTAT[st][0].toLowerCase() : ''}</small></span></button></li>`; }).join('')}</ul>` : '<p class="empty">Немає публікацій на цей день</p>'}
+  <label class="cf-chk" style="margin-top:8px"><input type="checkbox" data-cfc="calCancel" ${C.calCancel ? 'checked' : ''}> показувати скасовані</label></div>`;
+}
+function phoneVids() {
+  const list = calVids(), cntP = id => [...C.pubs.values()].filter(p => p.videoId === id && p.status !== 'CANCELLED').length;
+  return `<div class="card cf-cv" style="margin-top:14px"><div class="cf-sh"><b>Відео <small>${list.length}</small></b></div>
+  <input class="in" data-cfi="calQ" value="${esc(C.calQ)}" placeholder="Пошук відео" aria-label="Пошук відео">
+  <p class="hint" style="margin:6px 2px">Натисни «Запланувати», а потім день у календарі.</p>
+  <ul class="cf-dvl">${list.slice(0, C.calLim).map(v => { const n = cntP(v.id); return `<li class="cf-dvr ${C.pickV === v.id ? 'on' : ''}"><span class="cf-dvth">${thumbHtml(v)}</span><div><b>${esc(shortT(title(v)))}</b><small>${v.durationMs ? fmtDur(v.durationMs) : ''}${n ? ` · 📅 ${n}` : ''}</small></div><button class="btn ${C.pickV === v.id ? '' : 'gh'} sm" data-cfa="pickV" data-id="${esc(v.id)}">${C.pickV === v.id ? 'Обери день ↑' : 'Запланувати'}</button></li>`; }).join('') || '<li class="empty">Немає відео</li>'}</ul>
+  ${list.length > C.calLim ? `<button class="btn gh sm" data-cfa="calMore" style="margin-top:8px">Показати ще (${list.length - C.calLim})</button>` : ''}</div>`;
+}
 function calView() {
+  if (isPhone()) return phoneCal() + phoneVids();
   const s = C.settings, full = C.calFull, left = full && s.calLeft !== false, mid = s.calMid !== false, sel = C.calSel;
   const cntP = id => [...C.pubs.values()].filter(p => p.videoId === id && p.status !== 'CANCELLED').length;
   const si = (k, ic, n, extra = '') => `<button class="cf-si ${sel === k ? 'on' : ''}" data-cfa="calSel" data-k="${esc(k)}" ${extra}><span>${ic}</span>${esc(n)}</button>`;
@@ -1294,6 +1324,12 @@ const ACT = {
   calSel: b => { C.calSel = b.dataset.k; C.calLim = 150; M.render(); },
   calPanel: b => { const k = b.dataset.k; C.settings[k] = C.settings[k] === false; saveSettings({[k]: C.settings[k]}); M.render(); },
   calMode: b => calSet(b.dataset.k),
+  mMon: b => { const [y, m] = C.mcal.m.split('-').map(Number), d = new Date(y, m - 1 + +b.dataset.k, 1); C.mcal.m = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; M.render(); },
+  mDay: b => { const d = b.dataset.d; if (C.pickV) { const id = C.pickV; C.pickV = null; C.mcal.d = d; pubFromVideo(id, d, ''); M.render(); return; } C.mcal.d = d; M.render(); },
+  mNew: () => openPubNew(C.mcal.d, ''),
+  pubOpen: b => openPub(b.dataset.id),
+  pickV: b => { C.pickV = C.pickV === b.dataset.id ? null : b.dataset.id; M.render(); if (C.pickV) scrollTo({top: 0, behavior: 'smooth'}); },
+  pickX: () => { C.pickV = null; M.render(); },
   calFull: () => { C.calFull = !C.calFull; try { localStorage.setItem('kab:cf:calfull', C.calFull ? '1' : ''); } catch {} document.body.classList.toggle('cf-noscroll', C.calFull); M.render(); },
   calMore: () => { C.calLim += 150; M.render(); },
   acc: b => { C.acc = {kind: 'acc', id: b.dataset.id || null}; drawAcc(); setTimeout(() => document.getElementById('cf-a-name')?.focus(), 30); },

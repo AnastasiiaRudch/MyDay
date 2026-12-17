@@ -1052,3 +1052,20 @@ body.cf-noscroll{overflow:hidden}
 .cf-poster .cf-th img{width:100%;height:100%;object-fit:cover}
 .cf-bigplay{position:absolute;inset:0;margin:auto;width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.88);color:#222;font-size:28px;text-decoration:none;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .cf-log{white-space:pre-wrap;font-size:11px;line-height:1.45;background:var(--soft);padding:10px;border-radius:12px;max-height:340px;overflow:auto;margin:8px 0}
+/* CF: календар для телефона */
+.cf-mcal{padding:14px}
+.cf-mh2{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cf-mh2 b{font-size:18px;text-transform:capitalize}
+.cf-mg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cf-mg small{font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--mut);padding:2px 0}
+.cf-md{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0 6px;border-radius:12px;min-height:40px}
+.cf-md b{font-size:14px;font-weight:700}
+.cf-md i{display:flex;gap:2px;height:6px}.cf-md em{width:6px;height:6px;border-radius:50%}
+.cf-md.td b{color:var(--pri)}.cf-md.on{background:var(--pri2);color:var(--onpri)}.cf-md.on b{color:inherit}
+.cf-md.pick{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pri) 35%,transparent)}
+.cf-mlh{display:flex;align-items:center;gap:8px;margin:14px 2px 8px}.cf-mlh b{text-transform:capitalize}
+.cf-ml{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.cf-ml button{all:unset;cursor:pointer;display:flex;gap:10px;align-items:center;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:14px;background:var(--soft);border-left:4px solid var(--lc)}
+.cf-ml time{font-weight:800;font-variant-numeric:tabular-nums;min-width:44px}
+.cf-ml span{display:flex;flex-direction:column;min-width:0}.cf-ml b{font-size:14px}.cf-ml small{font-size:12px;color:var(--mut)}
+.cf-dvr.on{box-shadow:inset 0 0 0 2px var(--pri)}
