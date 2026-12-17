@@ -62,7 +62,7 @@ function ensureListen() {
   if (!isPhone()) loadGis();   // заздалегідь, щоб кнопка «Підключити» відкривала вікно Google одразу
   const ud = userDoc();
   C.unsub.push(ud.collection('cfVideos').onSnapshot(s => {
-    s.docChanges().forEach(ch => { if (ch.type === 'removed') C.videos.delete(ch.doc.id); else C.videos.set(ch.doc.id, {id: ch.doc.id, ...ch.doc.data()}); });
+    dSnap++; s.docChanges().forEach(ch => { if (ch.type === 'removed') C.videos.delete(ch.doc.id); else C.videos.set(ch.doc.id, {id: ch.doc.id, ...ch.doc.data()}); });
     C.loaded.v = true; rerender();
   }, e => { C.authErr = 'Немає доступу до бази Content Factory — перевір правила Firestore'; rerender(); }));
   C.unsub.push(ud.collection('cfFolders').onSnapshot(s => {
@@ -495,14 +495,15 @@ function gate() {
 /* --- діагностика: короткий журнал у localStorage, переживає «виліт» сторінки --- */
 const DLOG = 'kab:cf:log';
 function dlog(msg) { try { const a = JSON.parse(localStorage.getItem(DLOG) || '[]'); a.push(new Date().toTimeString().slice(0, 8) + ' ' + msg); localStorage.setItem(DLOG, JSON.stringify(a.slice(-80))); } catch {} }
-let dRc = 0, dLast = '', dOn = false;
+let dRc = 0, dLast = '', dOn = false, dSnap = 0, dTh = 0, dThE = 0, dBeat = 0;
 addEventListener('error', e => { if (M.isBlogCF()) dlog('ПОМИЛКА ' + (e.message || '') + ' @' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || '')); });
 addEventListener('unhandledrejection', e => { if (M.isBlogCF()) dlog('ПОМИЛКА(promise) ' + String(e.reason && (e.reason.message || e.reason)).slice(0, 120)); });
 setInterval(() => {
   if (!M.isBlogCF() || document.hidden) { dOn = false; return; }
   if (!dOn) { dOn = true; dlog(`СТАРТ ${isPhone() ? 'телефон' : 'компʼютер'} ${innerWidth}px ${navigator.userAgent.match(/(CriOS|FxiOS|Version|Chrome)\/[\d.]+/)?.[0] || ''}`); }
-  const line = `вкладка=${C.tab} рендерів=${dRc} вузлів=${document.getElementsByTagName('*').length} відео=${C.videos.size} публ=${C.pubs.size} fc=${FC ? 1 : 0}`;
-  dRc = 0; if (line !== dLast) { dLast = line; dlog(line); }
+  const line = `вкладка=${C.tab} рендерів=${dRc} вузлів=${document.getElementsByTagName('*').length} img=${document.images.length} знімків=${dSnap} мініатюр=${dTh}/${dThE} відео=${C.videos.size} публ=${C.pubs.size}`;
+  dRc = 0; dSnap = 0; dTh = 0; dThE = 0; dBeat++;
+  if (line !== dLast || dBeat % 3 === 0) { dLast = line; dlog(line); }
 }, 3000);
 function view() {
   dRc++;
@@ -558,9 +559,9 @@ async function thumbLoad(id) {
       if (url) {
         const blob = await (await fetch(url)).blob();
         if (cache) { try { await cache.put(thumbKey(v), new Response(blob, {headers: {'content-type': 'image/jpeg'}})); } catch {} }
-        thumbUrl[id] = URL.createObjectURL(blob); thumbPaint(id); return;
+        thumbUrl[id] = URL.createObjectURL(blob); thumbPaint(id); dTh++; return;
       }
-    } catch {}
+    } catch (e) { dThE++; }
   }
   if (!tokenValid() || isPhone()) return;   // без доступу — заглушка; мініатюра зʼявиться після синхронізації
   const blob = await thumbMake(v);
@@ -849,6 +850,7 @@ function globalListen() {
   const ud = M.FB.fs.collection('users').doc(uid);
   for (const [coll, map] of [['cfPublications', C.pubs], ['cfAccounts', C.accs], ['cfPlatforms', C.plats]])
     gUnsub.push(ud.collection(coll).onSnapshot(s => {
+      dSnap++;
       s.docChanges().forEach(ch => { if (ch.type === 'removed') map.delete(ch.doc.id); else map.set(ch.doc.id, {id: ch.doc.id, ...ch.doc.data()}); });
       pubsChanged();
     }, () => {}));
