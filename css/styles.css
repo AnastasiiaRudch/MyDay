@@ -1086,3 +1086,27 @@ body.cf-noscroll{overflow:hidden}
 .cf-agi .cf-agth i{width:30px;height:30px;font-size:12px;inset:auto auto 8px 8px}
 .cf-agt{all:unset;cursor:pointer;display:flex;flex-direction:column}.cf-agt b{font-size:12px}.cf-agt small{font-size:11px;color:var(--mut)}
 @media(max-width:600px){.cf-grid.compact{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.cf-grid.compact .cf-ci b{font-size:11px}.cf-grid.compact .cf-dur{font-size:10px;padding:2px 6px}}
+/* CF: колекції-папки, вибір категорії в меню */
+.cf-folds{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+.cf-fold{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:24px;background:var(--card);box-shadow:var(--sh,0 1px 0 rgba(0,0,0,.04))}
+.cf-fold:hover{box-shadow:inset 0 0 0 2px var(--pri)}
+.cf-fm{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.cf-fm .cf-th{border-radius:8px}
+.cf-fold b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cf-fold small{color:var(--mut)}
+@media(max-width:600px){.cf-folds{grid-template-columns:1fr}}
+.cf-mcat{min-width:240px;max-width:300px}
+.cf-mct{display:flex;align-items:center;gap:6px;padding:4px 6px 6px}
+.cf-mcl{max-height:260px;overflow:auto;display:flex;flex-direction:column}
+.cf-mcl button{display:flex;align-items:center;gap:8px}
+.cf-ck{width:20px;height:20px;border-radius:6px;border:2px solid var(--lc);display:grid;place-items:center;font-style:normal;font-size:12px;color:#fff;flex:none}
+.cf-ck.on{background:var(--lc)}
+.cf-mcat .cf-qadd{margin:6px;width:calc(100% - 12px);box-sizing:border-box}
+/* плеєр Google на телефоні: керування меншого розміру */
+.cf-pframe{position:relative}
+.cf-pframe iframe{position:absolute;left:0;top:0;width:142.86%;height:142.86%;transform:scale(.7);transform-origin:0 0}
+.cf-menu.cf-mcat>.cf-mct{display:flex;cursor:default;padding:4px 6px 6px}.cf-menu.cf-mcat>.cf-mct:hover{background:none}
+.cf-menu.cf-mcat>.cf-mcl{display:flex;flex-direction:column;padding:0;cursor:default;max-height:260px;overflow:auto}.cf-menu.cf-mcat>.cf-mcl:hover{background:none}
+.cf-mcl>button{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;font-size:13.5px;font-weight:600;color:var(--ink)}
+.cf-mcl>button:hover,.cf-mcl>button:focus-visible{background:var(--soft)}
+.cf-menu.cf-mcat>input.cf-qadd{margin:6px 4px 2px;padding:9px 12px;border-radius:12px;background:var(--soft);font-size:13.5px;cursor:text}
+.cf-menu.cf-mcat>input.cf-qadd:hover{background:var(--soft)}
