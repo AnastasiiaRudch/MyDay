@@ -734,7 +734,7 @@ function quickBtns(folders) {
 }
 function libView() {
   if (!C.loaded.v) return `<div class="card"><div class="cf-grid">${'<div class="cf-card sk"><div class="cf-th"></div><div class="cf-sk"></div></div>'.repeat(8)}</div></div>`;
-  if (!C.videos.size) return `<div class="card cf-empty"><div class="cf-ill">📂</div><h3>Відеотека порожня</h3><p>${C.folders.size ? 'У підключених папках ще немає відео. Додай їх на Google Drive і натисни «Синхронізувати».' : 'Підключи Google Drive і папку з відео — вони зʼявляться тут.'}</p><div class="row" style="justify-content:center">${C.folders.size && !isPhone() ? '<button class="btn" data-cfa="sync">↻ Синхронізувати</button>' : ''}<button class="btn gh" data-cfa="tab" data-k="set">До налаштувань</button></div></div>`;
+  if (!C.videos.size) return `<div class="card cf-empty"><div class="cf-ill">📂</div><h3>Відеотека порожня</h3><p>${C.folders.size ? 'У підключених папках ще немає відео. Додай їх на Google Drive і натисни «Синхронізувати».' : 'Підключи Google Drive і папку з відео — вони зʼявляться тут.'}</p><div class="row" style="justify-content:center"><button class="btn" data-cfa="tab" data-k="set">До налаштувань</button></div></div>`;
   const vids = filtered(), shown = vids.slice(0, C.lim), mode = C.settings.libraryView || 'grid', fa = fActive();
   const folders = [...new Set([...C.videos.values()].map(v => v.driveFolderName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'uk'));
   const chip = (k, val, n, on) => `<button class="cf-chip ${on ? 'on' : ''}" data-cfa="f" data-k="${k}" data-v="${esc(val)}">${n}</button>`;
@@ -743,7 +743,7 @@ function libView() {
   ${sortSel()}${quickBtns(folders)}
   <div class="cf-seg" role="group" aria-label="Вигляд">${[['grid','▦','Сітка'],['list','☰','Список'],['compact','⊞','Компактно']].map(([k, i, n]) => `<button class="${mode === k ? 'on' : ''}" data-cfa="viewMode" data-k="${k}" title="${n}" aria-label="${n}">${i}</button>`).join('')}</div>
   <button class="btn gh sm ${C.sel ? 'on' : ''}" data-cfa="selMode">${C.sel ? 'Готово' : '☑ Вибрати'}</button>
-  ${!isPhone() && C.settings.clientId ? `<button class="btn gh sm" data-cfa="sync" ${C.sync.running ? 'disabled' : ''} title="Забрати нові відео з папок Google Drive">↻ Синхронізувати</button>` : ''}</div>
+</div>
   ${bulkBar(vids)}
   ${C.fOpen ? `<div class="cf-filters">
    <div><span>Колекція</span>${folders.map(x => chip('folder', x, '📁 ' + esc(x), C.f.folder.includes(x))).join('')}</div>
@@ -764,16 +764,36 @@ function libView() {
 }
 const badges = v => { const av = v.availabilityStatus || 'UNKNOWN'; return `<div class="cf-badges"><em class="cf-st ${v.preparationStatus || 'RAW'}">${PREP[v.preparationStatus] || 'сире'}</em>${av !== 'AVAILABLE' ? `<em class="cf-av">${AV[av] || av}</em>` : ''}</div>`; };
 const menuBtn = v => `<button class="cf-dots" data-cfa="menu" data-id="${esc(v.id)}" aria-label="Дії з відео" aria-haspopup="menu">⋯</button>${C.menu === v.id ? menuHtml(v) : ''}`;
+// часто вживані категорії й статуси — для швидкого вибору з меню ⋯
+function topCats(v, n = 3) {
+  const cnt = new Map(); for (const x of C.videos.values()) for (const id of x.collectionIds || []) cnt.set(id, (cnt.get(id) || 0) + 1);
+  const all = [...C.cols.values()].sort((a, b) => (cnt.get(b.id) || 0) - (cnt.get(a.id) || 0) || (a.sortOrder || 0) - (b.sortOrder || 0));
+  const mine = new Set(v.collectionIds || []), top = all.slice(0, n);
+  for (const x of all) if (mine.has(x.id) && !top.includes(x)) top.push(x);   // відмічені для цього відео — завжди видно
+  return top;
+}
+function topStats(v, n = 3) {
+  const cnt = {}; for (const x of C.videos.values()) { const k = x.preparationStatus || 'RAW'; cnt[k] = (cnt[k] || 0) + 1; }
+  const all = Object.keys(PREP).sort((a, b) => (cnt[b] || 0) - (cnt[a] || 0)), top = all.slice(0, n), cur = v.preparationStatus || 'RAW';
+  if (!top.includes(cur)) top.push(cur);
+  return top;
+}
 function menuHtml(v) {
-  if (C.menuCat) {
-    const on = new Set(v.collectionIds || []);
-    return `<div class="cf-menu cf-mcat" role="menu"><div class="cf-mct"><button class="ic" data-cfa="menuCat" data-id="${esc(v.id)}" aria-label="Назад">‹</button><b>Категорії</b></div>
-    <div class="cf-mcl">${colTree().map(([x, d]) => `<button data-cfa="mLbl" data-id="${esc(x.id)}" data-v="${esc(v.id)}" role="menuitemcheckbox" aria-checked="${on.has(x.id)}" style="--lc:${esc(x.color || '#999')};padding-left:${12 + d * 14}px"><i class="cf-ck ${on.has(x.id) ? 'on' : ''}">${on.has(x.id) ? '✓' : ''}</i>${esc(x.icon || '')} ${esc(x.name)}</button>`).join('') || '<p class="hint" style="padding:6px 10px;margin:0">Ще немає категорій — створи першу нижче.</p>'}</div>
+  const on = new Set(v.collectionIds || []), cur = v.preparationStatus || 'RAW';
+  const catBtn = x => `<button data-cfa="mLbl" data-id="${esc(x.id)}" data-v="${esc(v.id)}" role="menuitemcheckbox" aria-checked="${on.has(x.id)}" style="--lc:${esc(x.color || '#999')}"><i class="cf-ck ${on.has(x.id) ? 'on' : ''}">${on.has(x.id) ? '✓' : ''}</i><span class="cf-sic">${esc(x.icon || '')}</span>${esc(x.name)}</button>`;
+  const stBtn = k => `<button data-cfa="mSt" data-k="${k}" data-v="${esc(v.id)}" role="menuitemradio" aria-checked="${cur === k}" class="${cur === k ? 'on' : ''}"><i class="cf-rd ${cur === k ? 'on' : ''}"></i>${esc(PREP[k])}</button>`;
+  if (C.menuSub === 'cat') return `<div class="cf-menu cf-mcat" role="menu"><div class="cf-mct"><button class="ic" data-cfa="menuSub" data-k="" data-id="${esc(v.id)}" aria-label="Назад">‹</button><b>Усі категорії</b></div>
+    <div class="cf-mcl">${colTree().map(([x]) => catBtn(x)).join('') || '<p class="hint" style="padding:6px 10px;margin:0">Ще немає категорій — створи першу нижче.</p>'}</div>
     <input class="in cf-qadd" placeholder="＋ нова категорія" data-cfe="qadd" data-k="col" data-v="${esc(v.id)}" aria-label="Нова категорія"></div>`;
-  }
-  return `<div class="cf-menu" role="menu"><button data-cfa="open" data-id="${esc(v.id)}" role="menuitem">▶ Переглянути</button><button data-cfa="menuCat" data-id="${esc(v.id)}" role="menuitem">🏷 Категорії${(v.collectionIds || []).length ? ` · ${(v.collectionIds || []).length}` : ''} ›</button><button data-cfa="details" data-id="${esc(v.id)}" role="menuitem">✎ Деталі</button>
-  <button data-cfa="fav" data-id="${esc(v.id)}" role="menuitem">${v.favorite ? '☆ Прибрати з обраного' : '★ В обране'}</button><button data-cfa="arch" data-id="${esc(v.id)}" role="menuitem">${v.archived ? '↩ Повернути з архіву' : '🗄 В архів (лише в кабінеті)'}</button>
-  <a href="${driveUrl(v.id)}" target="_blank" rel="noopener" role="menuitem">↗ Відкрити в Google Drive</a></div>`;
+  if (C.menuSub === 'st') return `<div class="cf-menu cf-mcat" role="menu"><div class="cf-mct"><button class="ic" data-cfa="menuSub" data-k="" data-id="${esc(v.id)}" aria-label="Назад">‹</button><b>Усі статуси</b></div>
+    <div class="cf-mcl">${Object.keys(PREP).map(stBtn).join('')}</div></div>`;
+  const tc = topCats(v), ts = topStats(v);
+  return `<div class="cf-menu cf-mcat cf-mq" role="menu">
+    <div class="cf-mct"><b>Категорії</b></div>
+    <div class="cf-mcl">${tc.map(catBtn).join('')}<button data-cfa="menuSub" data-k="cat" data-id="${esc(v.id)}" class="cf-more">${tc.length ? 'Інші категорії…' : '＋ Створити категорію'} ›</button></div>
+    <div class="cf-mct"><b>Статус</b></div>
+    <div class="cf-mcl">${ts.map(stBtn).join('')}${ts.length < Object.keys(PREP).length ? `<button data-cfa="menuSub" data-k="st" data-id="${esc(v.id)}" class="cf-more">Інші статуси… ›</button>` : ''}</div>
+    <div class="cf-mcl cf-msep"><button data-cfa="fav" data-id="${esc(v.id)}" role="menuitem">${v.favorite ? '☆ Прибрати з обраного' : '★ В обране'}</button><button data-cfa="details" data-id="${esc(v.id)}" role="menuitem">✎ Деталі</button></div></div>`;
 }
 const labelDots = v => { const L = [...labelsOf(v, 'col'), ...labelsOf(v, 'cat')].slice(0, 4), T = labelsOf(v, 'tag').slice(0, 3); return L.length || T.length ? `<div class="cf-lbl">${L.map(x => `<i style="--lc:${esc(x.color || '#999')}" title="${esc(x.name)}">${esc(x.icon || '')}${esc(x.name)}</i>`).join('')}${T.map(x => `<i class="t">#${esc(x.name)}</i>`).join('')}</div>` : ''; };
 function card(v) {
@@ -794,7 +814,7 @@ function bulkBar(list) {
   if (!C.sel) return '';
   const n = C.sel.size;
   return `<div class="cf-bulk"><b>Вибрано: ${n}</b><button class="btn gh sm" data-cfa="selAll">Усі ${list.length}</button>${n ? `<button class="btn gh sm" data-cfa="selNone">Зняти</button>
-  <span class="sp"></span><button class="btn sm" data-cfa="bm" data-k="addCol">＋ В категорію</button><button class="btn gh sm" data-cfa="bm" data-k="remCol">− З категорії</button><button class="btn gh sm" data-cfa="bm" data-k="addTag"># Тег</button><button class="btn gh sm" data-cfa="bm" data-k="addCat">Категорія</button><button class="btn gh sm" data-cfa="bm" data-k="status">Статус</button><button class="btn gh sm" data-cfa="bm" data-k="fav">★ В обране</button><button class="btn gh sm" data-cfa="bm" data-k="arch">🗄 Архів</button>` : '<span class="hint" style="margin:0">Натискай на відео, щоб вибрати</span>'}</div>`;
+  <span class="sp"></span><button class="btn sm" data-cfa="bm" data-k="addCol">＋ В категорію</button><button class="btn gh sm" data-cfa="bm" data-k="remCol">− З категорії</button><button class="btn gh sm" data-cfa="bm" data-k="addTag"># Тег</button><button class="btn gh sm" data-cfa="bm" data-k="addCat">＋ Мітка</button><button class="btn gh sm" data-cfa="bm" data-k="status">Статус</button><button class="btn gh sm" data-cfa="bm" data-k="fav">★ В обране</button><button class="btn gh sm" data-cfa="bm" data-k="arch">🗄 Архів</button>` : '<span class="hint" style="margin:0">Натискай на відео, щоб вибрати</span>'}</div>`;
 }
 function drawBm() {
   let el = document.getElementById('cfbm');
@@ -1494,8 +1514,9 @@ const ACT = {
   libS: b => { const k = b.dataset.k, a = libSorts().map(x => x[0]), i = a.indexOf(k); if (i >= 0) { if (a.length === 1) return M.toast('Лиши хоча б одне сортування'); a.splice(i, 1); } else a.push(k); C.settings.libSorts = a; saveSettings({libSorts: a}); M.render(); },
   fClear: () => { C.f = {prep: [], fav: false, av: 'all', ori: 'all', folder: [], dur: 'all', added: 'all', arch: false, col: [], cat: '', tag: [], smart: []}; C.qf = null; C.q = ''; C.lim = 120; M.render(); },
   viewMode: b => { C.settings.libraryView = b.dataset.k; saveSettings({libraryView: b.dataset.k}); M.render(); },
-  menu: b => { C.menu = C.menu === b.dataset.id ? null : b.dataset.id; C.menuCat = false; M.render(); },
-  menuCat: b => { C.menuCat = !C.menuCat; C.menu = b.dataset.id; M.render(); },
+  menu: b => { C.menu = C.menu === b.dataset.id ? null : b.dataset.id; C.menuSub = null; M.render(); },
+  menuSub: b => { C.menuSub = b.dataset.k || null; C.menu = b.dataset.id; M.render(); },
+  mSt: b => { const v = C.videos.get(b.dataset.v); if (!v) return; v.preparationStatus = b.dataset.k; userFields(v.id, {preparationStatus: b.dataset.k}); C.menuSub = null; M.render(); },
   mLbl: b => { const v = C.videos.get(b.dataset.v); if (!v) return; const a = new Set(v.collectionIds || []); a.has(b.dataset.id) ? a.delete(b.dataset.id) : a.add(b.dataset.id); v.collectionIds = [...a]; userFields(v.id, {collectionIds: [...a]}); M.render(); },
   foldOpen: b => { C.f.folder = [b.dataset.k]; C.f.smart = []; C.tab = 'lib'; try { localStorage.setItem('kab:cf:tab', 'lib'); } catch {} C.lim = 120; M.render(); scrollTo({top: 0}); },
   open: b => { C.menu = null; if (!C.blob || C.blob.id !== b.dataset.id) freeBlob(); C.modal = {type: 'play', id: b.dataset.id}; drawModal(); M.render(); },
