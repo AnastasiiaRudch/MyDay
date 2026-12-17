@@ -169,9 +169,11 @@ const qid = id => String(id).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
 /* ---------- потокове відео через service worker (cf-sw.js) ---------- */
 let SWR = null;
-const swUsable = () => !!(SWR && navigator.serviceWorker && navigator.serviceWorker.controller);
+const swUsable = () => !!(SWR && SWR !== 'off' && navigator.serviceWorker && navigator.serviceWorker.controller);
 function swInit() {
   if (SWR || !('serviceWorker' in navigator) || window.claude || !M.FBH) return;
+  // на телефоні плеєр кабінету не потрібен — прибираємо фонового помічника, щоб не займав памʼять
+  if (isPhone()) { SWR = 'off'; navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => { if (/cf-sw\.js/.test((r.active || r.waiting || r.installing || {}).scriptURL || '')) r.unregister(); })).catch(() => {}); return; }
   SWR = 'pending';
   navigator.serviceWorker.register('cf-sw.js', {scope: './'}).then(r => { SWR = r; navigator.serviceWorker.addEventListener('controllerchange', () => swToken()); swToken(); }).catch(() => { SWR = null; });
 }
@@ -490,7 +492,20 @@ function gate() {
   if (!M.FB.user) return `<div class="card cf-empty"><div class="cf-ill">🔐</div><h3>Увійди через Google</h3><p>Content Factory зберігає відеотеку й контент-план у твоєму акаунті Firebase.</p><button class="btn" data-a="fbIn">Увійти через Google</button></div>`;
   return '';
 }
+/* --- діагностика: короткий журнал у localStorage, переживає «виліт» сторінки --- */
+const DLOG = 'kab:cf:log';
+function dlog(msg) { try { const a = JSON.parse(localStorage.getItem(DLOG) || '[]'); a.push(new Date().toTimeString().slice(0, 8) + ' ' + msg); localStorage.setItem(DLOG, JSON.stringify(a.slice(-80))); } catch {} }
+let dRc = 0, dLast = '', dOn = false;
+addEventListener('error', e => { if (M.isBlogCF()) dlog('ПОМИЛКА ' + (e.message || '') + ' @' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || '')); });
+addEventListener('unhandledrejection', e => { if (M.isBlogCF()) dlog('ПОМИЛКА(promise) ' + String(e.reason && (e.reason.message || e.reason)).slice(0, 120)); });
+setInterval(() => {
+  if (!M.isBlogCF() || document.hidden) { dOn = false; return; }
+  if (!dOn) { dOn = true; dlog(`СТАРТ ${isPhone() ? 'телефон' : 'компʼютер'} ${innerWidth}px ${navigator.userAgent.match(/(CriOS|FxiOS|Version|Chrome)\/[\d.]+/)?.[0] || ''}`); }
+  const line = `вкладка=${C.tab} рендерів=${dRc} вузлів=${document.getElementsByTagName('*').length} відео=${C.videos.size} публ=${C.pubs.size} fc=${FC ? 1 : 0}`;
+  dRc = 0; if (line !== dLast) { dLast = line; dlog(line); }
+}, 3000);
 function view() {
+  dRc++;
   const g = gate(); if (g) return heroCF() + g;
   ensureListen();
   if (C.calFull && C.tab !== 'cal') C.calFull = false;
@@ -891,6 +906,7 @@ async function pubFromVideo(videoId, date, time) {
 let FC = null, fcEl = null, fcLoad = null, fcDrag = null;
 function fcLoadLib() {
   if (window.FullCalendar) return Promise.resolve();
+  if (!fcLoad) dlog('вантажу календар');
   if (!fcLoad) fcLoad = M.loadJs(FC_SRC).then(() => M.loadJs(FC_LOC).catch(() => {})).catch(e => { fcLoad = null; throw e; });
   return fcLoad;
 }
@@ -923,7 +939,7 @@ function fcMount() {
       datesSet: () => { const t = document.querySelector('.cf-ctitle'); if (t) t.textContent = FC ? FC.view.title : ''; }
     });
     FC.render();
-    fcDrag = new FullCalendar.Draggable(document.body, {itemSelector: '[data-dv]', eventData: el => ({title: el.dataset.t || '', create: true, extendedProps: {videoId: el.dataset.dv}})});
+    if (!isPhone()) fcDrag = new FullCalendar.Draggable(document.body, {itemSelector: '[data-dv]', eventData: el => ({title: el.dataset.t || '', create: true, extendedProps: {videoId: el.dataset.dv}})});
   } else { slot.replaceChildren(fcEl); requestAnimationFrame(() => FC && FC.updateSize()); }
 }
 new MutationObserver(() => { const s = document.getElementById('cf-fc-slot'); if (s && !(fcEl && s.contains(fcEl))) fcMount(); }).observe(document.body, {childList: true, subtree: true});
@@ -1202,6 +1218,7 @@ function setView() {
   <label class="cf-chk"><input type="checkbox" data-cfc="prevAuto" ${s.prevAuto === true ? 'checked' : ''}> готувати прев'ю заздалегідь <b>(експериментально, поки не працює)</b></label></div>
   <p class="hint">⚠️ Готові прев\'ю поки не працюють як слід: на реальних відео підготувалось лише перше, тому їх вимкнено. Буде перероблено. Прев'ю — це перші 3 секунди кожного відео у зменшеному вигляді. Кабінет готує їх по одному, коли відкрита відеотека, і зберігає лише в цьому браузері. Один раз на кожне відео завантажується його початок (зазвичай 10–30 МБ), далі наведення працює миттєво й без інтернет-трафіку. На Drive нічого не змінюється.</p></div>
   ${accCard()}
+  <details class="cf-adv"><summary>Діагностика</summary><pre class="cf-log">${esc(window.CF ? CF.dlogText() : '')}</pre><button class="btn gh sm" data-cfa="dlogClear">Очистити</button></details>
   ${s.clientId ? `<details class="cf-adv"><summary>Технічне: Client ID</summary><p class="hint">${esc(s.clientId)}</p><button class="btn gh sm" data-cfa="clientReset">Змінити Client ID</button></details>` : ''}`;
 }
 function clientIdForm() {
@@ -1239,7 +1256,8 @@ document.addEventListener('drop', e => { const t = e.target.closest && e.target.
 
 /* ---------- події (власні атрибути, щоб не змішуватися з рештою кабінету) ---------- */
 const ACT = {
-  tab: b => { C.tab = b.dataset.k; try { localStorage.setItem('kab:cf:tab', C.tab); } catch {} M.render(); },
+  dlogClear: () => { try { localStorage.removeItem(DLOG); } catch {} M.render(); },
+  tab: b => { dlog('вкладка ' + b.dataset.k); C.tab = b.dataset.k; try { localStorage.setItem('kab:cf:tab', C.tab); } catch {} M.render(); },
   connect: () => connectDrive(!C.settings.driveConnected),
   reconnect: () => { C.sync.err = ''; connectDrive(false); },
   disconnect: () => disconnectDrive(),
@@ -1389,6 +1407,6 @@ setInterval(() => { if (M.isBlogCF()) maybeAutoSync(); }, 60000);
 addEventListener('hashchange', () => { if (C.calFull) { C.calFull = false; document.body.classList.remove('cf-noscroll'); } });
 setInterval(globalListen, 1000); setTimeout(globalListen, 0);
 function fmtChanged() { if (FC) { const f = {hour: '2-digit', minute: '2-digit', hour12: M.h12()}; FC.setOption('slotLabelContent', a => M.fmtT(tK(a.date))); FC.setOption('eventTimeFormat', f); FC.refetchEvents(); } if (C.pub) { keepPub(); drawPub(); } if (C.acc) { keepAcc(); drawAcc(); } }
-window.CF = {view, fmtChanged, postsOn, pubDates, setPub, openPub: id => { openPub(id); }, _state: C, _prev: () => ({q: [...prevQ], bad: [...prevBad], ready: Object.keys(prevUrl), busy: prevBusy, hov: !!hovEl, tb: thumbBusy, fb: frameBusy, auto: prevAuto()})};
+window.CF = {view, dlogText: () => { try { return JSON.parse(localStorage.getItem(DLOG) || '[]').join('\n'); } catch { return ''; } }, fmtChanged, postsOn, pubDates, setPub, openPub: id => { openPub(id); }, _state: C, _prev: () => ({q: [...prevQ], bad: [...prevBad], ready: Object.keys(prevUrl), busy: prevBusy, hov: !!hovEl, tb: thumbBusy, fb: frameBusy, auto: prevAuto()})};
 if (M.isBlogCF()) M.render();
 })();
