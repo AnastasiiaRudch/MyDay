@@ -1035,8 +1035,8 @@ function applyLook(){const g=S.set.look==='garden',de=document.documentElement;d
  if(!g){delete de.dataset.mood;return}
  de.dataset.gm=S.set.gmood||'auto';
  if(!document.getElementById('gcss')){const f=document.createElement('link');f.rel='stylesheet';f.href='https://fonts.googleapis.com/css2?family=Prata&family=Nunito:wght@500;600;700;800;900&display=swap';document.head.appendChild(f);
-  const l=document.createElement('link');l.id='gcss';l.rel='stylesheet';l.href='css/garden.css?v=3';document.head.appendChild(l);
-  const sc=document.createElement('script');sc.src='js/garden.js?v=3';sc.defer=true;document.body.appendChild(sc)}
+  const l=document.createElement('link');l.id='gcss';l.rel='stylesheet';l.href='css/garden.css?v=4';document.head.appendChild(l);
+  const sc=document.createElement('script');sc.src='js/garden.js?v=4';sc.defer=true;document.body.appendChild(sc)}
  if(window.GARDEN)GARDEN.mood()}
 let SEL=null,REN=null;
 function lookCard(){const g=S.set.look==='garden',gm=S.set.gmood||'auto';

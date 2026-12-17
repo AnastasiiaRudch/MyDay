@@ -117,6 +117,45 @@ function enhanceWeek(){const v=$('#view');if(!v||M.route()!=='week')return;const
  if(!strip.dataset.g){strip.dataset.g=1;strip.addEventListener('click',e=>{const b=e.target.closest('[data-gwd]');if(!b)return;wkSel=+b.dataset.gwd;mark(wkSel);const c=v.querySelectorAll('.days .day')[wkSel];if(!c)return;
   if(days.classList.contains('g-car'))days.scrollTo({left:c.offsetLeft-days.offsetLeft-12,behavior:RM()?'auto':'smooth'});else c.scrollIntoView({behavior:RM()?'auto':'smooth',block:'center'})})}}
 
+/* ---------- звички: плитки на сьогодні ---------- */
+const HC=['--g-t1','--g-t3','--g-t5','--g-t6','--g-t4','--g-t2'];
+function hStreak(id){const L=M.S.habits.log;let d=M.today();if(!(L[d]||[]).includes(id))d=M.addD(d,-1);let n=0;while((L[d]||[]).includes(id)){n++;d=M.addD(d,-1)}return n}
+function enhanceHabits(){const v=$('#view');if(!v||M.route()!=='habits'||v.querySelector('.g-habs'))return;const hero=v.querySelector('.hero');const H=M.S.habits.list,t0=M.today(),on=M.S.habits.log[t0]||[];if(!hero||!H.length)return;
+ const n=H.filter(h=>on.includes(h.id)).length;
+ hero.insertAdjacentHTML('afterend',`<div class="card g-habs"><div class="ch"><span class="eb"><i>(✦)</i> Сьогодні</span><span class="sp"></span><span class="g-hdots">${H.map(h=>`<b class="${on.includes(h.id)?'on':''}"></b>`).join('')}</span><span class="cnt">${n}/${H.length}</span></div>
+ <div class="g-hgrid">${H.map((h,i)=>{const dn=on.includes(h.id),st=hStreak(h.id);return`<button class="g-h${dn?' on':''}" data-a="hab" data-id="${h.id}" data-d="${t0}" style="--c:var(${HC[i%HC.length]})" aria-pressed="${dn}"><span class="g-hf"></span><span class="g-htp"><span class="g-ck"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="g-fire"><svg width="12" height="12" viewBox="0 0 24 24" fill="#e8743b"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg>${st}</span></span><span class="g-hn">${M.esc(h.name)}</span><svg class="g-spr" width="26" height="30" viewBox="0 0 26 30" aria-hidden="true"><path d="M13 30V14" stroke="#4f8a45" stroke-width="2.4"/><path d="M13 18c-6 0-9-4-9-9 6 0 9 4 9 9zM13 15c0-6 3-10 9-10 0 6-3 10-9 10z" fill="#6fae5f"/></svg></button>`}).join('')}</div></div>`)}
+document.addEventListener('click',e=>{if(!on())return;const b=e.target.closest('.g-h,[data-a=rgot],[data-a=rbuy]');if(!b)return;if(b.classList.contains('g-h')&&b.classList.contains('on'))return;const r=b.getBoundingClientRect();setTimeout(()=>burst(r.left+r.width/2,r.top+r.height/2,b.dataset.a==='rgot'?50:20),40)},true);
+
+/* ---------- нагороди: колекція медалей із наявних даних ---------- */
+function longest(id){const L=M.S.habits.log,ds=Object.keys(L).filter(d=>(L[d]||[]).includes(id)).sort();let best=0,cur=0,prev='';for(const d of ds){cur=prev&&M.addD(prev,1)===d?cur+1:1;best=Math.max(best,cur);prev=d}return best}
+function medalStats(){const S=M.S;let tasks=0;for(const d in S.day.days){const D=S.day.days[d]||{};tasks+=(D.tasks||[]).filter(x=>x.done).length+(D.rdone||[]).length}
+ const hs=Math.max(0,...S.habits.list.map(h=>longest(h.id))),goal=S.health.goal||8;
+ return{tasks,hs,water:Object.values(S.health.water||{}).filter(v=>v>=goal).length,words:(S.lang.words||[]).length,got:(S.rew.items||[]).filter(i=>i.got).length,
+  sport:Object.values(S.health.work||{}).flat().filter(w=>w&&w.done).length,sleep:Object.values(S.health.sleep||{}).filter(h=>h>=7).length,
+  posts:Object.values(S.blog.posts||{}).flat().filter(p=>p&&p.pub).length,spent:S.rew.spent||0}}
+const MED=[['hs',7,'Тиждень звички','7 днів поспіль одна звичка','M12 4l2.4 5 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 9.8 9.6 9z'],['hs',30,'Місяць звички','30 днів поспіль','M12 3a9 9 0 1 0 0 18 7 7 0 0 1 0-18z'],
+ ['tasks',100,'Сотня справ','100 виконаних справ','M5 12l4 4 10-10'],['tasks',500,'Майстриня справ','500 виконаних справ','M4 18l5-12 3 7 3-4 5 9z'],
+ ['water',7,'Водний баланс','7 днів з нормою води','M12 3c3 5 6 8 6 11a6 6 0 0 1-12 0c0-3 3-6 6-11z'],['sport',10,'У русі','10 тренувань','M4 12h4l2-5 4 10 2-5h4'],
+ ['sleep',7,'Солодкий сон','7 ночей по 7+ годин','M18 15A7 7 0 1 1 10 5a5.5 5.5 0 0 0 8 10z'],['words',100,'Поліглотка','100 слів у словнику','M4 5h16v11H9l-5 4z'],
+ ['posts',10,'Блогерка','10 опублікованих постів','M8 5v14l11-7z'],['got',1,'Мрія збулась','перша річ з вішлиста','M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z']];
+const MCOL=[['#ffd6e7','#d9cff7','#c9ecdc'],['#fff1c7','#ffd6e7','#d9cff7'],['#c9ecdc','#cfe6f7','#fff1c7'],['#d9cff7','#ffd6e7','#fff1c7']];
+let flipped=new Set();
+function enhanceRewards(){const v=$('#view');if(!v||M.route()!=='rewards'||v.querySelector('.g-meds'))return;const hero=v.querySelector('.hero');if(!hero)return;
+ const st=medalStats(),got=MED.filter(m=>st[m[0]]>=m[1]).length,C=2*Math.PI*40;
+ hero.insertAdjacentHTML('afterend',`<div class="card g-meds"><div class="ch"><span class="eb"><i>(✦)</i> Колекція медалей</span><span class="sp"></span><span class="cnt">${got} з ${MED.length}</span></div>
+ <div class="g-mgrid">${MED.map((m,i)=>{const val=st[m[0]],okk=val>=m[1],p=Math.min(1,val/m[1]),c=MCOL[i%4],id='m'+i;
+  return`<button class="g-md${okk?'':' lock'}${flipped.has(id)?' flip':''}" data-gmd="${id}" aria-label="${m[2]}: ${okk?'отримано':Math.min(val,m[1])+' з '+m[1]}"><span class="g-coinw"><svg class="g-prog" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="40" fill="none" stroke="var(--soft2)" stroke-width="4"/>${okk?'':`<circle cx="44" cy="44" r="40" fill="none" stroke="var(--pri2)" stroke-width="4" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C*(1-p)).toFixed(1)}" transform="rotate(-90 44 44)"/>`}</svg><span class="g-coin" style="--a:${c[0]};--b:${c[1]};--c:${c[2]};animation-delay:${(i%5)*1.1}s"><span class="g-face"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#5a4660" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${m[4]}"/></svg></span><span class="g-back">${okk?'✓':`${Math.min(val,m[1])}/${m[1]}`}</span></span></span><b>${m[2]}</b><small>${m[3]}</small></button>`}).join('')}</div></div>`);
+ if(!v.dataset.gmd){v.dataset.gmd=1}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-gmd]');if(!b||!on())return;const id=b.dataset.gmd;b.classList.toggle('flip');if(b.classList.contains('flip'))flipped.add(id);else flipped.delete(id);if(!b.classList.contains('lock')&&b.classList.contains('flip')){const r=b.getBoundingClientRect();burst(r.left+r.width/2,r.top+44,16)}});
+
+/* ---------- мови: індикатор вкладок, що перепливає ---------- */
+let LIND=null,lindL=null;
+function enhanceLang(){const v=$('#view');if(!v||M.route()!=='lang'){lindL=null;return}const t=v.querySelector('.ltabs');if(!t)return;
+ if(!LIND){LIND=document.createElement('span');LIND.className='g-lind';LIND.setAttribute('aria-hidden','true')}
+ if(LIND.parentNode!==t)t.prepend(LIND);const a=t.querySelector('button.on');if(!a){LIND.style.opacity=0;return}LIND.style.opacity=1;
+ const L=a.offsetLeft+'px';if(lindL===null){LIND.style.transition='none';LIND.style.left=L;LIND.style.top=a.offsetTop+'px';LIND.style.width=a.offsetWidth+'px';LIND.style.height=a.offsetHeight+'px';void LIND.offsetWidth;LIND.style.transition=''}
+ else{LIND.style.left=L;LIND.style.top=a.offsetTop+'px';LIND.style.width=a.offsetWidth+'px';LIND.style.height=a.offsetHeight+'px'}lindL=L}
+
 /* ---------- індикатор у нижньому меню ---------- */
 let IND=null,lastL=null;
 function syncNav(){const bot=$('#bot');if(!bot)return;if(!IND){IND=document.createElement('span');IND.className='g-ind';IND.setAttribute('aria-hidden','true')}
@@ -142,7 +181,7 @@ document.addEventListener('pointerdown',e=>{pt={x:e.clientX,y:e.clientY}},true);
 document.addEventListener('click',()=>{if(!on())return;const b=stat();setTimeout(()=>{const a=stat();if(a.done>b.done&&a.tot===b.tot){burst(pt.x,pt.y,18);if(a.done===a.tot&&a.tot>0)for(let k=0;k<4;k++)setTimeout(()=>burst(innerWidth*(.2+.2*k),innerHeight*.4,36),k*170)}},60)},true);
 
 /* ---------- стежимо за перемальовуванням кабінету ---------- */
-let qd=false;function sync(){if(qd)return;qd=true;requestAnimationFrame(()=>{qd=false;if(!on())return;mood();syncGarden();enhanceHealth();enhanceSleep();enhanceWeek();syncNav()})}
+let qd=false;function sync(){if(qd)return;qd=true;requestAnimationFrame(()=>{qd=false;if(!on())return;mood();syncGarden();enhanceHealth();enhanceSleep();enhanceWeek();enhanceHabits();enhanceRewards();enhanceLang();syncNav()})}
 const mo=new MutationObserver(sync);
 function attach(){const v=$('#view'),b=$('#bot');if(v)mo.observe(v,{childList:true});if(b)mo.observe(b,{childList:true});sync()}
 addEventListener('resize',()=>{lastL=null;sync()});
