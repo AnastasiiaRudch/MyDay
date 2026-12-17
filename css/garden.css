@@ -1,0 +1,129 @@
+/* ВИГЛЯД «САД І ОКСАМИТ» — завантажується лише коли в налаштуваннях вибрано цей вигляд.
+   Кожне правило починається з :root[data-look=garden], тож класичний вигляд цей файл не зачіпає.
+   Удень (data-mood=day) — світлий ілюстрований сад; увечері (data-mood=night) — оксамитове малинове скло. */
+
+/* ---------- токени: день ---------- */
+:root[data-look=garden]{color-scheme:light;
+ --bg:#f3efe7!important;--card:rgba(255,255,255,.8)!important;--ink:#2a2631!important;--mut:#6c6672!important;
+ --line:rgba(42,38,49,.09)!important;--soft:rgba(120,95,110,.07)!important;--soft2:rgba(120,95,110,.12)!important;
+ --pri:#c2577a!important;--pri2:#c2577a!important;--onpri:#fff!important;--prit:#a8466a!important;
+ --lime:#8fc47e!important;--acc:#9b7fd6!important;--acct:#b04a6e!important;--onacc:#fff!important;
+ --red:#c0504d!important;--redt:#b0413f!important;--onred:#fff!important;--cream:#f0e3cb!important;--tan:#d9a441!important;
+ --pink:#f6d6e2!important;--pinkink:#a8466a!important;--tanbg:#f3e7d3!important;--tanink:#8a6446!important;--onlime:#1f3318!important;
+ --sh:inset 0 1px 0 rgba(255,255,255,.9),0 1px 2px rgba(60,40,60,.05),0 12px 30px -10px rgba(60,40,60,.18)!important;
+ --serif:Prata,'Cormorant Garamond',Georgia,serif!important;
+ --g-glow:rgba(194,87,122,.3);--g-t1:#d6e6f5;--g-t2:#f5d9cf;--g-t3:#e2dbf5;--g-t4:#dbeccf;--g-t5:#f3e7d1;--g-t6:#f6d9e6;
+ --g-sky1:#a9d4f0;--g-sky2:#fbe9d7;--g-h1:#9cc58a;--g-h2:#7fb06f;--g-h3:#5f9653;--g-water:#8fc3e6;--g-glass:rgba(255,255,255,.62);
+ --spring:cubic-bezier(.34,1.56,.64,1);--ease:cubic-bezier(.2,.8,.2,1)}
+/* ---------- токени: вечір ---------- */
+:root[data-look=garden][data-mood=night]{color-scheme:dark;
+ --bg:#24071f!important;--card:rgba(255,255,255,.075)!important;--ink:#fff2f8!important;--mut:#e3b9d0!important;
+ --line:rgba(255,255,255,.12)!important;--soft:rgba(255,255,255,.07)!important;--soft2:rgba(255,255,255,.12)!important;
+ --pri:#ff8cc0!important;--pri2:#ff8cc0!important;--onpri:#3a0b2d!important;--prit:#ffa3cf!important;
+ --lime:#a9e09a!important;--acc:#c6a6ff!important;--acct:#ffb3d6!important;--onacc:#2a0b3a!important;
+ --red:#ff7f8f!important;--redt:#ff9aa6!important;--onred:#3a0b16!important;--cream:rgba(255,210,140,.16)!important;--tan:#ffd07a!important;
+ --pink:rgba(255,140,200,.2)!important;--pinkink:#ffb3d6!important;--tanbg:rgba(255,210,140,.14)!important;--tanink:#ffd9a0!important;--onlime:#16300f!important;
+ --sh:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.06),0 20px 44px -14px rgba(0,0,0,.6)!important;
+ --g-glow:rgba(255,120,190,.38);--g-t1:rgba(140,170,255,.18);--g-t2:rgba(255,140,170,.18);--g-t3:rgba(190,150,255,.2);--g-t4:rgba(150,230,170,.14);--g-t5:rgba(255,210,140,.16);--g-t6:rgba(255,130,200,.2);
+ --g-sky1:#1a0a3a;--g-sky2:#6b1d5c;--g-h1:#3b1a4e;--g-h2:#2c123d;--g-h3:#1d0a2b;--g-water:#5a2d78;--g-glass:rgba(70,18,60,.55)}
+
+/* ---------- фон і шрифти ---------- */
+:root[data-look=garden] body{font-family:Nunito,Manrope,system-ui,sans-serif;font-weight:600;background:var(--bg);transition:background-color .8s,color .6s}
+:root[data-look=garden] body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
+ background:radial-gradient(55% 40% at 8% 0%,var(--g-t6),transparent 70%),radial-gradient(50% 40% at 100% 28%,var(--g-t3),transparent 70%),radial-gradient(60% 50% at 0% 100%,var(--g-t1),transparent 70%),radial-gradient(45% 35% at 90% 95%,var(--g-t4),transparent 70%)}
+:root[data-look=garden][data-mood=night] body::before{background:radial-gradient(70% 45% at 12% 0%,#8c1f6e,transparent 70%),radial-gradient(60% 50% at 100% 35%,#5b1a7a,transparent 70%),radial-gradient(70% 60% at 0% 100%,#7a1a4f,transparent 70%)}
+:root[data-look=garden] h1,:root[data-look=garden] h2,:root[data-look=garden] h3{font-family:var(--serif);font-weight:400;text-transform:none!important;letter-spacing:-.01em}
+:root[data-look=garden] .eb{letter-spacing:.08em}
+:root[data-look=garden] :focus-visible{outline:2px solid var(--pri2);outline-offset:3px}
+
+/* ---------- поверхні ---------- */
+:root[data-look=garden] .card,:root[data-look=garden] .side,:root[data-look=garden] .sbox input,:root[data-look=garden] .dpill{box-shadow:var(--sh)}
+:root[data-look=garden] .card{border-radius:30px;transition:transform .5s var(--spring),box-shadow .4s}
+:root[data-look=garden] .side,:root[data-look=garden] .bot,:root[data-look=garden] .sres,:root[data-look=garden] .qmenu,:root[data-look=garden] .sheet>div,:root[data-look=garden] .modal>div,:root[data-look=garden] #dp{background:var(--g-glass)!important;backdrop-filter:blur(26px) saturate(1.4);-webkit-backdrop-filter:blur(26px) saturate(1.4)}
+:root[data-look=garden][data-mood=night] .card{background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.04))}
+@media(hover:hover){:root[data-look=garden] main>.card:hover,:root[data-look=garden] .g2>div>.card:hover{transform:translateY(-2px)}}
+:root[data-look=garden] .tile{background:var(--g-t5);box-shadow:inset 0 1px 0 rgba(255,255,255,.55);transition:transform .45s var(--spring),background .4s}
+:root[data-look=garden] .tiles .tile:nth-child(3n+1){background:var(--g-t1)}:root[data-look=garden] .tiles .tile:nth-child(3n+2){background:var(--g-t3)}:root[data-look=garden] .tiles .tile:nth-child(3n){background:var(--g-t6)}
+:root[data-look=garden] .tile .ib{background:rgba(255,255,255,.6);border-radius:13px}
+:root[data-look=garden][data-mood=night] .tile .ib{background:rgba(255,255,255,.1)}
+:root[data-look=garden] .tile.done{background:var(--g-t4)!important}
+:root[data-look=garden] .tile.add{background:none!important;border-color:var(--line)}
+
+/* ---------- кнопки: пружний натиск ---------- */
+:root[data-look=garden] :is(.btn,.pill,.plus,.rate button,.seg button,.tile,.jc,.bot a,.bot button,.side a,.cnt,.rb,.gearb,.dpd,.stkbtn){transition:transform .45s var(--spring),background-color .3s,color .3s,box-shadow .3s,border-color .3s}
+:root[data-look=garden] :is(.btn,.pill,.plus,.rate button,.seg button,.tile,.jc,.bot a,.bot button,.rb,.gearb,.dpd,.stkbtn):active{transform:scale(.93);transition-duration:.12s}
+:root[data-look=garden] .btn{box-shadow:0 8px 20px -6px var(--g-glow)}
+:root[data-look=garden] .btn.gh{background:var(--card);box-shadow:var(--sh);border-color:transparent}
+:root[data-look=garden] .plus{background:var(--ink);color:var(--bg);box-shadow:0 12px 26px -8px rgba(40,20,40,.45);border-radius:18px}
+:root[data-look=garden] .pill{border-color:transparent;background:var(--card);box-shadow:var(--sh)}
+:root[data-look=garden] .pill.on,:root[data-look=garden] .seg button.on{box-shadow:0 6px 16px -4px var(--g-glow)}
+:root[data-look=garden] .rate button{border-radius:16px;background:var(--soft)}
+:root[data-look=garden] .rate button.on{box-shadow:0 0 0 5px var(--g-glow);transform:translateY(-2px)}
+:root[data-look=garden] .in,:root[data-look=garden] select,:root[data-look=garden] textarea{border-radius:16px;transition:border-color .3s,box-shadow .3s,background .3s}
+:root[data-look=garden] .in:focus,:root[data-look=garden] textarea:focus{box-shadow:0 0 0 4px var(--g-glow);outline:0}
+:root[data-look=garden] .bar{border-radius:9px}:root[data-look=garden] .bar i{background:linear-gradient(90deg,var(--tan),var(--pri2));transition:width .9s var(--ease)}
+
+/* ---------- чекбокси: галочка малюється ---------- */
+:root[data-look=garden] input[type=checkbox]{-webkit-appearance:none;appearance:none;width:24px;height:24px;border-radius:9px;border:2px solid color-mix(in srgb,var(--ink) 30%,transparent);background:transparent center/0 no-repeat;display:inline-grid;place-items:center;transition:background-color .3s,border-color .3s,background-size .35s var(--spring),transform .45s var(--spring)}
+:root[data-look=garden] input[type=checkbox]:checked{background-color:var(--pri2);border-color:var(--pri2);background-size:14px;transform:scale(1.08);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.5' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+:root[data-look=garden][data-mood=night] input[type=checkbox]:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.5' fill='none' stroke='%233a0b2d' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+:root[data-look=garden] .task{background:var(--soft);border-radius:18px;transition:background .4s,opacity .4s}
+:root[data-look=garden] .task span{transition:color .4s}
+:root[data-look=garden] .task.done{background:color-mix(in srgb,var(--lime) 18%,transparent)}
+
+/* ---------- шапки розділів ---------- */
+:root[data-look=garden] .hero{border-radius:34px;box-shadow:var(--sh);background:radial-gradient(60% 120% at 100% 0%,var(--g-t3),transparent 65%),radial-gradient(60% 100% at 0% 100%,var(--g-t2),transparent 70%),linear-gradient(135deg,var(--g-t1),var(--g-t6))!important}
+:root[data-look=garden] .hero h1{color:var(--ink);font-size:clamp(34px,5vw,54px);line-height:1.02}
+:root[data-look=garden] .hero p{font-family:inherit;font-style:normal;font-size:16px;color:var(--mut)}
+:root[data-look=garden] .stat{background:var(--card);box-shadow:var(--sh);border-radius:22px}
+:root[data-look=garden] .stat b{font-family:var(--serif);font-weight:400}
+
+/* ---------- навігація ---------- */
+:root[data-look=garden] .side a{border-radius:18px}
+:root[data-look=garden] .side a.on{box-shadow:0 8px 20px -6px var(--g-glow)}
+:root[data-look=garden] .bot{border-radius:30px;padding:7px;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 22px 44px -12px rgba(40,20,40,.45)!important}
+:root[data-look=garden] .bot .on{background:transparent!important;color:var(--onpri)}
+:root[data-look=garden] .bot a,:root[data-look=garden] .bot button{position:relative;z-index:1}
+:root[data-look=garden] .bot svg{transition:transform .5s var(--spring)}:root[data-look=garden] .bot .on svg{transform:translateY(-1px) scale(1.12)}
+:root[data-look=garden] .g-ind{position:absolute;top:7px;bottom:7px;left:0;width:0;border-radius:23px;background:var(--pri2);box-shadow:0 8px 20px -4px var(--g-glow);transition:left .5s cubic-bezier(.34,1.25,.64,1),width .5s cubic-bezier(.34,1.25,.64,1);z-index:0;pointer-events:none}
+:root[data-look=garden] .sheet{background:rgba(20,8,20,.3);animation:gfade .3s}
+:root[data-look=garden] .sheet>div{animation:gup .45s var(--ease)}
+:root[data-look=garden] .modal.on{animation:gfade .3s}
+:root[data-look=garden] .modal>div{border-radius:30px;animation:gpop .5s var(--spring)}
+@media(max-width:600px){:root[data-look=garden] .modal{place-items:end center;padding:0}:root[data-look=garden] .modal>div{border-radius:30px 30px 0 0;width:100%;max-height:88vh;overflow:auto;animation:gup .45s var(--ease)}}
+:root[data-look=garden] .toast{background:var(--ink);color:var(--bg);border-radius:999px;transform:translate(-50%,20px) scale(.9);transition:opacity .3s,transform .5s var(--spring)}
+:root[data-look=garden] .toast.on{transform:translate(-50%,0) scale(1)}
+@keyframes gfade{from{opacity:0}}@keyframes gup{from{transform:translateY(100%)}}@keyframes gpop{from{opacity:0;transform:scale(.88) translateY(12px)}}
+
+/* ---------- поява екрана: картки по черзі ---------- */
+:root[data-look=garden] #view.g-enter>*{animation:grise .7s var(--ease) backwards}
+:root[data-look=garden] #view.g-enter>*:nth-child(2){animation-delay:.06s}:root[data-look=garden] #view.g-enter>*:nth-child(3){animation-delay:.12s}:root[data-look=garden] #view.g-enter>*:nth-child(4){animation-delay:.18s}:root[data-look=garden] #view.g-enter>*:nth-child(5){animation-delay:.24s}:root[data-look=garden] #view.g-enter>*:nth-child(n+6){animation-delay:.3s}
+@keyframes grise{from{opacity:0;transform:translateY(18px) scale(.985)}}
+
+/* ---------- головна: живий сад ---------- */
+:root[data-look=garden] .jr{position:relative;overflow:hidden;isolation:isolate;border-radius:34px;padding:22px 22px clamp(150px,24vw,210px);box-shadow:var(--sh);min-height:330px}
+:root[data-look=garden] .jr>.g-scene{position:absolute;inset:0;z-index:-1;width:100%;height:100%}
+:root[data-look=garden] .jr .scr{font-family:var(--serif);color:var(--ink);opacity:.7;font-size:16px;margin:8px 0 2px}
+:root[data-look=garden] .jr h1{color:var(--ink);font-size:clamp(36px,6vw,56px);line-height:1.02;text-shadow:0 1px 18px rgba(255,255,255,.55)}
+:root[data-look=garden] .jr p{font-family:inherit;font-style:normal;font-size:15px;font-weight:700;max-width:38em;color:var(--ink);opacity:.8}
+:root[data-look=garden][data-mood=night] .jr h1{text-shadow:0 2px 20px rgba(0,0,0,.4)}
+:root[data-look=garden] .jr .eb{color:var(--ink)}
+:root[data-look=garden] .jc{background:rgba(255,255,255,.58)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-color:transparent!important}
+:root[data-look=garden][data-mood=night] .jc{background:rgba(255,255,255,.12)!important}
+:root[data-look=garden] .g-bloom{display:inline-flex;align-items:center;gap:8px;margin:2px 0 10px;padding:6px 12px 6px 6px;border-radius:999px;background:rgba(255,255,255,.58);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:13px;font-weight:800}
+:root[data-look=garden][data-mood=night] .g-bloom{background:rgba(255,255,255,.12)}
+:root[data-look=garden] .g-bloom i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center}
+:root[data-look=garden] .g-bloom i::after{content:'';width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.9)}
+.g-scene .g-cloud{animation:gdrift linear infinite}@keyframes gdrift{from{transform:translateX(-30%)}to{transform:translateX(130%)}}
+.g-scene .g-boat{animation:grock 4s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}@keyframes grock{50%{transform:rotate(-5deg) translateY(-2px)}}
+.g-scene .g-fl{transform-box:fill-box;transform-origin:50% 100%;transform:scale(0);transition:transform 1s var(--spring)}
+.g-scene .g-fp.on .g-fl{transform:scale(1)}.g-scene .g-bud{transition:opacity .5s}.g-scene .g-fp.on .g-bud{opacity:0}
+.g-scene .g-hd{transform-box:fill-box;transform-origin:50% 50%;animation:gsway 5s ease-in-out infinite}@keyframes gsway{50%{transform:rotate(8deg)}}
+.g-scene .g-rays{animation:gspin 40s linear infinite;transform-box:fill-box;transform-origin:center}@keyframes gspin{to{transform:rotate(360deg)}}
+.g-scene .g-star{animation:gtw 3s ease-in-out infinite}@keyframes gtw{50%{opacity:.2}}
+.g-scene .g-ff{animation:gff 6s ease-in-out infinite}@keyframes gff{25%{transform:translate(12px,-10px)}50%{transform:translate(-6px,-18px);opacity:.3}75%{transform:translate(-14px,-4px)}}
+.g-scene .g-smoke{animation:gsmoke 3s ease-out infinite;transform-box:fill-box}@keyframes gsmoke{from{opacity:.7;transform:translateY(0) scale(.6)}to{opacity:0;transform:translateY(-14px) scale(1.4)}}
+.g-scene .g-n{opacity:0;transition:opacity 1s}:root[data-mood=night] .g-scene .g-n{opacity:1}:root[data-mood=night] .g-scene .g-d{opacity:0}.g-scene .g-d{transition:opacity 1s}
+#g-fx{position:fixed;inset:0;pointer-events:none;z-index:95}
+
+@media (prefers-reduced-motion:reduce){:root[data-look=garden] *,:root[data-look=garden] *::before,:root[data-look=garden] *::after{animation:none!important;transition:none!important}}

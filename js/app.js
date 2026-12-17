@@ -1029,15 +1029,28 @@ function themeVars(p){const g=r=>roleHex(p,r),P=g('pri'),L=g('lime'),A=g('acc'),
  '--cream':ld(C,mixc(C,BD,.72)),'--bg':ld(mixc(C,W,.5),BD),'--soft':ld(mixc(C,W,.74),'#2b241e'),'--soft2':ld(mixc(C,W,.38),'#3a3128'),'--line':ld(mixc(mixc(C,T,.15),W,.42),'#3a3129'),
  '--pink':ld(mixc(A,W,.84),mixc(A,BD,.72)),'--pinkink':ld(safe(A,W,'#000000'),aD),'--mut':ld(safe(mixc(T,INK,.35),W,'#000000',4.5),'#c2a88c')}}
 const varStyle=p=>Object.entries(themeVars(p)).map(([k,v])=>`${k}:${v}`).join(';');
-function applyTheme(){const vs=themeVars(palOf(S.set.active)),st=document.documentElement.style;for(const k in vs)st.setProperty(k,vs[k])}
+function applyTheme(){const vs=themeVars(palOf(S.set.active)),st=document.documentElement.style;for(const k in vs)st.setProperty(k,vs[k]);applyLook()}
+/* ---------- вигляд «Сад і Оксамит»: окремі файли, вмикаються лише за вибором; «Класичний» нічого з них не завантажує ---------- */
+function applyLook(){const g=S.set.look==='garden',de=document.documentElement;de.dataset.look=g?'garden':'classic';
+ if(!g){delete de.dataset.mood;return}
+ de.dataset.gm=S.set.gmood||'auto';
+ if(!document.getElementById('gcss')){const f=document.createElement('link');f.rel='stylesheet';f.href='https://fonts.googleapis.com/css2?family=Prata&family=Nunito:wght@500;600;700;800;900&display=swap';document.head.appendChild(f);
+  const l=document.createElement('link');l.id='gcss';l.rel='stylesheet';l.href='css/garden.css?v=1';document.head.appendChild(l);
+  const sc=document.createElement('script');sc.src='js/garden.js?v=1';sc.defer=true;document.body.appendChild(sc)}
+ if(window.GARDEN)GARDEN.mood()}
 let SEL=null,REN=null;
+function lookCard(){const g=S.set.look==='garden',gm=S.set.gmood||'auto';
+ const opt=(k,on,bg,t,s)=>`<button data-a="look" data-k="${k}" aria-pressed="${on}" style="text-align:left;border-radius:22px;padding:10px;border:2px solid ${on?'var(--pri2)':'var(--line)'};background:var(--card);cursor:pointer;display:grid;gap:6px"><span style="height:78px;border-radius:14px;background:${bg};display:block"></span><b>${t}</b><small style="color:var(--mut)">${s}</small></button>`;
+ return `<div class="card"><div class="ch"><span class="eb"><i>(✦)</i> Вигляд</span><span class="sp"></span><small>Можна перемкнути будь-коли — дані й функції ті самі</small></div>
+ <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${opt('classic',!g,'linear-gradient(#f8efdf 0 0) padding-box,#f8efdf;box-shadow:inset 0 0 0 10px #f8efdf,inset 0 0 0 40px #fff','Класичний','теперішній вигляд')}${opt('garden',g,'linear-gradient(180deg,#a9d4f0,#fbe9d7 52%,#9cc58a 53%,#5f9653 100%)','Сад і Оксамит','живий сад, скло й анімації')}</div>
+ ${g?`<div class="hmode" style="margin-top:12px"><span>Настрій</span><div class="seg">${[['auto','Авто: сад удень, оксамит увечері'],['day','Завжди сад'],['night','Завжди оксамит']].map(([k,t])=>`<button class="${gm===k?'on':''}" data-a="gmood" data-k="${k}">${t}</button>`).join('')}</div></div>`:''}</div>`}
 function pSet(){const act=palOf(S.set.active),p=palOf(SEL||S.set.active),ro=p.builtin,N=S.set.name;
  const roleCell=r=>{const v=p.roles[r];return `<div class="dots8">${p.colors.map((c,i)=>`<button class="dot8 ${v===i?'on':''}" style="background:${c}" data-a="roleSet" data-r="${r}" data-n="${i}" ${ro?'disabled':''} aria-label="${c}" title="${c}"></button>`).join('')}${ro?'':`<label class="dot8 cus ${typeof v==='string'?'on':''}" title="Свій колір" style="${typeof v==='string'?`background:${v}`:''}"><input type="color" value="${roleHex(p,r)}" data-c="roleHex" data-r="${r}" aria-label="Свій колір"></label>`}</div>`};
  const prv={pri:'<button class="btn sm">Кнопка</button><span class="pill on">активне</span>',lime:'<div class="bar"><i style="width:65%;background:var(--lime)"></i></div><span class="cdd full" style="min-height:0"><span class="n" style="width:28px;height:28px">6</span></span>',
   acc:'<span class="eb"><i>(01)</i></span><span class="badge" style="margin:0">11</span><span class="pc" style="width:auto;margin:0">Рілс</span>',red:'<span style="font-family:var(--script);color:var(--redt);font-size:22px">hello</span><span class="tdark" style="min-height:34px;padding:0 12px;border-radius:12px;font-size:13px">Вручну</span>',
   tan:'<span class="tt"><em style="margin:0">Письмо</em></span><span class="pts" style="padding:4px 10px"><i></i>66</span>',cream:'<span style="display:inline-block;width:110px;height:36px;border-radius:10px;background:var(--bg);border:1.5px solid var(--line)"></span>'};
  return hero('<i>(⚙)</i> Налаштування акаунта','Налаштування',`Кольори, палітри й підписи для акаунта ${esc(N.logo)}. Зберігаються окремо для кожного акаунта.`,[[allPals().length,pl(allPals().length,['палітра','палітри','палітр'])],[esc(act.name),'активна палітра']])
- +`<div class="card"><div class="ch"><span class="eb"><i>(01)</i> Палітри</span><span class="sp"></span><small>Вбудовані палітри можна скопіювати й змінити копію</small></div>
+ +lookCard()+`<div class="card"><div class="ch"><span class="eb"><i>(01)</i> Палітри</span><span class="sp"></span><small>Вбудовані палітри можна скопіювати й змінити копію</small></div>
  <div class="pals">${allPals().map(x=>`<div class="pal ${x.id===p.id?'sel':''}" data-a="palSel" data-id="${x.id}"><div class="strip">${x.colors.map(c=>`<i style="background:${c}"></i>`).join('')}</div>
   ${REN===x.id?`<input class="in" id="ren-pal" value="${esc(x.name)}" data-enter="palRen" data-id="${x.id}" aria-label="Назва палітри">`:`<b>${esc(x.name)}${x.id===S.set.active?' <span class="cnt" style="background:var(--pri2);color:var(--onpri)">активна</span>':''}${x.builtin?' <span class="cnt">вбудована</span>':''}</b>`}
   <div class="acts">${x.id===S.set.active?'':`<button class="btn sm" data-a="palApply" data-id="${x.id}">Застосувати</button>`}<button class="pill" data-a="palCopy" data-id="${x.id}">Копіювати</button>${x.builtin?'':`<button class="pill" data-a="palRenOpen" data-id="${x.id}">Перейменувати</button>${delBtn('pal:'+x.id,'palDel')}`}</div></div>`).join('')}</div></div>
@@ -1355,6 +1368,8 @@ tpAp:b=>{if(TP.h==null)TP.h=b.dataset.k==='pm'?12:0;else{const base=TP.h%12;TP.h
 tpQ:b=>{const[h,m]=b.dataset.v.split(':').map(Number);TP.h=h;TP.m=m;tpApply();closeTP()},
 tpClear:()=>{TP.h=null;TP.m=null;tpApply();closeTP()},
 tpDone:()=>closeTP(),
+look:b=>{S.set.look=b.dataset.k;save('set');applyLook();renderAll();toast(b.dataset.k==='garden'?'Вигляд «Сад і Оксамит» увімкнено':'Повернено класичний вигляд')},
+gmood:b=>{S.set.gmood=b.dataset.k;save('set');applyLook();render()},
 timeFmt:b=>{S.set.timeFmt=b.dataset.k;save('set');renderAll();if(window.CF&&CF.fmtChanged)CF.fmtChanged()},
 heroMode:b=>{S.set.heroMode=b.dataset.k;save('set');render()},
 bv:b=>{BV=b.dataset.k;CF_CRASH=false;try{localStorage.setItem('kab:bv',BV)}catch{}render()},
@@ -1619,7 +1634,7 @@ document.addEventListener('keydown',e=>{if(GS&&!GS.over&&route()==='lang'&&(LT==
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')e.currentTarget.classList.remove('open')});
 try{speechSynthesis.getVoices()}catch{}
 
-window.MD={hero,FB,FBH,get S(){return S},save,render,renderAll,toast,esc,svg,uid,today,dk,pd,addD,pl,loadJs,DN,MN,route,isBlogCF:()=>route()==='blog'&&BV==='cf',
+window.MD={dayStat:d=>dayStat(d),hero,FB,FBH,get S(){return S},save,render,renderAll,toast,esc,svg,uid,today,dk,pd,addD,pl,loadJs,DN,MN,route,isBlogCF:()=>route()==='blog'&&BV==='cf',
  emoFind,fmtT,tmInput,h12,safeRender:()=>{const a=document.activeElement;if(a&&a.matches('input,textarea,select')&&a.closest('#view'))return false;render();return true}};
 applyTheme();renderAll();FBH?initFB():initDB();
 let lastH=new Date().getHours(),lastD=today();
