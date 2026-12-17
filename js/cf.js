@@ -811,10 +811,10 @@ function drawAcc() {
     const used = A.id ? accList().filter(a => a.platform === A.id).length : 0;
     el.innerHTML = `<div class="cf-mbox cf-small"><div class="cf-mh"><b>${A.id ? 'Змінити платформу' : 'Своя платформа'}</b><span class="sp"></span><button class="ic" data-cfa="accClose" aria-label="Закрити">×</button></div><div class="cf-vbody cf-df">
     <label>Назва<input class="in" id="cf-a-name" value="${esc(A._name ?? x.name ?? '')}" placeholder="Напр. Threads, VK Video, Likee"></label>
-    <label>Іконка (емодзі)<input class="in" id="cf-a-icon" value="${esc(A._icon ?? x.icon ?? '')}" placeholder="🧵" maxlength="4"></label>
+    <label>Іконка<input class="in cf-emoi" id="cf-a-icon" value="${esc(A._icon ?? x.icon ?? '')}" placeholder="🧵" maxlength="8"></label>${emoBox('cf-a-icon', 'cf-a-name')}
     ${palHtml(A.color)}
     <div class="row"><button class="btn" data-cfa="platSave">Зберегти</button>${A.id ? `<span class="sp"></span>${used ? `<small class="hint" style="margin:0">Видалити не можна: є ${used} ${pl(used, ['акаунт','акаунти','акаунтів'])}</small>` : A.del ? '<button class="btn acc sm" data-cfa="platDel">Так, видалити</button>' : '<button class="btn gh sm" data-cfa="platDel">Видалити</button>'}` : ''}</div></div></div>`;
-    return;
+    emoScan(); return;
   }
   const x = A.id ? C.accs.get(A.id) || {} : {};
   if (A.platform === undefined) { A.platform = x.platform || 'instagram'; A.color = x.color || ''; A.active = x.active !== false; }
@@ -825,7 +825,7 @@ function drawAcc() {
   <label>Нік / канал<input class="in" id="cf-a-handle" value="${v('handle')}" placeholder="@piemydog"></label></div>
   <label>Посилання на профіль<input class="in" id="cf-a-url" value="${v('url')}" placeholder="https://instagram.com/…" inputmode="url"></label>
   <div class="g2"><label>Час публікації за замовчуванням${M.tmInput('cf-a-time', A._defaultTime ?? x.defaultTime ?? '')}</label>
-  <label>Іконка (емодзі)<input class="in" id="cf-a-icon" value="${v('icon')}" placeholder="${esc(p.icon)}" maxlength="4"></label></div>
+  <label>Іконка<input class="in cf-emoi" id="cf-a-icon" value="${v('icon')}" placeholder="${esc(p.icon)}" maxlength="8"></label></div>${emoBox('cf-a-icon', 'cf-a-name')}
   ${palHtml(A.color || p.color)}
   <label>Хештеги за замовчуванням<textarea id="cf-a-tags" rows="2" placeholder="#aicartoon #reels #animation">${v('defaultHashtags')}</textarea></label>
   <label>Шаблон підпису<textarea id="cf-a-cap" rows="4" placeholder="{назва}&#10;&#10;{хештеги}">${v('captionTemplate')}</textarea></label>
@@ -833,6 +833,7 @@ function drawAcc() {
   <label class="cf-chk"><input type="checkbox" id="cf-a-act" ${A.active ? 'checked' : ''}> активний (показувати під час планування)</label>
   <div class="row"><button class="btn" data-cfa="accSave">Зберегти</button>${A.id ? `<span class="sp"></span>${A.del ? '<button class="btn acc sm" data-cfa="accDel">Так, видалити</button>' : '<button class="btn gh sm" data-cfa="accDel">Видалити</button>'}` : ''}</div>
   ${A.id && A.del ? '<p class="hint">Якщо акаунт просто більше не використовуєш — краще зняти «активний»: тоді він зникне з планування, але лишиться в історії публікацій.</p>' : ''}</div></div>`;
+  emoScan();
 }
 const palHtml = cur => `<div><span class="cf-lab">Колір</span><div class="cf-pal">${COLC.map(cc => `<button class="${cur === cc ? 'on' : ''}" style="background:${cc}" data-cfa="accColor" data-v="${cc}" aria-label="Колір ${cc}"></button>`).join('')}<input type="color" data-cfc="accColor" value="${esc(cur || '#6b6b6b')}" aria-label="Свій колір"></div></div>`;
 const keepAcc = () => { if (!C.acc) return; ['name','handle','url','time','icon','tags','cap'].forEach(k => { const el = document.getElementById('cf-a-' + k); if (el) C.acc['_' + ({time: 'defaultTime', tags: 'defaultHashtags', cap: 'captionTemplate'}[k] || k)] = k === 'time' ? el.dataset.v || '' : el.value; }); const a = document.getElementById('cf-a-act'); if (a) C.acc.active = a.checked; };
@@ -1145,6 +1146,22 @@ async function deleteLabel(kind, id) {
   if (kind === 'col') for (const ch of C.cols.values()) if (ch.parentCollectionId === id) await ud.collection(coll).doc(ch.id).set({parentCollectionId: null, updatedAt: now()}, {merge: true});
   await ud.collection(coll).doc(id).delete();
 }
+/* --- підбір емодзі за словом --- */
+const EMO_DEF = ['📁','⭐','🎬','🎄','🎅','❄️','🌸','🌿','🍂','☀️','🌙','🐾','🐶','🐱','👧','👩','❤️','✨','🔥','🎨','📚','🏠','🌍','🎵'];
+const emoBox = (forId, nameId) => `<div class="cf-emo"><input class="in cf-emoq" data-for="${forId}" data-name="${nameId}" placeholder="🔍 Знайти емодзі: ялинка, dog, кіт…" aria-label="Пошук емодзі"><div class="cf-emos" data-for="${forId}"></div></div>`;
+let emoT = null;
+async function emoFill(box) {
+  if (!box) return;
+  const q = box.querySelector('.cf-emoq'), list = box.querySelector('.cf-emos'), name = document.getElementById(q.dataset.name);
+  const text = q.value.trim() || (name ? name.value : '');
+  let found = [];
+  try { found = text ? await M.emoFind(text, 24) : []; } catch {}
+  const cur = (document.getElementById(q.dataset.for) || {}).value || '';
+  const show = found.length ? found : EMO_DEF;
+  list.innerHTML = `${!found.length && q.value.trim() ? '<small>Нічого не знайдено — ось популярні:</small>' : ''}${show.map(e => `<button type="button" class="${e === cur ? 'on' : ''}" data-cfa="emoSet" data-for="${esc(q.dataset.for)}" data-v="${esc(e)}" aria-label="Обрати ${esc(e)}">${e}</button>`).join('')}`;
+}
+const emoScan = () => document.querySelectorAll('.cf-emo').forEach(emoFill);
+document.addEventListener('input', e => { const t = e.target; if (!t || !t.classList) return; if (t.classList.contains('cf-emoq') || ['cf-lm-n', 'cf-a-name'].includes(t.id)) { clearTimeout(emoT); emoT = setTimeout(() => { const box = t.closest('.cf-emo') || document.querySelector('.cf-modal .cf-emo'); emoFill(box); }, 150); } });
 function drawLm() {
   let el = document.getElementById('cflm');
   if (!C.lm) { if (el) el.remove(); return; }
@@ -1155,12 +1172,13 @@ function drawLm() {
   const bad = L.id ? colDesc(L.id) : new Set();
   el.innerHTML = `<div class="cf-mbox cf-small"><div class="cf-mh"><b>${L.id ? 'Змінити: ' + name.toLowerCase() : 'Нова ' + name.toLowerCase()}</b><span class="sp"></span><button class="ic" data-cfa="lmClose" aria-label="Закрити">×</button></div><div class="cf-vbody cf-df">
   <label>Назва<input class="in" id="cf-lm-n" value="${esc(L._n ?? x.name ?? '')}" placeholder="${kind === 'col' ? 'Напр. Pie & Girl' : kind === 'cat' ? 'Напр. 3D Animation' : 'Напр. Christmas'}"></label>
-  ${kind === 'col' ? `<label>Іконка (емодзі)<input class="in" id="cf-lm-i" value="${esc(L._i ?? x.icon ?? '')}" placeholder="🐾" maxlength="4"></label>
+  ${kind === 'col' ? `<label>Іконка<input class="in cf-emoi" id="cf-lm-i" value="${esc(L._i ?? x.icon ?? '')}" placeholder="🐾" maxlength="8"></label>${emoBox('cf-lm-i', 'cf-lm-n')}
   <label>Опис<textarea id="cf-lm-d" rows="2">${esc(L._d ?? x.description ?? '')}</textarea></label>
   <label>Вкладена в<select data-cfc="lmParent"><option value="">— верхній рівень —</option>${colTree().filter(([y]) => !bad.has(y.id)).map(([y, d]) => `<option value="${esc(y.id)}" ${L.parent === y.id ? 'selected' : ''}>${'  '.repeat(d)}${esc(y.icon || '')} ${esc(y.name)}</option>`).join('')}</select></label>` : ''}
   <div><span class="cf-lab">Колір</span><div class="cf-pal">${COLC.map(cc => `<button class="${L.color === cc ? 'on' : ''}" style="background:${cc}" data-cfa="lmColor" data-v="${cc}" aria-label="Колір ${cc}"></button>`).join('')}<input type="color" data-cfc="lmColor" value="${esc(L.color)}" aria-label="Свій колір"></div></div>
   ${kind === 'col' && L.id ? `<div class="row"><button class="btn gh sm" data-cfa="lmMove" data-n="-1">↑ Вище</button><button class="btn gh sm" data-cfa="lmMove" data-n="1">↓ Нижче</button></div>` : ''}
   <div class="row"><button class="btn" data-cfa="lmSave">Зберегти</button>${L.id ? `<span class="sp"></span>${L.del ? `<button class="btn acc sm" data-cfa="lmDel">Так, видалити${cnt ? ` (відео лишаться, ${cnt} ${pl(cnt, ['відео','відео','відео'])} просто вийдуть з неї)` : ''}</button>` : `<button class="btn gh sm" data-cfa="lmDel">Видалити</button>`}` : ''}</div></div></div>`;
+  emoScan();
 }
 /* --- «Колекції» = папки Google Drive, звідки відео --- */
 function foldView() {
@@ -1349,6 +1367,7 @@ const ACT = {
   bmClose: () => { C.bm = null; drawBm(); },
   bmApply: () => bmApply(),
   bmNew: async b => { const kk = b.dataset.kk, inp = document.getElementById('cf-bm-new'), n = inp.value.trim(); if (!n) return; const id = await saveLabel(kk, null, {name: n, color: COLC[(kk === 'col' ? C.cols.size : kk === 'cat' ? C.cats.size : C.tags.size) % COLC.length], ...(kk === 'col' ? {icon: '', description: '', parentCollectionId: null} : {})}); C.bm.v = id; setTimeout(drawBm, 60); },
+  emoSet: b => { const i = document.getElementById(b.dataset.for); if (i) { i.value = b.dataset.v; i.dispatchEvent(new Event('input', {bubbles: true})); } b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); },
   pubNew: () => openPubNew(todayK(), ''),
   pubNewV: b => openPubNew(todayK(), '', b.dataset.id),
   pubClose: () => { C.pub = null; drawPub(); },

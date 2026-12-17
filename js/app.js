@@ -535,6 +535,11 @@ const ww=w=>w.nq||w.w;
 let EMO=null,EMOS=null;
 let EKW=null;const cp2e=c=>{try{return String.fromCodePoint(...c.split('-').map(x=>parseInt(x,16)))}catch{return''}};
 async function loadEKW(){if(EKW)return EKW;EKW={w:{},p:{}};try{const idx=await stkIndex();for(const[c,k]of idx){const e=cp2e(c);for(const t of k.split(' ')){if(t.length<3)continue;if(!(t in EKW.w))EKW.w[t]=e;const p=t.slice(0,5);if(t.length>=4&&!(p in EKW.p))EKW.p[p]=e}}}catch{}return EKW}
+// пошук емодзі за словом (укр/англ/рос), як у клавіатурі телефона
+async function emoFind(q,n=24){await loadEmo();const idx=await stkIndex();const ts=(String(q||'').toLowerCase().match(/[a-zа-яіїєґё'0-9-]+/g)||[]).filter(x=>x.length>=2);if(!ts.length)return[];const out=[],seen=new Set(),add=e=>{if(e&&!seen.has(e)){seen.add(e);out.push(e)}};
+ for(const t of ts)if(EMO&&EMO[t])add(EMO[t]);
+ const sc=[];idx.forEach(([c,k],i)=>{const ws=k.split(' ');let s=0,m=0;for(const t of ts){if(ws.includes(t)){s+=3;m++}else if(t.length>=3&&ws.some(w=>w.startsWith(t))){s+=1;m++}}if(m)sc.push([s+m*10,i,c])});
+ sc.sort((a,b)=>b[0]-a[0]||a[1]-b[1]);for(const[, ,c]of sc){if(out.length>=n)break;add(cp2e(c))}return out.slice(0,n)}
 function emoCands(tr,n=10){const out=[];const add=e=>{if(e&&!out.includes(e))out.push(e)};const ts=(String(tr||'').toLowerCase().replace(/\([^)]*\)/g,'').match(/[a-zа-яіїєґё'-]+/g)||[]).filter(x=>x.length>2);
  if(EMO)for(const x of ts){add(EMO[x]);add(EMOS[x.slice(0,5)])}
  if(EKW&&STK.idx)for(const x of ts){add(EKW.w[x]);for(const[c,k]of STK.idx){if(out.length>=n)break;if(k.split(' ').some(t=>t===x||(x.length>=5&&t.startsWith(x.slice(0,5)))))add(cp2e(c))}}
@@ -1615,7 +1620,7 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')e.currentTarge
 try{speechSynthesis.getVoices()}catch{}
 
 window.MD={hero,FB,FBH,get S(){return S},save,render,renderAll,toast,esc,svg,uid,today,dk,pd,addD,pl,loadJs,DN,MN,route,isBlogCF:()=>route()==='blog'&&BV==='cf',
- fmtT,tmInput,h12,safeRender:()=>{const a=document.activeElement;if(a&&a.matches('input,textarea,select')&&a.closest('#view'))return false;render();return true}};
+ emoFind,fmtT,tmInput,h12,safeRender:()=>{const a=document.activeElement;if(a&&a.matches('input,textarea,select')&&a.closest('#view'))return false;render();return true}};
 applyTheme();renderAll();FBH?initFB():initDB();
 let lastH=new Date().getHours(),lastD=today();
 setInterval(()=>{const h=new Date().getHours();if((h!==lastH||today()!==lastD)&&!document.activeElement.matches('input,textarea,select')){lastH=h;if(today()!==lastD){lastD=today();PD=today()}renderAll()}},60000);
