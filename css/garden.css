@@ -286,4 +286,59 @@
 :root[data-look=garden] .cf-fc .fc-event{border-radius:10px!important;border:0!important;box-shadow:0 6px 14px -8px rgba(40,20,40,.45)}
 :root[data-look=garden] .cf-fc{--fc-border-color:var(--line);--fc-today-bg-color:color-mix(in srgb,var(--pri2) 10%,transparent);--fc-page-bg-color:transparent;--fc-neutral-bg-color:var(--soft)}
 
+/* ---------- власні розділи ---------- */
+:root[data-look=garden] .hero.g-sx{position:relative;overflow:hidden;isolation:isolate}
+:root[data-look=garden] .hero.g-sx>*:not(.g-sxart){position:relative;z-index:1}
+:root[data-look=garden] .g-sxart{position:absolute!important;display:block;top:0;left:0;right:0;bottom:0;height:auto;z-index:0;pointer-events:none;overflow:hidden;margin:0;padding:0}
+:root[data-look=garden] .hero.g-sx{background:radial-gradient(60% 120% at 100% 0%,color-mix(in srgb,var(--sxc,var(--pri2)) 26%,transparent),transparent 65%),radial-gradient(60% 100% at 0% 100%,var(--g-t3),transparent 70%),linear-gradient(135deg,var(--g-t5),var(--g-t6))!important}
+/* книги */
+:root[data-look=garden] .hero.g-sx-books{padding-bottom:178px}
+:root[data-look=garden] .g-shelf{position:absolute;left:14px;right:14px;bottom:14px;height:162px;border-radius:22px;background:linear-gradient(180deg,#6b4231,#4e2d22);box-shadow:inset 0 -18px 0 #3a2018,inset 0 2px 0 rgba(255,255,255,.12),0 14px 30px -12px rgba(60,30,20,.5);display:flex;align-items:flex-end;gap:4px;padding:0 16px;overflow:hidden}
+:root[data-look=garden] .g-bk{flex:none;width:var(--w);height:var(--h);margin-bottom:18px;background:var(--c);border-radius:4px 4px 1px 1px;writing-mode:vertical-rl;transform:rotate(180deg);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:rgba(255,255,255,.88);overflow:hidden;white-space:nowrap;box-shadow:inset -3px 0 0 rgba(0,0,0,.15),inset 2px 0 0 rgba(255,255,255,.15);animation:gbook .8s var(--spring) backwards}
+:root[data-look=garden] .g-bk:nth-child(odd){animation-delay:.08s}:root[data-look=garden] .g-bk:nth-child(3n){animation-delay:.16s}
+@keyframes gbook{from{transform:rotate(180deg) translateY(-40px);opacity:0}}
+:root[data-look=garden] .g-bk.dec{filter:saturate(.55) brightness(.8)}
+:root[data-look=garden] .g-bk.cur{outline:2px solid #ffd27a;outline-offset:2px;transform:rotate(180deg) translateY(8px)}
+:root[data-look=garden] .g-cnd{flex:none;width:14px;height:30px;margin:0 0 18px 12px;background:#f5e6cc;border-radius:3px;position:relative}
+:root[data-look=garden] .g-cnd::before{content:'';position:absolute;left:3px;top:-16px;width:8px;height:14px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:radial-gradient(circle at 50% 70%,#fff3b0,#ffae3b);animation:gflick 1.6s ease-in-out infinite;box-shadow:0 0 18px 6px rgba(255,190,90,.45)}
+@keyframes gflick{30%{transform:scale(1.1,.9) rotate(-4deg)}60%{transform:scale(.92,1.08) rotate(3deg)}}
+:root[data-look=garden] .g-plant{flex:none;margin:0 0 18px auto}
+/* езотерика: зоряне небо завжди */
+:root[data-look=garden] .hero.g-sx-eso{background:radial-gradient(70% 90% at 85% 10%,#4a2a8a,transparent 70%),radial-gradient(60% 80% at 0% 100%,#5b1a5c,transparent 70%),linear-gradient(160deg,#1d1240,#0f0a24)!important;color:#f4ecff;--ink:#f4ecff;--mut:#cdbbe6}
+:root[data-look=garden] .hero.g-sx-eso h1,:root[data-look=garden] .hero.g-sx-eso .eb{color:#f4ecff}:root[data-look=garden] .hero.g-sx-eso .scr{color:#ffd77a}
+:root[data-look=garden] .hero.g-sx-eso .stat{background:rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.15)}:root[data-look=garden] .hero.g-sx-eso .stat b{color:#ffd77a}
+.g-sxart .g-tarot{animation:gfloat 6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes gfloat{50%{translate:0 -6px}}
+.g-sxart .g-const{stroke-dasharray:300;stroke-dashoffset:300;animation:gdraw 3s .3s var(--ease) forwards}@keyframes gdraw{to{stroke-dashoffset:0}}
+/* спорт */
+.g-sxart .g-rings{animation:gspin 30s linear infinite;transform-box:fill-box;transform-origin:center}
+.g-sxart .g-pulse{stroke-dasharray:420;stroke-dashoffset:420;animation:gpulsed 3.2s ease-in-out infinite}@keyframes gpulsed{60%,100%{stroke-dashoffset:0}100%{opacity:0}}
+/* програмування */
+:root[data-look=garden] .g-code span{position:absolute;font-family:ui-monospace,Menlo,monospace;font-weight:700;color:var(--sxc,var(--pri2));opacity:.35;animation:gcode 9s ease-in-out infinite}
+@keyframes gcode{50%{transform:translateY(-12px) rotate(4deg);opacity:.6}}
+:root[data-look=garden] .g-cur{position:absolute;right:28px;bottom:26px;width:12px;height:22px;background:var(--sxc,var(--pri2));opacity:.6;animation:gblink 1.1s steps(2) infinite}@keyframes gblink{50%{opacity:0}}
+/* мультики */
+:root[data-look=garden] .hero.g-sx-toon{padding-bottom:96px}
+:root[data-look=garden] .g-film{position:absolute;left:0;right:0;bottom:16px;height:62px;background:#2b2a33;overflow:hidden;transform:rotate(-2deg) scale(1.05)}
+:root[data-look=garden] .g-film::before,:root[data-look=garden] .g-film::after{content:'';position:absolute;left:0;right:0;height:6px;background:repeating-linear-gradient(90deg,#fff 0 8px,transparent 8px 18px);opacity:.7;z-index:1}
+:root[data-look=garden] .g-film::before{top:4px}:root[data-look=garden] .g-film::after{bottom:4px}
+:root[data-look=garden] .g-strip{display:flex;gap:8px;padding:13px 0;width:max-content;animation:gfilm 22s linear infinite}
+:root[data-look=garden] .g-strip span{width:54px;height:36px;border-radius:5px;flex:none}@keyframes gfilm{to{transform:translateX(-50%)}}
+:root[data-look=garden] .g-ball{position:absolute;right:16%;bottom:96px;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--sxc,var(--pri2)));animation:gbounce 1.2s cubic-bezier(.3,0,.6,1) infinite alternate}
+@keyframes gbounce{from{transform:translateY(-60px)}to{transform:translateY(0) scale(1.15,.85)}}
+/* хобі */
+.g-sxart .g-yarn{animation:grockY 5s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes grockY{50%{rotate:25deg;translate:-8px 0}}
+.g-sxart .g-thread{stroke-dasharray:200;stroke-dashoffset:200;animation:gdraw 2.4s .2s var(--ease) forwards}
+/* інше */
+:root[data-look=garden] .g-blobs i{position:absolute;width:180px;height:180px;border-radius:50%;filter:blur(30px);opacity:.55;background:var(--sxc,var(--pri2));animation:gblob 12s ease-in-out infinite}
+:root[data-look=garden] .g-blobs i:nth-child(1){right:-40px;top:-40px}:root[data-look=garden] .g-blobs i:nth-child(2){right:20%;bottom:-60px;background:var(--acc);animation-delay:-4s}:root[data-look=garden] .g-blobs i:nth-child(3){right:40%;top:-50px;background:var(--tan);animation-delay:-8s;opacity:.35}
+@keyframes gblob{50%{transform:translate(-30px,20px) scale(1.15)}}
+@media(max-width:600px){:root[data-look=garden] .hero.g-sx-sport .g-sxart,:root[data-look=garden] .hero.g-sx-hobby .g-sxart,:root[data-look=garden] .hero.g-sx-code .g-sxart{opacity:.55}}
+/* пункти розділу */
+:root[data-look=garden] .secl .trow{border:0;background:var(--soft);border-radius:18px;padding:10px 10px;margin-bottom:6px;align-items:center;transition:background .4s,opacity .4s}
+:root[data-look=garden] .secl .trow.done{background:color-mix(in srgb,var(--lime) 14%,transparent)}
+:root[data-look=garden] .secl .mini{border-radius:999px;border:0;font-weight:800;box-shadow:var(--sh);transition:transform .45s var(--spring),background .3s,color .3s}
+:root[data-look=garden] .secl .mini:active{transform:scale(.9)}
+:root[data-look=garden] .secg .bar{height:10px}
+:root[data-look=garden] .stabs button,:root[data-look=garden] .ktabs button{border-radius:999px;transition:transform .45s var(--spring),background .3s}
+
 @media (prefers-reduced-motion:reduce){:root[data-look=garden] *,:root[data-look=garden] *::before,:root[data-look=garden] *::after{animation:none!important;transition:none!important}}
