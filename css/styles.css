@@ -1047,3 +1047,7 @@ body.cf-noscroll{overflow:hidden}
 #cfundo button{all:unset;cursor:pointer;font-weight:800;color:var(--lime);padding:4px 8px}
 #cfundo .ic{color:var(--card);opacity:.7}
 #tp .dpq{grid-template-columns:repeat(3,1fr)}
+.cf-poster{position:relative;display:grid;place-items:center}
+.cf-poster .cf-th{width:100%;height:100%;aspect-ratio:auto;border-radius:0;overflow:hidden;display:grid;place-items:center}
+.cf-poster .cf-th img{width:100%;height:100%;object-fit:cover}
+.cf-bigplay{position:absolute;inset:0;margin:auto;width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.88);color:#222;font-size:28px;text-decoration:none;box-shadow:0 10px 30px rgba(0,0,0,.25)}

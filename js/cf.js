@@ -59,7 +59,7 @@ function ensureListen() {
   stopListen();
   C.uid = u.uid; C.listening = true;
   restoreToken(); swInit();
-  loadGis();   // заздалегідь, щоб кнопка «Підключити» відкривала вікно Google одразу
+  if (!isPhone()) loadGis();   // заздалегідь, щоб кнопка «Підключити» відкривала вікно Google одразу
   const ud = userDoc();
   C.unsub.push(ud.collection('cfVideos').onSnapshot(s => {
     s.docChanges().forEach(ch => { if (ch.type === 'removed') C.videos.delete(ch.doc.id); else C.videos.set(ch.doc.id, {id: ch.doc.id, ...ch.doc.data()}); });
@@ -93,6 +93,7 @@ function restoreToken() { try { const x = JSON.parse(sessionStorage.getItem(TK) 
 // тому, коли доступ закінчився або закінчується, оновлюємо його при першому ж натисканні в Content Factory.
 let silentBusy = false;
 function silentRefresh() {
+  return;   // доступ до Drive запитується лише кнопками «Синхронізувати» / «Підключити» / «Програти тут»
   if (silentBusy || !C.settings.driveConnected || !C.settings.clientId) return;
   if (C.token && Date.now() < C.exp - 10 * 60000) return;
   silentBusy = true;
@@ -178,7 +179,6 @@ function swInit() {
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => {
   if (!e.data || !e.data.cfNeedToken || !e.ports || !e.ports[0]) return;
   const port = e.ports[0], t0 = Date.now();
-  if (!tokenValid() && !isPhone()) silentRefresh();
   (function wait() { if (tokenValid() || Date.now() - t0 > 8000) port.postMessage({cfToken: tokenValid() ? C.token : null}); else setTimeout(wait, 250); })();
 });
 function swToken() {
@@ -436,12 +436,14 @@ async function syncAll(manual) {
     await saveSettings({lastSyncAt: now(), lastSyncComplete: complete});
   } catch (e) { C.sync.err = 'Не вдалося зберегти в Firebase — спробуй ще раз'; }
   const added = ops.filter(o => !o[2]).length;
+  try { await thumbsBuild(); } catch {}
   C.sync = {...C.sync, running: false, msg: '', last: {at: now(), found: seen.size, added, changed: ops.length - added, complete}};
   M.toast(`Синхронізовано: ${seen.size} ${pl(seen.size, ['відео','відео','відео'])}${added ? `, нових ${added}` : ''}`);
   rerender();
 }
+// Автосинхронізації немає: відео оновлюються лише кнопкою «Синхронізувати» (з комп'ютера).
 function maybeAutoSync() {
-  if (!tokenValid() || C.sync.running || C.settings.autoSync === false) return;
+  return;
   const last = C.settings.lastSyncAt ? Date.parse(C.settings.lastSyncAt) : 0, mins = +(C.settings.autoSyncMinutes || 15);
   if (Date.now() - last > mins * 60000 && C.folders.size) syncAll(false);
 }
@@ -504,7 +506,7 @@ function syncBar() {
   const s = C.sync;
   if (s.running) return `<div class="cf-sync on"><span class="cf-spin"></span><b>Синхронізація</b><span>${esc(s.msg)}</span><span class="sp"></span><small>папок: ${s.folders}</small></div>`;
   if (s.err) return `<div class="cf-sync err"><b>⚠️</b><span>${esc(s.err)}</span><span class="sp"></span><button class="btn sm" data-cfa="reconnect">Підключити знову</button><button class="ic" data-cfa="errX" aria-label="Закрити">×</button></div>`;
-  if (C.settings.driveConnected && !tokenValid() && C.tab !== 'set') return `<div class="cf-sync"><span>${isPhone() ? 'Доступ до Google Drive закінчився (він діє годину). Натисни кнопку, щоб оновити. Якщо сайт відкритий усередині Instagram чи Telegram, краще відкрий його в Safari.' : 'Доступ до Google Drive оновиться сам при першому натисканні тут. Якщо ні — натисни кнопку.'}</span><span class="sp"></span><button class="btn sm" data-cfa="reconnect">Оновити доступ</button></div>`;
+  if (false) return `<div class="cf-sync"><span>${isPhone() ? 'Доступ до Google Drive закінчився (він діє годину). Натисни кнопку, щоб оновити. Якщо сайт відкритий усередині Instagram чи Telegram, краще відкрий його в Safari.' : 'Доступ до Google Drive оновиться сам при першому натисканні тут. Якщо ні — натисни кнопку.'}</span><span class="sp"></span><button class="btn sm" data-cfa="reconnect">Оновити доступ</button></div>`;
   return '';
 }
 function soon() {
@@ -528,24 +530,73 @@ const thumbHtml = v => { const u = thumbUrl[v.id]; return u && u !== 'none' ? `<
 function thumbPaint(id) { const u = thumbUrl[id]; if (!u || u === 'none') return; document.querySelectorAll(`[data-th="${CSS.escape(id)}"]`).forEach(ph => { const img = new Image(); img.alt = ''; img.draggable = false; img.decoding = 'async'; img.src = u; img.onerror = () => { thumbUrl[id] = 'none'; img.replaceWith(Object.assign(document.createElement('span'), {className: 'cf-ph', textContent: '🎬'})); }; ph.replaceWith(img); }); }
 function thumbWant(id) { if (thumbUrl[id] || thumbIn.has(id)) return; thumbIn.add(id); thumbQ.push(id); thumbPump(); }
 function thumbPump() { while (thumbBusy < 4 && thumbQ.length) { const id = thumbQ.shift(); thumbBusy++; thumbLoad(id).finally(() => { thumbBusy--; thumbIn.delete(id); thumbPump(); }); } }
+// Мініатюри зберігаються у твоїй базі (cfThumbs/{id}, ~15 КБ JPEG) — їх видно з будь-якого пристрою без доступу до Drive.
+// Створюються під час синхронізації на комп'ютері. Порядок: кеш браузера → база → (лише з доступом на комп'ютері) Drive.
+const tKey = v => String(v.driveModifiedAt || v.sizeBytes || '1');
 async function thumbLoad(id) {
   const v = C.videos.get(id); if (!v) return;
   let cache = null; try { cache = await caches.open(TCACHE); const hit = await cache.match(thumbKey(v)); if (hit) { thumbUrl[id] = URL.createObjectURL(await hit.blob()); thumbPaint(id); return; } } catch {}
-  if (!tokenValid()) return;   // спробуємо знову, коли зʼявиться доступ
-  try {
-    let link = C.thumbs[id];
-    if (!link) { const m = await api('files/' + encodeURIComponent(id), {fields: 'thumbnailLink', supportsAllDrives: 'true'}); link = m.thumbnailLink; if (link) C.thumbs[id] = link; }
-    if (!link) { await frameFallback(v, cache); return; }
-    const big = link.replace(/=s\d+$/, '=s480');
+  if (v.thumbKey) {
     try {
-      const r = await fetch(big, {headers: {Authorization: 'Bearer ' + C.token}});
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const blob = await r.blob();
-      if (cache) { try { await cache.put(thumbKey(v), new Response(blob, {headers: {'content-type': blob.type || 'image/jpeg'}})); } catch {} }
-      thumbUrl[id] = URL.createObjectURL(blob);
-    } catch { if (await frameFallback(v, cache)) return; thumbUrl[id] = big; }
-    thumbPaint(id);
-  } catch (e) { if (e.code !== 401) { if (!await frameFallback(v, cache)) thumbUrl[id] = 'none'; } }
+      const d = await userDoc().collection('cfThumbs').doc(id).get();
+      const url = d.exists && d.data().d;
+      if (url) {
+        const blob = await (await fetch(url)).blob();
+        if (cache) { try { await cache.put(thumbKey(v), new Response(blob, {headers: {'content-type': 'image/jpeg'}})); } catch {} }
+        thumbUrl[id] = URL.createObjectURL(blob); thumbPaint(id); return;
+      }
+    } catch {}
+  }
+  if (!tokenValid() || isPhone()) return;   // без доступу — заглушка; мініатюра зʼявиться після синхронізації
+  const blob = await thumbMake(v);
+  if (!blob) { thumbUrl[id] = 'none'; return; }
+  if (cache) { try { await cache.put(thumbKey(v), new Response(blob, {headers: {'content-type': 'image/jpeg'}})); } catch {} }
+  thumbUrl[id] = URL.createObjectURL(blob); thumbPaint(id);
+  thumbStore(v, blob).catch(() => {});
+}
+// маленька JPEG (до 240 px завширшки) з мініатюри Drive або, якщо її немає, з кадру відео
+async function thumbMake(v) {
+  let src = null;
+  try {
+    let link = C.thumbs[v.id];
+    if (!link) { const m = await api('files/' + encodeURIComponent(v.id), {fields: 'thumbnailLink', supportsAllDrives: 'true'}); link = m.thumbnailLink; if (link) C.thumbs[v.id] = link; }
+    if (link) { const r = await fetch(link.replace(/=s\d+$/, '=s480'), {headers: {Authorization: 'Bearer ' + C.token}}); if (r.ok) src = await r.blob(); }
+  } catch {}
+  if (!src && swUsable() && !isPhone()) src = await frameThumb(v);
+  if (!src) return null;
+  return shrink(src, 240);
+}
+async function shrink(blob, w) {
+  try {
+    const bmp = await createImageBitmap(blob);
+    const k = Math.min(1, w / bmp.width), cv = document.createElement('canvas');
+    cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close && bmp.close();
+    return await new Promise(ok => cv.toBlob(b => ok(b || blob), 'image/jpeg', 0.72));
+  } catch { return blob; }
+}
+const blobToData = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
+async function thumbStore(v, blob) {
+  if (blob.size > 300000) blob = await shrink(blob, 160);
+  const d = await blobToData(blob), ud = userDoc(), k = tKey(v);
+  await ud.collection('cfThumbs').doc(v.id).set({d, k, at: now()});
+  await ud.collection('cfVideos').doc(v.id).set({thumbKey: k}, {merge: true});
+}
+// після синхронізації: мініатюри для всіх відео, у яких її ще немає або файл змінився
+async function thumbsBuild() {
+  const need = [...C.videos.values()].filter(v => v.id && v.availabilityStatus === 'AVAILABLE' && v.thumbKey !== tKey(v));
+  let done = 0, made = 0;
+  for (const v of need) {
+    if (!tokenValid()) break;
+    C.sync.msg = `Мініатюри: ${++done} з ${need.length}`; rerender();
+    try {
+      let blob = null;
+      try { const hit = await (await caches.open(TCACHE)).match(thumbKey(v)); if (hit) blob = await shrink(await hit.blob(), 240); } catch {}
+      if (!blob) blob = await thumbMake(v);
+      if (blob) { await thumbStore(v, blob); made++; if (!thumbUrl[v.id] || thumbUrl[v.id] === 'none') { thumbUrl[v.id] = URL.createObjectURL(blob); thumbPaint(v.id); } }
+    } catch {}
+  }
+  return made;
 }
 // На телефонах кадр із великого відео не дістаємо: це забирає багато памʼяті, і Safari може «вилетіти»
 const isPhone = () => !!(window.matchMedia && matchMedia('(pointer: coarse)').matches) || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
@@ -612,7 +663,7 @@ function filtered() {
 }
 function libView() {
   if (!C.loaded.v) return `<div class="card"><div class="cf-grid">${'<div class="cf-card sk"><div class="cf-th"></div><div class="cf-sk"></div></div>'.repeat(8)}</div></div>`;
-  if (!C.videos.size) return `<div class="card cf-empty"><div class="cf-ill">📂</div><h3>Відеотека порожня</h3><p>${C.folders.size ? 'У підключених папках ще немає відео. Додай їх на Google Drive і натисни «Синхронізувати».' : 'Підключи Google Drive і папку з відео — вони зʼявляться тут.'}</p><button class="btn" data-cfa="tab" data-k="set">До налаштувань</button></div>`;
+  if (!C.videos.size) return `<div class="card cf-empty"><div class="cf-ill">📂</div><h3>Відеотека порожня</h3><p>${C.folders.size ? 'У підключених папках ще немає відео. Додай їх на Google Drive і натисни «Синхронізувати».' : 'Підключи Google Drive і папку з відео — вони зʼявляться тут.'}</p><div class="row" style="justify-content:center">${C.folders.size && !isPhone() ? '<button class="btn" data-cfa="sync">↻ Синхронізувати</button>' : ''}<button class="btn gh" data-cfa="tab" data-k="set">До налаштувань</button></div></div>`;
   const vids = filtered(), shown = vids.slice(0, C.lim), mode = C.settings.libraryView || 'grid', fa = fActive();
   const folders = [...new Set([...C.videos.values()].map(v => v.driveFolderName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'uk'));
   const chip = (k, val, n, on) => `<button class="cf-chip ${on ? 'on' : ''}" data-cfa="f" data-k="${k}" data-v="${esc(val)}">${n}</button>`;
@@ -621,7 +672,7 @@ function libView() {
   <select data-cfc="sort" aria-label="Сортування">${SORTS.map(([k, n]) => `<option value="${k}" ${C.sort === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
   <div class="cf-seg" role="group" aria-label="Вигляд">${[['grid','▦','Сітка'],['list','☰','Список'],['compact','⊞','Компактно']].map(([k, i, n]) => `<button class="${mode === k ? 'on' : ''}" data-cfa="viewMode" data-k="${k}" title="${n}" aria-label="${n}">${i}</button>`).join('')}</div>
   <button class="btn gh sm ${C.sel ? 'on' : ''}" data-cfa="selMode">${C.sel ? 'Готово' : '☑ Вибрати'}</button>
-  ${tokenValid() ? `<button class="btn gh sm" data-cfa="sync" ${C.sync.running ? 'disabled' : ''}>↻ Синхронізувати</button>` : ''}</div>
+  ${!isPhone() && C.settings.clientId ? `<button class="btn gh sm" data-cfa="sync" ${C.sync.running ? 'disabled' : ''} title="Забрати нові відео з папок Google Drive">↻ Синхронізувати</button>` : ''}</div>
   ${bulkBar(vids)}
   ${C.fOpen ? `<div class="cf-filters">
    <div><span>Статус</span>${Object.entries(PREP).map(([k, n]) => chip('prep', k, n, C.f.prep.includes(k))).join('')}</div>
@@ -1074,6 +1125,15 @@ function drawModal() {
   if (m.type === 'play') {
     const b = C.blob && C.blob.id === v.id ? C.blob : null;
     const useStream = !m.drive && swUsable() && tokenValid();
+    // без доступу до Drive нічого не вантажимо самі: мініатюра + кнопки (на телефоні — відкрити в Google Drive)
+    if (!useStream && !m.drive && !b) {
+      body = `<div class="cf-stage ${vert ? 'v' : 'h'} cf-poster"><div class="cf-th">${thumbHtml(v)}</div>
+      <a class="cf-bigplay" href="${driveUrl(v.id)}" target="_blank" rel="noopener" aria-label="Відкрити відео в Google Drive">▶</a></div>
+      <div class="cf-pact"><a class="btn sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">▶ Відкрити в Google Drive</a>
+      ${!isPhone() && C.settings.clientId && swUsable() ? `<button class="btn gh sm" data-cfa="playKab" data-id="${esc(v.id)}">Програти в кабінеті</button>` : ''}
+      <button class="btn gh sm" data-cfa="playDrive" data-id="${esc(v.id)}">Плеєр Google Drive тут</button></div>
+      <p class="hint" style="margin:4px 0 0">${isPhone() ? 'Відео відкриється в застосунку Google Drive або в браузері, де ти увійшла в Google.' : '«Програти в кабінеті» один раз попросить доступ до Drive на годину.'}</p>`;
+    } else {
     const player = useStream && !(b && b.url) ? `<video data-src="${streamUrl(v)}" controls autoplay playsinline class="cf-vid"></video>` : b && b.url ? `<video src="${b.url}" controls autoplay playsinline class="cf-vid"></video>`
       : b && b.loading ? `<div class="cf-vload"><span class="cf-spin"></span><b>Завантажую відео…</b><span>${b.pct ? b.pct + '%' : ''}</span></div>`
       : `<iframe src="https://drive.google.com/file/d/${encodeURIComponent(v.id)}/preview" allow="autoplay; fullscreen" allowfullscreen title="${esc(title(v))}" class="cf-ifr"></iframe>`;
@@ -1082,6 +1142,7 @@ function drawModal() {
     <a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Відкрити в Google Drive</a></div>
     ${b && b.err ? `<p class="cf-err">${esc(b.err)}</p>` : ''}
     <p class="hint" style="margin:4px 0 0">${useStream ? 'Відео грає напряму з твого Google Drive і вантажиться частинами — не потрібно чекати повного завантаження.' : 'Плеєр Drive працює, коли в браузері виконано вхід у Google. Якщо видно лише сіре вікно — відкрий у Google Drive.'}</p>`;
+    }
   } else {
     body = `<div class="cf-det"><div class="cf-th ${vert ? '' : 'wide'}">${thumbHtml(v)}</div><div class="cf-df">
     <label>Назва в кабінеті<input class="in" id="cf-d-t" value="${esc(v.customTitle || '')}" placeholder="${esc(title({originalFileName: v.originalFileName}))}"></label>
@@ -1125,22 +1186,21 @@ const userFields = (id, patch) => userDoc().collection('cfVideos').doc(id).set({
 function setView() {
   const s = C.settings, conn = tokenValid(), folders = [...C.folders.values()].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
   const total = [...C.videos.values()].filter(v => v.availabilityStatus === 'AVAILABLE').length;
-  return `<div class="card cf-drive"><div class="ch"><span class="eb"><i>(01)</i> Google Drive</span><span class="sp"></span><span class="cf-pill ${conn ? 'ok' : s.driveConnected ? 'wait' : ''}">${conn ? 'підключено' + (C.exp - Date.now() < 10 * 60000 ? ' · оновиться при наступній дії' : '') : s.driveConnected ? 'доступ оновиться при першій дії' : 'не підключено'}</span></div>
+  return `<div class="card cf-drive"><div class="ch"><span class="eb"><i>(01)</i> Google Drive</span><span class="sp"></span><span class="cf-pill ${conn ? 'ok' : s.driveConnected ? 'wait' : ''}">${conn ? 'доступ активний' : s.driveConnected ? 'підключено · доступ запитується під час синхронізації' : 'не підключено'}</span></div>
   <div class="cf-dhead"><div class="cf-dlogo">${driveLogo()}</div><div><b>${conn && C.driveUser ? esc(C.driveUser.emailAddress) : s.driveEmail ? esc(s.driveEmail) : 'Сховище твоїх відео'}</b>
   <p class="hint" style="margin:2px 0 0">Кабінет лише читає відео з папок, які ти підключиш. Нічого не видаляє, не перейменовує й не переміщує на Drive. Доступ діє, поки відкрита сторінка, і зберігається тільки в памʼяті браузера.</p></div></div>
   ${!s.clientId ? clientIdForm() : ''}
   ${C.authErr ? `<p class="cf-err">${esc(C.authErr)}</p>` : ''}
-  <div class="row" style="margin-top:12px;flex-wrap:wrap">${s.clientId ? (conn ? `<button class="btn" data-cfa="addFolder">＋ Додати папку</button><button class="btn gh" data-cfa="sync" ${C.sync.running ? 'disabled' : ''}>Синхронізувати зараз</button><button class="btn gh" data-cfa="reconnect">Підключити знову</button><button class="btn gh" data-cfa="disconnect">Відключити</button>` : `<button class="btn" data-cfa="connect">${s.driveConnected ? 'Підключити знову' : 'Підключити Google Drive'}</button>${s.driveConnected ? '<button class="btn gh" data-cfa="disconnect">Відключити</button>' : ''}`) : ''}</div>
+  <div class="row" style="margin-top:12px;flex-wrap:wrap">${s.clientId ? (s.driveConnected ? `${!isPhone() ? `<button class="btn" data-cfa="sync" ${C.sync.running ? 'disabled' : ''}>↻ Синхронізувати зараз</button><button class="btn gh" data-cfa="addFolder">＋ Додати папку</button>` : '<p class="hint" style="margin:0">Синхронізація й додавання папок — з комп\'ютера.</p>'}<button class="btn gh" data-cfa="disconnect">Відключити</button>` : `<button class="btn" data-cfa="connect">Підключити Google Drive</button>`) : ''}</div>
   <div class="cf-meta"><span>Відео знайдено: <b>${total}</b></span><span>Остання синхронізація: <b>${fmtWhen(s.lastSyncAt)}</b>${s.lastSyncAt && s.lastSyncComplete === false ? ' (неповна)' : ''}</span></div></div>
   <div class="card"><div class="ch"><span class="eb"><i>(02)</i> Підключені папки</span><span class="sp"></span>${conn ? '<button class="btn gh sm" data-cfa="addFolder">＋ Папка</button>' : ''}</div>
   ${folders.length ? `<ul class="list cf-fl">${folders.map(folderRow).join('')}</ul>` : '<p class="empty">Ще немає папок. Підключи Drive і натисни «Додати папку».</p>'}
   <p class="hint">Вимкнення папки прибирає її лише з кабінету — на Google Drive вона лишається. Відео з неї не видаляються з відеотеки, а позначаються як «поза підключеними папками».</p></div>
-  <div class="card"><div class="ch"><span class="eb"><i>(03)</i> Автосинхронізація</span></div>
-  <div class="row" style="flex-wrap:wrap"><label class="cf-chk"><input type="checkbox" data-cfc="auto" ${s.autoSync !== false ? 'checked' : ''}> шукати нові відео, коли відкриваю Content Factory</label>
-  <label class="cf-chk"><input type="checkbox" data-cfc="hover" ${s.hoverPreview !== false ? 'checked' : ''}> показувати відео при наведенні на мініатюру</label>
-  <label class="cf-chk">кожні <select data-cfc="autoMin">${[5,15,30,60].map(m => `<option value="${m}" ${(+(s.autoSyncMinutes || 15)) === m ? 'selected' : ''}>${m} хв</option>`).join('')}</select></label>
+  <div class="card"><div class="ch"><span class="eb"><i>(03)</i> Як оновлюється відеотека</span></div>
+  <p class="hint" style="margin-top:0">Нові відео зʼявляються лише тоді, коли ти натискаєш <b>«Синхронізувати»</b> на комп'ютері. Тоді кабінет один раз просить доступ до Drive, забирає список відео й робить маленькі мініатюри. Після цього відеотеку, мініатюри й календар видно з будь-якого пристрою без доступу до Drive. Відео відкриваються в Google Drive, а на комп'ютері — ще й у плеєрі кабінету.</p>
+  <div class="row" style="flex-wrap:wrap"><label class="cf-chk"><input type="checkbox" data-cfc="hover" ${s.hoverPreview !== false ? 'checked' : ''}> показувати відео при наведенні (лише коли є доступ після синхронізації)</label>
   <label class="cf-chk"><input type="checkbox" data-cfc="prevAuto" ${s.prevAuto === true ? 'checked' : ''}> готувати прев'ю заздалегідь <b>(експериментально, поки не працює)</b></label></div>
-  <p class="hint">Без окремого сервера кабінет не стежить за Drive у фоні: нові відео зʼявляються, коли Content Factory відкритий.</p><p class="hint">⚠️ Готові прев\'ю поки не працюють як слід: на реальних відео підготувалось лише перше, тому їх вимкнено. Буде перероблено. Прев'ю — це перші 3 секунди кожного відео у зменшеному вигляді. Кабінет готує їх по одному, коли відкрита відеотека, і зберігає лише в цьому браузері. Один раз на кожне відео завантажується його початок (зазвичай 10–30 МБ), далі наведення працює миттєво й без інтернет-трафіку. На Drive нічого не змінюється.</p></div>
+  <p class="hint">⚠️ Готові прев\'ю поки не працюють як слід: на реальних відео підготувалось лише перше, тому їх вимкнено. Буде перероблено. Прев'ю — це перші 3 секунди кожного відео у зменшеному вигляді. Кабінет готує їх по одному, коли відкрита відеотека, і зберігає лише в цьому браузері. Один раз на кожне відео завантажується його початок (зазвичай 10–30 МБ), далі наведення працює миттєво й без інтернет-трафіку. На Drive нічого не змінюється.</p></div>
   ${accCard()}
   ${s.clientId ? `<details class="cf-adv"><summary>Технічне: Client ID</summary><p class="hint">${esc(s.clientId)}</p><button class="btn gh sm" data-cfa="clientReset">Змінити Client ID</button></details>` : ''}`;
 }
@@ -1262,6 +1322,7 @@ const ACT = {
   details: b => { C.menu = null; C.modal = {type: 'det', id: b.dataset.id}; drawModal(); M.render(); },
   modalClose: () => { C.modal = null; drawModal(); },
   playHere: b => playHere(b.dataset.id),
+  playKab: b => { const id = b.dataset.id; requestToken('').then(() => { C.modal = {type: 'play', id}; drawModal(); }).catch(() => M.toast('Доступ не надано')); },
   playDrive: b => { C.modal = {type: 'play', id: b.dataset.id, drive: true}; drawModal(); },
   fav: b => { const v = C.videos.get(b.dataset.id); C.menu = null; if (v) { userFields(v.id, {favorite: !v.favorite}); M.toast(v.favorite ? 'Прибрано з обраного' : 'Додано в обране'); } },
   arch: b => { const v = C.videos.get(b.dataset.id); C.menu = null; if (v) { userFields(v.id, {archived: !v.archived}); M.toast(v.archived ? 'Повернуто у відеотеку' : 'Сховано в архів кабінету. На Google Drive файл лишився'); if (C.modal) { C.modal = null; drawModal(); } } },
