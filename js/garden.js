@@ -73,6 +73,50 @@ function enhanceHealth(){const v=$('#view');if(!v||M.route()!=='health'){lastWa=
   lastWa=wa}
  v.querySelectorAll('.wo').forEach(w=>{const b=w.querySelector('b');if(b&&b.getAttribute('style'))w.classList.add('g-today')})}
 
+/* ---------- сон: шкала, яку тягнеш пальцем (дані: S.health.sleep[дата] = години) ---------- */
+const DG={0:'01110100011001110101110011000101110',1:'00100011000010000100001000010001110',2:'01110100010000100010001000100011111',3:'11111000100010000010000011000101110',4:'00010001100101010010111110001000010',5:'11111100001111000001000011000101110',6:'00110010001000011110100011000101110',7:'11111000010001000100010000100001000',8:'01110100011000101110100011000101110',9:'01110100011000101111000010001001100',':':'00000001000010000000001000010000000'};
+const GA0=-215,GA1=35,GR=104;
+const sq=h=>h<5?'погано':h<6.5?'так собі':h<8.5?'добре':'чудово';
+function sleepCard(){const S=M.S,t0=M.today(),sl=S.health.sleep||{},h=sl[t0];
+ const days=Array.from({length:7},(_,i)=>{const d=M.addD(t0,i-6);return{d,h:sl[d],w:M.DN[(M.pd(d).getDay()+6)%7]}});
+ const ticks=Array.from({length:37},(_,i)=>{const a=(GA0+i/36*(GA1-GA0))*Math.PI/180,r1=GR-(i%4?6:12);return`<line class="g-tk" data-i="${i}" x1="${(150+Math.cos(a)*r1).toFixed(1)}" y1="${(150+Math.sin(a)*r1).toFixed(1)}" x2="${(150+Math.cos(a)*(GR+6)).toFixed(1)}" y2="${(150+Math.sin(a)*(GR+6)).toFixed(1)}" stroke-width="3" stroke-linecap="round"/>`}).join('');
+ return`<div class="card g-sleep"><div class="ch"><span class="eb"><i>(✦)</i> Сон</span><span class="sp"></span><span class="cnt g-sq">${h!=null?sq(h):'ще не записано'}</span></div>
+ <div class="g-slw"><svg class="g-gauge" viewBox="0 0 300 222" role="slider" tabindex="0" aria-label="Скільки спала минулої ночі, годин" aria-valuemin="3" aria-valuemax="12">${ticks}<g class="g-dig"></g><circle class="g-knob" r="12" fill="var(--bg)" stroke="var(--pri2)" stroke-width="4"/><g font-size="11" font-weight="800" fill="currentColor" opacity=".55"><text x="6" y="216">погано</text><text x="44" y="30">так собі</text><text x="214" y="30">добре</text><text x="246" y="216">чудово</text></g></svg>
+ <div class="g-sli"><div class="g-sub">Минулої ночі</div><div class="g-big g-slt"></div><div class="g-sub">потягни ручку по шкалі</div>
+ <div class="g-slwk" aria-label="Сон за 7 ночей">${days.map(x=>`<span${x.d===t0?' class="t"':''}><i style="height:${x.h?Math.max(8,x.h/12*100):0}%"></i><b>${x.w}</b></span>`).join('')}</div></div></div></div>`}
+function setSleepUI(card,h,empty){h=Math.max(3,Math.min(12,Math.round(h*4)/4));const a=(GA0+(h-3)/9*(GA1-GA0))*Math.PI/180,k=card.querySelector('.g-knob');
+ k.setAttribute('cx',(150+Math.cos(a)*GR).toFixed(1));k.setAttribute('cy',(150+Math.sin(a)*GR).toFixed(1));
+ const lim=(h-3)/9*36;card.querySelectorAll('.g-tk').forEach(t=>t.setAttribute('stroke',!empty&&+t.dataset.i<=lim?'var(--pri2)':'var(--soft2)'));
+ const hh=Math.floor(h),mm=Math.round((h-hh)*60),str=hh+':'+String(mm).padStart(2,'0');let x=150-str.length*12,o='';
+ for(const ch of str){const m=DG[ch];for(let j=0;j<35;j++)if(m[j]==='1')o+=`<circle cx="${(x+(j%5)*4.6+2).toFixed(1)}" cy="${(112+Math.floor(j/5)*4.6).toFixed(1)}" r="1.9" fill="currentColor" opacity="${empty?.3:1}"/>`;x+=24}
+ card.querySelector('.g-dig').innerHTML=o;card.querySelector('.g-slt').textContent=empty?'—':`${hh} год${mm?' '+mm+' хв':''}`;
+ card.querySelector('.g-gauge').setAttribute('aria-valuenow',h);if(!empty)card.querySelector('.g-sq').textContent=sq(h);return h}
+function bindSleep(card){const g=card.querySelector('.g-gauge'),t0=M.today();let cur=(M.S.health.sleep||{})[t0],drag=false;
+ setSleepUI(card,cur??7.5,cur==null);
+ const commit=()=>{const S=M.S;S.health.sleep=S.health.sleep||{};S.health.sleep[t0]=cur;M.save('health');const b=card.querySelector('.g-slwk .t i');if(b)b.style.height=Math.max(8,cur/12*100)+'%'};
+ const at=e=>{const r=g.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*300-150,y=(e.clientY-r.top)/r.height*222-150;let a=Math.atan2(y,x)*180/Math.PI;if(a>90)a-=360;a=Math.max(GA0,Math.min(GA1,a));cur=setSleepUI(card,3+(a-GA0)/(GA1-GA0)*9,false)};
+ g.addEventListener('pointerdown',e=>{drag=true;g.setPointerCapture(e.pointerId);at(e)});g.addEventListener('pointermove',e=>{if(drag)at(e)});
+ g.addEventListener('pointerup',()=>{if(!drag)return;drag=false;commit()});g.addEventListener('pointercancel',()=>{drag=false});
+ g.addEventListener('keydown',e=>{const s={ArrowRight:.25,ArrowUp:.25,ArrowLeft:-.25,ArrowDown:-.25}[e.key];if(!s)return;e.preventDefault();cur=setSleepUI(card,(cur??7.5)+s,false);commit()})}
+function enhanceSleep(){const v=$('#view');if(!v||M.route()!=='health'||v.querySelector('.g-sleep'))return;const cyc=v.querySelector('.g-cyc')||v.querySelector('.cycwrap')||v.querySelector('.tips');const host=cyc?cyc.closest('.card'):null;
+ if(!host)return;host.insertAdjacentHTML('afterend',sleepCard());bindSleep(host.nextElementSibling)}
+
+/* ---------- тиждень: стрічка днів і картки, що гортаються ---------- */
+let wkSel=null,wkKey='';
+function enhanceWeek(){const v=$('#view');if(!v||M.route()!=='week')return;const days=v.querySelector('.days');if(!days)return;
+ const ds=[...days.querySelectorAll('.day')];if(!ds.length)return;
+ const key=ds[0].querySelector('h3').firstChild.textContent;if(key!==wkKey){wkKey=key;wkSel=Math.max(0,ds.findIndex(d=>d.classList.contains('now')))}
+ if(!v.querySelector('.g-wstrip')){const C=2*Math.PI*14;
+  days.insertAdjacentHTML('beforebegin',`<div class="g-wstrip" role="tablist" aria-label="Дні тижня">${ds.map((d,i)=>{const h=d.querySelector('h3'),sm=h.querySelector('small'),[dn,tot]=(sm?sm.textContent:'0/0').split('/').map(Number),p=tot?dn/tot:0,t=h.firstChild.textContent.split(',');
+   return`<button class="g-wd${d.classList.contains('now')?' now':''}" data-gwd="${i}" role="tab"><span>${t[0]}</span><svg width="38" height="38" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="14" fill="none" stroke="var(--soft2)" stroke-width="4"/><circle class="g-wr" cx="18" cy="18" r="14" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C*(1-p)).toFixed(1)}" transform="rotate(-90 18 18)"/>${tot&&dn>=tot?'<path d="M12 18.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>':''}</svg><b>${(t[1]||'').trim()}</b></button>`}).join('')}</div>`)}
+ const strip=v.querySelector('.g-wstrip'),mob=matchMedia('(max-width:760px)').matches;
+ const mark=i=>strip.querySelectorAll('.g-wd').forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-selected',k===i)});
+ mark(wkSel);
+ if(mob){days.classList.add('g-car');const c=ds[wkSel];if(c)days.scrollLeft=c.offsetLeft-days.offsetLeft-12}else days.classList.remove('g-car');
+ if(!days.dataset.g){days.dataset.g=1;let tm;days.addEventListener('scroll',()=>{clearTimeout(tm);tm=setTimeout(()=>{if(!days.classList.contains('g-car'))return;const x=days.scrollLeft+days.clientWidth/2;let best=0,bd=1e9;ds.forEach((d,i)=>{const c=d.offsetLeft-days.offsetLeft+d.offsetWidth/2,dd=Math.abs(c-x);if(dd<bd){bd=dd;best=i}});wkSel=best;mark(best)},80)},{passive:true})}
+ if(!strip.dataset.g){strip.dataset.g=1;strip.addEventListener('click',e=>{const b=e.target.closest('[data-gwd]');if(!b)return;wkSel=+b.dataset.gwd;mark(wkSel);const c=v.querySelectorAll('.days .day')[wkSel];if(!c)return;
+  if(days.classList.contains('g-car'))days.scrollTo({left:c.offsetLeft-days.offsetLeft-12,behavior:RM()?'auto':'smooth'});else c.scrollIntoView({behavior:RM()?'auto':'smooth',block:'center'})})}}
+
 /* ---------- індикатор у нижньому меню ---------- */
 let IND=null,lastL=null;
 function syncNav(){const bot=$('#bot');if(!bot)return;if(!IND){IND=document.createElement('span');IND.className='g-ind';IND.setAttribute('aria-hidden','true')}
@@ -98,7 +142,7 @@ document.addEventListener('pointerdown',e=>{pt={x:e.clientX,y:e.clientY}},true);
 document.addEventListener('click',()=>{if(!on())return;const b=stat();setTimeout(()=>{const a=stat();if(a.done>b.done&&a.tot===b.tot){burst(pt.x,pt.y,18);if(a.done===a.tot&&a.tot>0)for(let k=0;k<4;k++)setTimeout(()=>burst(innerWidth*(.2+.2*k),innerHeight*.4,36),k*170)}},60)},true);
 
 /* ---------- стежимо за перемальовуванням кабінету ---------- */
-let qd=false;function sync(){if(qd)return;qd=true;requestAnimationFrame(()=>{qd=false;if(!on())return;mood();syncGarden();enhanceHealth();syncNav()})}
+let qd=false;function sync(){if(qd)return;qd=true;requestAnimationFrame(()=>{qd=false;if(!on())return;mood();syncGarden();enhanceHealth();enhanceSleep();enhanceWeek();syncNav()})}
 const mo=new MutationObserver(sync);
 function attach(){const v=$('#view'),b=$('#bot');if(v)mo.observe(v,{childList:true});if(b)mo.observe(b,{childList:true});sync()}
 addEventListener('resize',()=>{lastL=null;sync()});

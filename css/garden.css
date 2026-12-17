@@ -159,4 +159,39 @@
 :root[data-look=garden] .wo.g-today{background:color-mix(in srgb,var(--pri2) 12%,transparent)}
 :root[data-look=garden] .wo .in{background:transparent;border-color:var(--line)}
 
+/* ---------- сон ---------- */
+:root[data-look=garden] .g-slw{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px}
+:root[data-look=garden] .g-gauge{width:min(320px,100%);margin:0 auto;display:block;color:var(--ink);touch-action:none;cursor:grab}
+:root[data-look=garden] .g-gauge:active{cursor:grabbing}
+:root[data-look=garden] .g-gauge:focus:not(:focus-visible){outline:0}:root[data-look=garden] .g-gauge:focus-visible{outline-offset:-2px;border-radius:24px}
+:root[data-look=garden] .g-sli{flex:1 1 200px;display:grid;gap:2px}
+:root[data-look=garden] .g-slwk{display:flex;gap:6px;margin-top:12px;height:86px;align-items:flex-end}
+:root[data-look=garden] .g-slwk span{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;font-size:11px}
+:root[data-look=garden] .g-slwk i{width:100%;max-width:26px;border-radius:9px;background:linear-gradient(180deg,var(--acc),var(--pri2));transition:height .8s var(--ease);min-height:0}
+:root[data-look=garden] .g-slwk span:not(.t) i{opacity:.55}:root[data-look=garden] .g-slwk b{color:var(--mut);font-weight:800}:root[data-look=garden] .g-slwk .t b{color:var(--ink)}
+.g-gauge .g-tk{transition:stroke .25s}
+
+/* ---------- тиждень ---------- */
+:root[data-look=garden] .g-wstrip{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:4px 2px 6px;margin-bottom:-4px}
+:root[data-look=garden] .g-wd{flex:1 0 58px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0 8px;border-radius:22px;border:0;background:var(--card);box-shadow:var(--sh);color:var(--pri2);cursor:pointer;transition:transform .45s var(--spring),background .3s,color .3s}
+:root[data-look=garden] .g-wd span{color:var(--mut);font-size:12px;font-weight:800}:root[data-look=garden] .g-wd b{color:var(--ink);font-size:16px}
+:root[data-look=garden] .g-wd.now span::after{content:' •';color:var(--pri2)}
+:root[data-look=garden] .g-wd.on{background:var(--pri2);color:var(--onpri);box-shadow:0 12px 26px -8px var(--g-glow);transform:translateY(-3px)}
+:root[data-look=garden] .g-wd.on span,:root[data-look=garden] .g-wd.on b{color:var(--onpri)}
+:root[data-look=garden] .g-wd.on .g-wr{stroke:var(--onpri)}:root[data-look=garden] .g-wd:active{transform:scale(.93)}
+.g-wd .g-wr{transition:stroke-dashoffset 1s var(--ease)}
+:root[data-look=garden] .day{border-radius:28px;box-shadow:var(--sh);padding:16px 14px}
+:root[data-look=garden] .day.now{outline:0;box-shadow:0 0 0 2.5px var(--pri2),0 16px 34px -12px var(--g-glow)}
+:root[data-look=garden] .day h3{font-size:20px;align-items:baseline}
+:root[data-look=garden] .days .trow{border:0;background:var(--soft);border-radius:16px;padding:10px 8px 10px 12px;margin-bottom:6px;align-items:center;transition:background .4s,opacity .4s}
+:root[data-look=garden] .days .trow.hc{box-shadow:inset 4px 0 0 var(--cc);border-radius:16px}
+:root[data-look=garden] .days .trow.done{opacity:.72;background:color-mix(in srgb,var(--lime) 14%,transparent)}
+:root[data-look=garden] .days{grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}
+:root[data-look=garden] .days .trow{gap:8px}:root[data-look=garden] .days .trow .ic{opacity:.5;margin-top:0;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;flex:none}:root[data-look=garden] .days .trow .ic:hover{opacity:1}
+:root[data-look=garden] .days .day .in{border-radius:14px;background:transparent;border:1.5px dashed var(--line)}
+:root[data-look=garden] .days.g-car{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;margin:0 -12px;padding:6px 12px 14px;scrollbar-width:none;align-items:flex-start}
+:root[data-look=garden] .days.g-car>.day{flex:0 0 calc(100% - 34px);scroll-snap-align:center}
+:root[data-look=garden] .wkbar b{font-family:var(--serif);font-weight:400;font-size:24px}
+:root[data-look=garden] .trow{border-bottom-color:var(--line)}
+
 @media (prefers-reduced-motion:reduce){:root[data-look=garden] *,:root[data-look=garden] *::before,:root[data-look=garden] *::after{animation:none!important;transition:none!important}}

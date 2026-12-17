@@ -40,7 +40,7 @@ const DCATS=[{id:'work',n:'Робота',c:'#386641'},{id:'study',n:'Навча�
 const CATC=['#386641','#a8c256','#c29979','#c33149','#a22522','#e8a0b4','#f3d9b1','#5b8cc9','#8e6cc2','#e89a3c','#4fa3a5','#6b6b6b'];
 const DEF={day:()=>({days:{},focus:{},log:{},routines:[]}),week:()=>({goals:{}}),habits:()=>({list:[],log:{}}),
 lang:()=>({words:[],texts:{en:'',he:'',uk:''},cur:'en'}),blog:()=>({plan:{},ideas:[],posts:{}}),
-health:()=>({work:{},water:{},meals:{},cycle:{starts:[],len:28,per:5},sym:{},goal:8}),sec:()=>({list:[]}),rew:()=>({items:[],goal:'',spent:0}),stk:()=>({items:[],hide:false}),trk:()=>({}),res:()=>({kinds:[{id:'book',n:'Книги',e:'📚'},{id:'art',n:'Статті',e:'📰'},{id:'vid',n:'Відео',e:'🎬'},{id:'pod',n:'Подкасти',e:'🎧'}],items:[]}),set:()=>({active:'christmas',custom:[],path:{id:'cat',mode:'fixed'},name:{greet:'Анастасіє',journal:'Анастасії',logo:'anastasiia'}})};
+health:()=>({work:{},water:{},meals:{},cycle:{starts:[],len:28,per:5},sym:{},goal:8,sleep:{}}),sec:()=>({list:[]}),rew:()=>({items:[],goal:'',spent:0}),stk:()=>({items:[],hide:false}),trk:()=>({}),res:()=>({kinds:[{id:'book',n:'Книги',e:'📚'},{id:'art',n:'Статті',e:'📰'},{id:'vid',n:'Відео',e:'🎬'},{id:'pod',n:'Подкасти',e:'🎧'}],items:[]}),set:()=>({active:'christmas',custom:[],path:{id:'cat',mode:'fixed'},name:{greet:'Анастасіє',journal:'Анастасії',logo:'anastasiia'}})};
 const T0=today(),W0=monday(T0);
 const t=(x,slot,o={})=>({id:uid(),t:x,slot,done:false,...o});
 const habLog={};for(let i=1;i<14;i++){const d=addD(T0,-i),a=[];if(i%5)a.push('h1');if(i<9||i%3==0)a.push('h2');if(i%2)a.push('h3');habLog[d]=a}
@@ -1035,8 +1035,8 @@ function applyLook(){const g=S.set.look==='garden',de=document.documentElement;d
  if(!g){delete de.dataset.mood;return}
  de.dataset.gm=S.set.gmood||'auto';
  if(!document.getElementById('gcss')){const f=document.createElement('link');f.rel='stylesheet';f.href='https://fonts.googleapis.com/css2?family=Prata&family=Nunito:wght@500;600;700;800;900&display=swap';document.head.appendChild(f);
-  const l=document.createElement('link');l.id='gcss';l.rel='stylesheet';l.href='css/garden.css?v=2';document.head.appendChild(l);
-  const sc=document.createElement('script');sc.src='js/garden.js?v=2';sc.defer=true;document.body.appendChild(sc)}
+  const l=document.createElement('link');l.id='gcss';l.rel='stylesheet';l.href='css/garden.css?v=3';document.head.appendChild(l);
+  const sc=document.createElement('script');sc.src='js/garden.js?v=3';sc.defer=true;document.body.appendChild(sc)}
  if(window.GARDEN)GARDEN.mood()}
 let SEL=null,REN=null;
 function lookCard(){const g=S.set.look==='garden',gm=S.set.gmood||'auto';
