@@ -50,6 +50,29 @@ function syncGarden(){const jr=document.querySelector('#view .jr');if(!jr)return
  const p=s.tot?Math.round(s.done/s.tot*100):0;
  b.innerHTML=`<i style="background:conic-gradient(var(--pri2) ${p}%,rgba(0,0,0,.1) 0)"></i>${!s.tot?'сад чекає на плани дня':s.done>=s.tot?'сад у повному цвіту':s.done?`${s.done} з ${s.tot} · сад розквітає`:'кожна справа розпустить квітку'}`}
 
+/* ---------- здоров'я: коло циклу й склянка води ---------- */
+let lastWa=null;
+function enhanceHealth(){const v=$('#view');if(!v||M.route()!=='health'){lastWa=null;return}
+ const S=M.S,H=S.health,t0=M.today();
+ const wrap=v.querySelector('.cycwrap');
+ if(wrap&&!v.querySelector('.g-cyc')){const c=H.cycle,ci=M.cycInfo(t0),PH=M.PH;if(ci){
+  const ov=c.len-14,seg=[['m',c.per],['f',Math.max(0,ov-2-c.per)],['o',3],['l',c.len-ov-1]],r=100,C=2*Math.PI*r;let st=0;
+  const arcs=seg.map(([k,w])=>{const L=w/c.len*C,o=`<circle cx="130" cy="130" r="${r}" fill="none" stroke="${PH[k].c}" stroke-width="${k===ci.ph?24:18}" stroke-linecap="round" opacity="${k===ci.ph?1:.4}" stroke-dasharray="${Math.max(1,L-12).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-st-6).toFixed(1)}"/>`;st+=L;return w>0?o:''}).join('');
+  const n=Math.min(ci.n,c.len),a=((n-.5)/c.len*360-90)*Math.PI/180,mx=130+Math.cos(a)*r,my=130+Math.sin(a)*r;
+  const ticks=Array.from({length:c.len},(_,i)=>{const b=((i+.5)/c.len*360-90)*Math.PI/180;return`<circle cx="${(130+Math.cos(b)*(r-24)).toFixed(1)}" cy="${(130+Math.sin(b)*(r-24)).toFixed(1)}" r="${i+1===n?2.6:1.4}" fill="currentColor" opacity="${i+1===n?.9:.3}"/>`}).join('');
+  const lit=1-Math.abs(n-c.len/2)/(c.len/2),sh=(n<c.len/2?-1:1)*(1-lit)*44;
+  const left=ci.late?0:Math.max(0,c.len-ci.n+1);
+  wrap.insertAdjacentHTML('beforebegin',`<div class="g-cyc"><svg class="g-wheel" viewBox="0 0 260 260" role="img" aria-label="День циклу ${ci.n} з ${c.len}, ${PH[ci.ph].n.toLowerCase()} фаза"><defs><clipPath id="gMc"><circle cx="130" cy="96" r="22"/></clipPath><radialGradient id="gMg" cx=".35" cy=".3"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#f3e9ff"/><stop offset="1" stop-color="#c9b6f0"/></radialGradient></defs><g class="g-arcs" transform="rotate(-90 130 130)">${arcs}</g>${ticks}<circle class="g-mk" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="12" fill="var(--bg)" stroke="var(--ink)" stroke-width="3"/><circle cx="130" cy="96" r="22" fill="url(#gMg)"/><g clip-path="url(#gMc)"><circle cx="${(130+sh).toFixed(1)}" cy="96" r="22" fill="#5b3f8f" opacity=".55"/></g><text x="130" y="158" text-anchor="middle" font-family="var(--serif)" font-size="46" fill="currentColor">${ci.n}</text><text x="130" y="180" text-anchor="middle" font-size="12" font-weight="800" fill="currentColor" opacity=".65">день з ${c.len}</text></svg>
+  <div class="g-ci"><div class="g-big">${ci.late?'Затримка':left===1?'Завтра':`${left} ${left%10===1&&left%100!==11?'день':[2,3,4].includes(left%10)&&![12,13,14].includes(left%100)?'дні':'днів'}`}</div><div class="g-sub">${ci.late?'відзнач початок, коли почнеться':'до наступного циклу'}</div><div class="g-legend">${seg.filter(x=>x[1]>0).map(([k])=>`<span><b style="background:${PH[k].c}"></b>${PH[k].n}</span>`).join('')}</div></div></div>`)}}
+ const gl=v.querySelector('.glass');
+ if(gl&&!v.querySelector('.g-wat')){const wa=H.water[t0]||0,goal=H.goal||8,p=Math.min(1,wa/goal),from=lastWa===null?p:Math.min(1,lastWa/goal),up=lastWa!==null&&wa>lastWa;
+  gl.insertAdjacentHTML('beforebegin',`<div class="g-wat${up?' pour':''}"><svg class="g-gl" viewBox="0 0 110 140" aria-hidden="true"><defs><clipPath id="gGc"><path d="M14 18L96 18L86 132Q85 136 80 136L30 136Q25 136 24 132Z"/></clipPath><linearGradient id="gWg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fd7f5"/><stop offset="1" stop-color="#4fa3db"/></linearGradient></defs><path class="g-pour" d="M80 0Q72 30 62 122" stroke="#7cc0ea" stroke-width="6" fill="none" stroke-linecap="round"/><g clip-path="url(#gGc)"><g class="g-lvl" style="transform:translateY(${(136-from*118).toFixed(1)}px)"><path class="g-wv" d="M0 0Q15-6 30 0T60 0T90 0T120 0T150 0T180 0V150H0Z" fill="url(#gWg)" opacity=".92"/></g></g><path d="M14 18L96 18L86 132Q85 136 80 136L30 136Q25 136 24 132Z" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="2.5"/><path d="M24 30L30 120" stroke="#fff" stroke-opacity=".7" stroke-width="4" stroke-linecap="round"/></svg>
+  <div class="g-wi"><div class="g-big">${wa}<small> / ${goal}</small></div><div class="g-sub">${wa*250} мл з ${goal*250} мл${wa>=goal?' · норма є!':''}</div><button class="btn" data-a="waterPlus"${wa>=goal?' disabled':''}>+ склянка</button></div></div>`);
+  const lv=v.querySelector('.g-lvl');requestAnimationFrame(()=>requestAnimationFrame(()=>{lv.style.transform=`translateY(${(136-p*118).toFixed(1)}px)`}));
+  if(up&&wa>=goal){const r=v.querySelector('.g-wat').getBoundingClientRect();setTimeout(()=>burst(r.left+r.width/2,r.top+40,34),500)}
+  lastWa=wa}
+ v.querySelectorAll('.wo').forEach(w=>{const b=w.querySelector('b');if(b&&b.getAttribute('style'))w.classList.add('g-today')})}
+
 /* ---------- індикатор у нижньому меню ---------- */
 let IND=null,lastL=null;
 function syncNav(){const bot=$('#bot');if(!bot)return;if(!IND){IND=document.createElement('span');IND.className='g-ind';IND.setAttribute('aria-hidden','true')}
@@ -75,7 +98,7 @@ document.addEventListener('pointerdown',e=>{pt={x:e.clientX,y:e.clientY}},true);
 document.addEventListener('click',()=>{if(!on())return;const b=stat();setTimeout(()=>{const a=stat();if(a.done>b.done&&a.tot===b.tot){burst(pt.x,pt.y,18);if(a.done===a.tot&&a.tot>0)for(let k=0;k<4;k++)setTimeout(()=>burst(innerWidth*(.2+.2*k),innerHeight*.4,36),k*170)}},60)},true);
 
 /* ---------- стежимо за перемальовуванням кабінету ---------- */
-let qd=false;function sync(){if(qd)return;qd=true;requestAnimationFrame(()=>{qd=false;if(!on())return;mood();syncGarden();syncNav()})}
+let qd=false;function sync(){if(qd)return;qd=true;requestAnimationFrame(()=>{qd=false;if(!on())return;mood();syncGarden();enhanceHealth();syncNav()})}
 const mo=new MutationObserver(sync);
 function attach(){const v=$('#view'),b=$('#bot');if(v)mo.observe(v,{childList:true});if(b)mo.observe(b,{childList:true});sync()}
 addEventListener('resize',()=>{lastL=null;sync()});
