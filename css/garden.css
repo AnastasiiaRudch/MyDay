@@ -13,7 +13,7 @@
  --sh:inset 0 1px 0 rgba(255,255,255,.9),0 1px 2px rgba(60,40,60,.05),0 12px 30px -10px rgba(60,40,60,.18)!important;
  --serif:Prata,'Cormorant Garamond',Georgia,serif!important;
  --g-glow:rgba(194,87,122,.3);--g-t1:#d6e6f5;--g-t2:#f5d9cf;--g-t3:#e2dbf5;--g-t4:#dbeccf;--g-t5:#f3e7d1;--g-t6:#f6d9e6;
- --g-sky1:#a9d4f0;--g-sky2:#fbe9d7;--g-h1:#9cc58a;--g-h2:#7fb06f;--g-h3:#5f9653;--g-water:#8fc3e6;--g-glass:rgba(255,255,255,.62);
+ --g-sky1:#a9d4f0;--g-sky2:#fbe9d7;--g-h1:#9cc58a;--g-h2:#7fb06f;--g-h3:#5f9653;--g-water:#8fc3e6;--g-glass:rgba(255,255,255,.62);--g-pop:rgba(255,253,250,.94);
  --spring:cubic-bezier(.34,1.56,.64,1);--ease:cubic-bezier(.2,.8,.2,1)}
 /* ---------- токени: вечір ---------- */
 :root[data-look=garden][data-mood=night]{color-scheme:dark;
@@ -25,7 +25,7 @@
  --pink:rgba(255,140,200,.2)!important;--pinkink:#ffb3d6!important;--tanbg:rgba(255,210,140,.14)!important;--tanink:#ffd9a0!important;--onlime:#16300f!important;
  --sh:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.06),0 20px 44px -14px rgba(0,0,0,.6)!important;
  --g-glow:rgba(255,120,190,.38);--g-t1:rgba(140,170,255,.18);--g-t2:rgba(255,140,170,.18);--g-t3:rgba(190,150,255,.2);--g-t4:rgba(150,230,170,.14);--g-t5:rgba(255,210,140,.16);--g-t6:rgba(255,130,200,.2);
- --g-sky1:#1a0a3a;--g-sky2:#6b1d5c;--g-h1:#3b1a4e;--g-h2:#2c123d;--g-h3:#1d0a2b;--g-water:#5a2d78;--g-glass:rgba(70,18,60,.55)}
+ --g-sky1:#1a0a3a;--g-sky2:#6b1d5c;--g-h1:#3b1a4e;--g-h2:#2c123d;--g-h3:#1d0a2b;--g-water:#5a2d78;--g-glass:rgba(70,18,60,.55);--g-pop:rgba(52,14,46,.96)}
 
 /* ---------- фон і шрифти ---------- */
 :root[data-look=garden] body{font-family:Nunito,Manrope,system-ui,sans-serif;font-weight:600;background:var(--bg);transition:background-color .8s,color .6s}
@@ -39,7 +39,8 @@
 /* ---------- поверхні ---------- */
 :root[data-look=garden] .card,:root[data-look=garden] .side,:root[data-look=garden] .sbox input,:root[data-look=garden] .dpill{box-shadow:var(--sh)}
 :root[data-look=garden] .card{border-radius:30px;transition:transform .5s var(--spring),box-shadow .4s}
-:root[data-look=garden] .side,:root[data-look=garden] .bot,:root[data-look=garden] .sres,:root[data-look=garden] .qmenu,:root[data-look=garden] .sheet>div,:root[data-look=garden] .modal>div,:root[data-look=garden] #dp{background:var(--g-glass)!important;backdrop-filter:blur(26px) saturate(1.4);-webkit-backdrop-filter:blur(26px) saturate(1.4)}
+:root[data-look=garden] .side,:root[data-look=garden] .bot{background:var(--g-glass)!important;backdrop-filter:blur(26px) saturate(1.4);-webkit-backdrop-filter:blur(26px) saturate(1.4)}
+:root[data-look=garden] :is(.sres,.qmenu,.sheet>div,.modal>div,#dp,#tp,#stkp,.cf-menu,.cf-mbox,.gfw,.stkbtn){background:var(--g-pop)!important;backdrop-filter:blur(26px) saturate(1.4);-webkit-backdrop-filter:blur(26px) saturate(1.4)}
 :root[data-look=garden][data-mood=night] .card{background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.04))}
 @media(hover:hover){:root[data-look=garden] main>.card:hover,:root[data-look=garden] .g2>div>.card:hover{transform:translateY(-2px)}}
 :root[data-look=garden] .tile{background:var(--g-t5);box-shadow:inset 0 1px 0 rgba(255,255,255,.55);transition:transform .45s var(--spring),background .4s}
@@ -252,5 +253,37 @@
 @keyframes gcard{from{opacity:0;transform:translateY(16px) rotateX(12deg) scale(.96)}}
 :root[data-look=garden] .fc b{font-family:var(--serif);font-weight:400;font-size:38px}
 :root[data-look=garden] .wchip{border-radius:999px;transition:transform .45s var(--spring),background .3s}:root[data-look=garden] .wchip:active{transform:scale(.9)}
+
+/* ---------- блог ---------- */
+:root[data-look=garden] .tabs button{border-color:transparent;box-shadow:var(--sh);transition:transform .45s var(--spring),background .3s,color .3s}
+:root[data-look=garden] .tabs button:active{transform:scale(.93)}:root[data-look=garden] .tabs button.on{box-shadow:0 10px 22px -8px var(--g-glow)}
+:root[data-look=garden] .pw td{border-top-color:var(--line)}:root[data-look=garden] .pw tr.td{background:color-mix(in srgb,var(--pri2) 8%,transparent)}
+:root[data-look=garden] .pw th i{box-shadow:0 0 0 3px color-mix(in srgb,currentColor 0%,transparent)}
+:root[data-look=garden] .mcal{gap:6px}
+:root[data-look=garden] .cd{border-radius:18px;background:var(--soft);transition:transform .45s var(--spring),background .3s,box-shadow .3s}
+:root[data-look=garden] .cd:active{transform:scale(.94)}
+:root[data-look=garden] .cd.td{box-shadow:inset 0 0 0 2px var(--pri2)}
+:root[data-look=garden] .cd.sel{background:var(--pri2);color:var(--onpri);box-shadow:0 10px 22px -8px var(--g-glow)}
+:root[data-look=garden] .cd em{border-radius:999px;padding:2px 7px}
+:root[data-look=garden] .cd.out{opacity:.45}
+:root[data-look=garden] .g-palnote{margin:-4px 0 12px;padding:10px 14px;border-radius:16px;background:var(--g-t3);font-size:14px;font-weight:700}
+
+/* ---------- Content Factory ---------- */
+:root[data-look=garden] .cf-th{border-radius:22px;box-shadow:0 14px 30px -14px rgba(40,20,40,.5);transition:transform .5s var(--spring),box-shadow .4s}
+:root[data-look=garden] .cf-th img,:root[data-look=garden] .cf-th video{transition:transform .8s var(--ease)}
+@media(hover:hover){:root[data-look=garden] .cf-card:hover .cf-th{transform:translateY(-4px);box-shadow:0 22px 40px -16px var(--g-glow)}:root[data-look=garden] .cf-card:hover .cf-th img{transform:scale(1.05)}}
+:root[data-look=garden] .cf-card:active .cf-th{transform:scale(.96)}
+:root[data-look=garden] #view.g-enter .cf-card{animation:grise .6s var(--ease) backwards}
+:root[data-look=garden] #view.g-enter .cf-card:nth-child(2){animation-delay:.04s}:root[data-look=garden] #view.g-enter .cf-card:nth-child(3){animation-delay:.08s}:root[data-look=garden] #view.g-enter .cf-card:nth-child(4){animation-delay:.12s}:root[data-look=garden] #view.g-enter .cf-card:nth-child(5){animation-delay:.16s}:root[data-look=garden] #view.g-enter .cf-card:nth-child(6){animation-delay:.2s}:root[data-look=garden] #view.g-enter .cf-card:nth-child(n+7){animation-delay:.24s}
+:root[data-look=garden] .cf-grid.compact .cf-th,:root[data-look=garden] .cf-grid.compact button.cf-th{border-radius:16px}
+:root[data-look=garden] .cf-kpis div{background:var(--card);box-shadow:var(--sh);border-radius:22px}
+:root[data-look=garden] .cf-kpis b{font-family:var(--serif);font-weight:400}
+:root[data-look=garden] .cf-chip{box-shadow:var(--sh);transition:transform .45s var(--spring),background .3s,color .3s}:root[data-look=garden] .cf-chip:active{transform:scale(.93)}
+:root[data-look=garden] .cf-modal{background:rgba(20,8,20,.38);animation:gfade .3s}
+:root[data-look=garden] .cf-mbox{border-radius:30px;animation:gpop .5s var(--spring)}
+:root[data-look=garden] .cf-menu{border-radius:20px;animation:gpop .35s var(--spring)}
+:root[data-look=garden] .cf-plan{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:999px}
+:root[data-look=garden] .cf-fc .fc-event{border-radius:10px!important;border:0!important;box-shadow:0 6px 14px -8px rgba(40,20,40,.45)}
+:root[data-look=garden] .cf-fc{--fc-border-color:var(--line);--fc-today-bg-color:color-mix(in srgb,var(--pri2) 10%,transparent);--fc-page-bg-color:transparent;--fc-neutral-bg-color:var(--soft)}
 
 @media (prefers-reduced-motion:reduce){:root[data-look=garden] *,:root[data-look=garden] *::before,:root[data-look=garden] *::after{animation:none!important;transition:none!important}}

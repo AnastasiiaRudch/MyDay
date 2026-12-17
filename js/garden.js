@@ -48,7 +48,7 @@ function syncGarden(){const jr=document.querySelector('#view .jr');if(!jr)return
  last.tot=n;last.done=dn;
  let b=jr.querySelector('.g-bloom');if(!b){b=document.createElement('div');b.className='g-bloom';const h=jr.querySelector('h1');(h||jr).insertAdjacentElement(h?'afterend':'beforeend',b)}
  const p=s.tot?Math.round(s.done/s.tot*100):0;
- b.innerHTML=`<i style="background:conic-gradient(var(--pri2) ${p}%,rgba(0,0,0,.1) 0)"></i>${!s.tot?'сад чекає на плани дня':s.done>=s.tot?'сад у повному цвіту':s.done?`${s.done} з ${s.tot} · сад розквітає`:'кожна справа розпустить квітку'}`}
+ const bh=`<i style="background:conic-gradient(var(--pri2) ${p}%,rgba(0,0,0,.1) 0)"></i>${!s.tot?'сад чекає на плани дня':s.done>=s.tot?'сад у повному цвіту':s.done?`${s.done} з ${s.tot} · сад розквітає`:'кожна справа розпустить квітку'}`;if(b.dataset.h!==bh){b.dataset.h=bh;b.innerHTML=bh}}
 
 /* ---------- здоров'я: коло циклу й склянка води ---------- */
 let lastWa=null;
@@ -150,11 +150,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-gmd]');if(
 
 /* ---------- мови: індикатор вкладок, що перепливає ---------- */
 let LIND=null,lindL=null;
-function enhanceLang(){const v=$('#view');if(!v||M.route()!=='lang'){lindL=null;return}const t=v.querySelector('.ltabs');if(!t)return;
+function enhanceLang(){const v=$('#view');if(!v||!['lang','blog'].includes(M.route())){lindL=null;return}const t=v.querySelector('.ltabs');if(!t)return;
  if(!LIND){LIND=document.createElement('span');LIND.className='g-lind';LIND.setAttribute('aria-hidden','true')}
  if(LIND.parentNode!==t)t.prepend(LIND);const a=t.querySelector('button.on');if(!a){LIND.style.opacity=0;return}LIND.style.opacity=1;
  const L=a.offsetLeft+'px';if(lindL===null){LIND.style.transition='none';LIND.style.left=L;LIND.style.top=a.offsetTop+'px';LIND.style.width=a.offsetWidth+'px';LIND.style.height=a.offsetHeight+'px';void LIND.offsetWidth;LIND.style.transition=''}
  else{LIND.style.left=L;LIND.style.top=a.offsetTop+'px';LIND.style.width=a.offsetWidth+'px';LIND.style.height=a.offsetHeight+'px'}lindL=L}
+
+/* ---------- налаштування: підказка про палітри ---------- */
+function enhanceSettings(){const v=$('#view');if(!v||M.route()!=='settings'||v.querySelector('.g-palnote'))return;const c=[...v.querySelectorAll('.card .eb')].find(e=>/Палітри/.test(e.textContent));if(!c)return;
+ c.closest('.ch').insertAdjacentHTML('afterend','<p class="g-palnote">Палітри змінюють кольори класичного вигляду. У «Саду й Оксамиті» кольори свої — удень сад, увечері оксамит.</p>')}
 
 /* ---------- індикатор у нижньому меню ---------- */
 let IND=null,lastL=null;
@@ -181,9 +185,9 @@ document.addEventListener('pointerdown',e=>{pt={x:e.clientX,y:e.clientY}},true);
 document.addEventListener('click',()=>{if(!on())return;const b=stat();setTimeout(()=>{const a=stat();if(a.done>b.done&&a.tot===b.tot){burst(pt.x,pt.y,18);if(a.done===a.tot&&a.tot>0)for(let k=0;k<4;k++)setTimeout(()=>burst(innerWidth*(.2+.2*k),innerHeight*.4,36),k*170)}},60)},true);
 
 /* ---------- стежимо за перемальовуванням кабінету ---------- */
-let qd=false;function sync(){if(qd)return;qd=true;requestAnimationFrame(()=>{qd=false;if(!on())return;mood();syncGarden();enhanceHealth();enhanceSleep();enhanceWeek();enhanceHabits();enhanceRewards();enhanceLang();syncNav()})}
+let qd=false;function sync(){if(qd)return;qd=true;requestAnimationFrame(()=>{qd=false;if(!on())return;mood();syncGarden();enhanceHealth();enhanceSleep();enhanceWeek();enhanceHabits();enhanceRewards();enhanceLang();enhanceSettings();syncNav()})}
 const mo=new MutationObserver(sync);
-function attach(){const v=$('#view'),b=$('#bot');if(v)mo.observe(v,{childList:true});if(b)mo.observe(b,{childList:true});sync()}
+function attach(){const v=$('#view'),b=$('#bot');if(v)mo.observe(v,{childList:true,subtree:true});if(b)mo.observe(b,{childList:true});sync()}
 addEventListener('resize',()=>{lastL=null;sync()});
 window.GARDEN={mood(){mood();sync()},burst};
 if(document.readyState==='loading')addEventListener('DOMContentLoaded',attach);else attach();
