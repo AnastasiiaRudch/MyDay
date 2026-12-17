@@ -547,8 +547,10 @@ async function thumbLoad(id) {
     thumbPaint(id);
   } catch (e) { if (e.code !== 401) { if (!await frameFallback(v, cache)) thumbUrl[id] = 'none'; } }
 }
+// На телефонах кадр із великого відео не дістаємо: це забирає багато памʼяті, і Safari може «вилетіти»
+const isPhone = () => !!(window.matchMedia && matchMedia('(pointer: coarse)').matches) || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 async function frameFallback(v, cache) {
-  if (!swUsable()) { thumbUrl[v.id] = 'none'; return false; }
+  if (!swUsable() || isPhone()) { thumbUrl[v.id] = 'none'; return false; }
   const blob = await frameThumb(v);
   if (!blob) { thumbUrl[v.id] = 'none'; return false; }
   if (cache) { try { await cache.put(thumbKey(v), new Response(blob, {headers: {'content-type': 'image/jpeg'}})); } catch {} }

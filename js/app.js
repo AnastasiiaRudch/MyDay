@@ -898,8 +898,14 @@ let ENR={};function resView(r){if(!ENR[r.id]){ENR[r.id]=1;setTimeout(()=>enrichR
 /* ---------- БЛОГ ---------- */
 let BM=today().slice(0,7),BD=today();
 let BV=(()=>{try{return localStorage.getItem('kab:bv')||'blog'}catch{return 'blog'}})();
-const blogSw=()=>`<div class="tabs">${[['blog','Блог'],['cf','Content Factory']].map(([k,n])=>`<button class="${BV===k?'on':''}" data-a="bv" data-k="${k}">${n}</button>`).join('')}</div>`;
-function pBlog(){if(BV==='cf')return blogSw()+(window.CF?window.CF.view():'<div class="card"><p class="empty">Content Factory завантажується…</p></div>');const t0=today(),[y,m]=BM.split('-').map(Number);
+// Захист від «вильоту»: поки відкритий Content Factory, стоїть позначка. Якщо сторінка впала (Safari: «Повторення проблеми»),
+// позначка лишається — і наступного разу відкриється звичайний Блог, а не Content Factory.
+let CF_CRASH=false;try{if(localStorage.getItem('kab:cf:boot')){localStorage.removeItem('kab:cf:boot');if(BV==='cf'){BV='blog';localStorage.setItem('kab:bv','blog');CF_CRASH=true}}}catch{}
+const cfBoot=on=>{try{on?localStorage.setItem('kab:cf:boot','1'):localStorage.removeItem('kab:cf:boot')}catch{}};
+addEventListener('pagehide',()=>cfBoot(false));addEventListener('hashchange',()=>{if(route()!=='blog')cfBoot(false)});
+document.addEventListener('visibilitychange',()=>cfBoot(!document.hidden&&BV==='cf'&&route()==='blog'));
+const blogSw=()=>(CF_CRASH&&BV!=='cf'?`<div class="card" style="margin-bottom:12px"><p class="hint" style="margin:0">⚠️ Минулого разу Content Factory на цьому пристрої закрився з помилкою, тому відкрито звичайний Блог. Можна спробувати ще раз кнопкою «Content Factory».</p></div>`:'')+`<div class="tabs">${[['blog','Блог'],['cf','Content Factory']].map(([k,n])=>`<button class="${BV===k?'on':''}" data-a="bv" data-k="${k}">${n}</button>`).join('')}</div>`;
+function pBlog(){cfBoot(BV==='cf');if(BV==='cf')return blogSw()+(window.CF?window.CF.view():'<div class="card"><p class="empty">Content Factory завантажується…</p></div>');const t0=today(),[y,m]=BM.split('-').map(Number);
  const mPosts=[...Array(new Date(y,m,0).getDate())].flatMap((_,i)=>postsOf(`${BM}-${String(i+1).padStart(2,'0')}`));
  const first=new Date(y,m-1,1),off=(first.getDay()+6)%7,start=addD(dk(first),-off);
  const cells=[...Array(Math.ceil((off+new Date(y,m,0).getDate())/7)*7)].map((_,i)=>addD(start,i));
@@ -1346,7 +1352,7 @@ tpClear:()=>{TP.h=null;TP.m=null;tpApply();closeTP()},
 tpDone:()=>closeTP(),
 timeFmt:b=>{S.set.timeFmt=b.dataset.k;save('set');renderAll();if(window.CF&&CF.fmtChanged)CF.fmtChanged()},
 heroMode:b=>{S.set.heroMode=b.dataset.k;save('set');render()},
-bv:b=>{BV=b.dataset.k;try{localStorage.setItem('kab:bv',BV)}catch{}render()},
+bv:b=>{BV=b.dataset.k;CF_CRASH=false;try{localStorage.setItem('kab:bv',BV)}catch{}render()},
 secPick:b=>{S.set.secC[b.dataset.id]=b.dataset.c;save('set');render();renderNav()},
 allSec:b=>{AS=b.dataset.k;render()},
 allMore:()=>{ALIM+=300;render()},
