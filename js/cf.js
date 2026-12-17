@@ -1327,7 +1327,7 @@ function drawModal() {
     if (isPhone() && !b) {
       body = `<div class="cf-pframe"><iframe src="https://drive.google.com/file/d/${encodeURIComponent(v.id)}/preview" allow="autoplay; fullscreen" allowfullscreen title="${esc(title(v))}"></iframe></div>
       <div class="cf-pact"><a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Google Drive</a></div>`;
-    } else if (!useStream && !m.drive && !b) {
+    } else if (false) {
       body = `<div class="cf-stage ${vert ? 'v' : 'h'} cf-poster"><div class="cf-th">${thumbHtml(v)}</div>
       <a class="cf-bigplay" href="${driveUrl(v.id)}" target="_blank" rel="noopener" aria-label="Відкрити відео в Google Drive">▶</a></div>
       <div class="cf-pact"><a class="btn sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">▶ Відкрити в Google Drive</a>
@@ -1340,6 +1340,7 @@ function drawModal() {
       : `<iframe src="https://drive.google.com/file/d/${encodeURIComponent(v.id)}/preview" allow="autoplay; fullscreen" allowfullscreen title="${esc(title(v))}" class="cf-ifr"></iframe>`;
     body = `<div class="cf-stage ${vert ? 'v' : 'h'}">${player}</div>
     <div class="cf-pact">${useStream ? `<button class="btn gh sm" data-cfa="playDrive" data-id="${esc(v.id)}">Плеєр Google Drive</button>` : m.drive && swUsable() && tokenValid() ? `<button class="btn gh sm" data-cfa="open" data-id="${esc(v.id)}">Плеєр кабінету</button>` : b && b.url ? '' : tokenValid() && (v.sizeBytes || 0) < 300 * 1048576 ? `<button class="btn gh sm" data-cfa="playHere" data-id="${esc(v.id)}">Не відтворюється? Відтворити через кабінет</button>` : ''}
+    ${!tokenValid() && C.settings.clientId && swUsable() ? `<button class="btn gh sm" data-cfa="playKab" data-id="${esc(v.id)}" title="Один раз попросить доступ до Drive на годину">Плеєр кабінету</button>` : ''}
     <a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Відкрити в Google Drive</a></div>
     ${b && b.err ? `<p class="cf-err">${esc(b.err)}</p>` : ''}
     <p class="hint" style="margin:4px 0 0">${useStream ? 'Відео грає напряму з твого Google Drive і вантажиться частинами — не потрібно чекати повного завантаження.' : 'Плеєр Drive працює, коли в браузері виконано вхід у Google. Якщо видно лише сіре вікно — відкрий у Google Drive.'}</p>`;
