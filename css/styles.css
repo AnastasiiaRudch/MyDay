@@ -1116,3 +1116,8 @@ body.cf-noscroll{overflow:hidden}
 .cf-emos button{all:unset;cursor:pointer;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:22px;line-height:1}
 .cf-emos button:hover{background:var(--soft)}.cf-emos button.on{background:var(--pri2);box-shadow:inset 0 0 0 2px var(--pri)}
 .cf-emoi{font-size:22px}
+.cf-si .cf-sic{flex:none;min-width:1.3em;text-align:center;line-height:1}
+.cf-si .cf-snm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cf-reset{all:unset;cursor:pointer;margin-left:10px;padding:4px 10px;border-radius:99px;background:var(--pri2);color:var(--onpri);font-size:12px;font-weight:700}
+.cf-tb{display:flex;align-items:center;gap:10px}.cf-tb progress{flex:1;max-width:220px;height:6px;accent-color:var(--pri)}
+.cf-si>button.cf-ed{flex:none;width:26px;height:26px;display:grid;place-items:center;border-radius:8px}

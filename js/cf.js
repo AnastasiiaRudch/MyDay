@@ -439,8 +439,8 @@ async function syncAll(manual) {
     await saveSettings({lastSyncAt: now(), lastSyncComplete: complete});
   } catch (e) { C.sync.err = 'Не вдалося зберегти в Firebase — спробуй ще раз'; }
   const added = ops.filter(o => !o[2]).length;
-  try { await thumbsBuild(); } catch {}
   C.sync = {...C.sync, running: false, msg: '', last: {at: now(), found: seen.size, added, changed: ops.length - added, complete}};
+  setTimeout(() => thumbsBuild().catch(() => {}), 50);
   M.toast(`Синхронізовано: ${seen.size} ${pl(seen.size, ['відео','відео','відео'])}${added ? `, нових ${added}` : ''}`);
   rerender();
 }
@@ -513,7 +513,7 @@ function view() {
   if (C.calFull && C.tab !== 'cal') C.calFull = false;
   document.body.classList.toggle('cf-noscroll', !!C.calFull);
   const body = C.tab === 'set' ? setView() : C.tab === 'lib' ? libView() : C.tab === 'dash' ? dashView() : C.tab === 'col' ? colView() : C.tab === 'fold' ? foldView() : C.tab === 'cal' ? calView() : soon();
-  return heroCF() + `<div class="ltabs cf-tabs">${TABS.map(([k, n]) => `<button class="${C.tab === k ? 'on' : ''}" data-cfa="tab" data-k="${k}">${n}</button>`).join('')}</div>` + syncBar() + body;
+  return heroCF() + `<div class="ltabs cf-tabs">${TABS.map(([k, n]) => `<button class="${C.tab === k ? 'on' : ''}" data-cfa="tab" data-k="${k}">${n}</button>`).join('')}</div>` + syncBar() + tbBar() + body;
 }
 function heroCF() {
   const vids = [...C.videos.values()].filter(v => !v.archived);
@@ -524,6 +524,12 @@ function syncBar() {
   if (s.running) return `<div class="cf-sync on"><span class="cf-spin"></span><b>Синхронізація</b><span>${esc(s.msg)}</span><span class="sp"></span><small>папок: ${s.folders}</small></div>`;
   if (s.err) return `<div class="cf-sync err"><b>⚠️</b><span>${esc(s.err)}</span><span class="sp"></span><button class="btn sm" data-cfa="reconnect">Підключити знову</button><button class="ic" data-cfa="errX" aria-label="Закрити">×</button></div>`;
   if (false) return `<div class="cf-sync"><span>${isPhone() ? 'Доступ до Google Drive закінчився (він діє годину). Натисни кнопку, щоб оновити. Якщо сайт відкритий усередині Instagram чи Telegram, краще відкрий його в Safari.' : 'Доступ до Google Drive оновиться сам при першому натисканні тут. Якщо ні — натисни кнопку.'}</span><span class="sp"></span><button class="btn sm" data-cfa="reconnect">Оновити доступ</button></div>`;
+  return '';
+}
+function tbBar() {
+  const T = C.tb; if (!T) return '';
+  if (T.running) return `<div class="cf-sync on cf-tb"><span class="cf-spin"></span><b>Мініатюри</b><span>${T.done} з ${T.total}</span><progress max="${T.total}" value="${T.done}"></progress><span class="sp"></span><small>можна працювати далі</small><button class="ic" data-cfa="tbStop" aria-label="Зупинити" title="Зупинити">×</button></div>`;
+  if (T.stopped && !isPhone()) return `<div class="cf-sync"><span>Мініатюри: готово ${T.done} з ${T.total}.</span><span class="sp"></span><button class="btn sm" data-cfa="tbGo">Продовжити</button><button class="ic" data-cfa="tbX" aria-label="Закрити">×</button></div>`;
   return '';
 }
 function soon() {
@@ -600,21 +606,34 @@ async function thumbStore(v, blob) {
   await ud.collection('cfThumbs').doc(v.id).set({d, k, at: now()});
   await ud.collection('cfVideos').doc(v.id).set({thumbKey: k}, {merge: true});
 }
-// після синхронізації: мініатюри для всіх відео, у яких її ще немає або файл змінився
+// після синхронізації: мініатюри для всіх відео, у яких її ще немає або файл змінився.
+// Працює у фоні (по 3 одночасно), не залежить від вкладки; вже готові не перероблюються.
 async function thumbsBuild() {
+  if (C.tb && C.tb.running) return;
   const need = [...C.videos.values()].filter(v => v.id && v.availabilityStatus === 'AVAILABLE' && v.thumbKey !== tKey(v));
-  let done = 0, made = 0;
-  for (const v of need) {
-    if (!tokenValid()) break;
-    C.sync.msg = `Мініатюри: ${++done} з ${need.length}`; rerender();
-    try {
-      let blob = null;
-      try { const hit = await (await caches.open(TCACHE)).match(thumbKey(v)); if (hit) blob = await shrink(await hit.blob(), 240); } catch {}
-      if (!blob) blob = await thumbMake(v);
-      if (blob) { await thumbStore(v, blob); made++; if (!thumbUrl[v.id] || thumbUrl[v.id] === 'none') { thumbUrl[v.id] = URL.createObjectURL(blob); thumbPaint(v.id); } }
-    } catch {}
-  }
-  return made;
+  if (!need.length) return;
+  const T = C.tb = {running: true, total: need.length, done: 0, made: 0};
+  rerender();
+  let i = 0;
+  const worker = async () => {
+    while (i < need.length && T.running && tokenValid()) {
+      const v = C.videos.get(need[i++].id);
+      if (v && v.thumbKey !== tKey(v)) {
+        try {
+          let blob = null;
+          try { const hit = await (await caches.open(TCACHE)).match(thumbKey(v)); if (hit) blob = await shrink(await hit.blob(), 240); } catch {}
+          if (!blob) blob = await thumbMake(v);
+          if (blob) { await thumbStore(v, blob); T.made++; if (!thumbUrl[v.id] || thumbUrl[v.id] === 'none') { thumbUrl[v.id] = URL.createObjectURL(blob); thumbPaint(v.id); } }
+        } catch {}
+      }
+      T.done++; if (T.done % 5 === 0 || T.done === T.total) rerender();
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  const stopped = T.done < T.total;
+  C.tb = {running: false, total: T.total, done: T.done, made: T.made, stopped};
+  if (!stopped) M.toast(`Мініатюри готові: ${T.made}`);
+  rerender();
 }
 // На телефонах кадр із великого відео не дістаємо: це забирає багато памʼяті, і Safari може «вилетіти»
 const isPhone = () => !!(window.matchMedia && matchMedia('(pointer: coarse)').matches) || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
@@ -704,7 +723,7 @@ function libView() {
    ${C.cats.size || C.tags.size ? `<div><span>Мітки</span>${[['cat', 'мітка', C.cats], ['tag', 'тег', C.tags]].filter(x => x[2].size).map(([k, n, m]) => `<select data-cfc="fl" data-k="${k}" aria-label="${n}"><option value="">${n}: усі</option>${[...m.values()].sort((a, b) => String(a.name).localeCompare(b.name, 'uk')).map(x => `<option value="${esc(x.id)}" ${C.f[k] === x.id ? 'selected' : ''}>${esc(x.icon || '')} ${esc(x.name)}</option>`).join('')}</select>`).join('')}</div>` : ''}
    ${false ? `<div><span>Папка</span><select data-cfc="folder" aria-label="Папка"><option value="">усі папки</option>${folders.map(x => `<option ${C.f.folder === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>` : ''}
    ${fa ? '<div><button class="btn gh sm" data-cfa="fClear">Скинути всі фільтри</button></div>' : ''}</div>` : ''}
-  <p class="cf-cnt">${vids.length} ${pl(vids.length, ['відео','відео','відео'])}${vids.length !== C.videos.size ? ` з ${C.videos.size}` : ''}</p>
+  <p class="cf-cnt">${vids.length} ${pl(vids.length, ['відео','відео','відео'])}${vids.length !== C.videos.size ? ` з ${C.videos.size}` : ''}${fa || C.q ? ' <button class="cf-reset" data-cfa="fClear">× Скинути фільтри</button>' : ''}</p>
   ${shown.length ? (mode === 'list' ? `<div class="cf-list">${shown.map(rowItem).join('')}</div>` : `<div class="cf-grid ${mode === 'compact' ? 'compact' : ''}">${shown.map(card).join('')}</div>`)
     : `<div class="cf-empty" style="padding:24px"><p>Нічого не знайдено${C.q ? ` за «${esc(C.q)}»` : ''}.</p><button class="btn gh sm" data-cfa="fClear">Скинути пошук і фільтри</button></div>`}
   ${vids.length > C.lim ? `<div class="row" style="justify-content:center;margin-top:14px"><button class="btn gh" data-cfa="more">Показати ще ${Math.min(120, vids.length - C.lim)}</button></div>` : ''}</div>`;
@@ -1034,7 +1053,7 @@ function calView() {
   if (isPhone()) return phoneCal() + phoneVids();
   const s = C.settings, full = C.calFull, left = full && s.calLeft !== false, mid = s.calMid !== false, sel = C.calSel;
   const cntP = id => [...C.pubs.values()].filter(p => p.videoId === id && p.status !== 'CANCELLED').length;
-  const si = (k, ic, n, extra = '') => `<button class="cf-si ${sel === k ? 'on' : ''}" data-cfa="calSel" data-k="${esc(k)}" ${extra}><span>${ic}</span>${esc(n)}</button>`;
+  const si = (k, ic, n, extra = '') => `<button class="cf-si ${sel === k ? 'on' : ''}" data-cfa="calSel" data-k="${esc(k)}" ${extra}><span class="cf-sic">${ic}</span><span class="cf-snm">${esc(n)}</span></button>`;
   const folders = [...C.folders.values()].filter(f => f.active !== false);
   const list = calVids();
   const vrow = v => { const n = cntP(v.id); return `<li class="cf-dvr" data-dv="${esc(v.id)}" data-t="${esc(title(v))}" title="Перетягни на день у календарі"><span class="cf-dvth">${thumbHtml(v)}</span><div><b title="${esc(title(v))}">${esc(shortT(title(v)))}</b><small>${v.durationMs ? fmtDur(v.durationMs) + ' · ' : ''}${esc(PREP[v.preparationStatus || 'RAW'] || '')}${n ? ` · 📅 ${n}` : ''}</small></div><button class="btn gh sm" data-cfa="pubNewV" data-id="${esc(v.id)}">Запланувати</button></li>`; };
@@ -1043,7 +1062,7 @@ function calView() {
   return `<div class="cf-calw ${full ? 'full' : ''} ${left ? '' : 'nol'} ${mid ? '' : 'nom'}">
   ${left ? `<aside class="card cf-side cf-cl"><div class="cf-sh"><b>Категорії</b><button class="ic" data-cfa="calPanel" data-k="calLeft" aria-label="Сховати панель категорій" title="Сховати">⟨</button></div>
     ${si('all', '🎞️', 'Усі відео')}${si('unplanned', '🗓', 'Ще не заплановані')}${si('ready', '✅', 'Готові до публікації')}${si('recent', '🆕', 'Нещодавно додані')}${si('fav', '★', 'Обране')}
-    ${C.cols.size ? `<div class="cf-sh"><b>Мої категорії</b></div>${colTree().map(([x, d]) => `<button class="cf-si ${sel === x.id ? 'on' : ''}" data-cfa="calSel" data-k="${esc(x.id)}" style="--lc:${esc(x.color || '#999')};padding-left:${10 + d * 16}px"><i></i><span>${esc(x.icon || '')}</span>${esc(x.name)}</button>`).join('')}` : ''}
+    ${C.cols.size ? `<div class="cf-sh"><b>Мої категорії</b></div>${colTree().map(([x, d]) => `<button class="cf-si ${sel === x.id ? 'on' : ''}" data-cfa="calSel" data-k="${esc(x.id)}" style="--lc:${esc(x.color || '#999')};padding-left:${10 + d * 16}px"><i></i><span class="cf-sic">${esc(x.icon || '')}</span><span class="cf-snm">${esc(x.name)}</span></button>`).join('')}` : ''}
     ${folders.length ? `<div class="cf-sh"><b>Колекції (папки)</b></div>${folders.map(f => si('f:' + f.googleDriveFolderId, '📁', f.name)).join('')}` : ''}</aside>` : ''}
   ${mid ? `<aside class="card cf-cv"><div class="cf-sh"><b>Відео <small>${list.length}</small></b><button class="ic" data-cfa="calPanel" data-k="calMid" aria-label="Сховати панель відео" title="Сховати">⟨</button></div>
     ${!left ? `<select class="in" data-cfc="calSel" aria-label="Категорія" style="margin-bottom:6px">${selOpts.map(([k, n]) => `<option value="${esc(k)}" ${sel === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}
@@ -1199,9 +1218,9 @@ function colView() {
   const cnt = id => (ids => vids.filter(v => !v.archived && (v.collectionIds || []).some(x => ids.has(x))).length)(colDesc(id));
   const chips = (kind, map) => `<div class="cf-chips">${[...map.values()].sort((a, b) => String(a.name).localeCompare(b.name, 'uk')).map(x => { const n = vids.filter(v => (v[LBL[kind][1]] || []).includes(x.id)).length; return `<span class="cf-lc" style="--lc:${esc(x.color || '#999')}"><button data-cfa="lblF" data-k="${kind}" data-id="${esc(x.id)}" title="Показати у відеотеці"><i></i>${kind === 'tag' ? '#' : ''}${esc(x.name)} <small>${n}</small></button><button class="ic" data-cfa="lm" data-k="${kind}" data-id="${esc(x.id)}" aria-label="Змінити «${esc(x.name)}»">✎</button></span>`; }).join('') || '<span class="hint" style="margin:0">Ще порожньо</span>'}<button class="cf-chip" data-cfa="lm" data-k="${kind}">＋ ${kind === 'cat' ? 'категорія' : 'тег'}</button></div>`;
   return `<div class="cf-colw ${C.settings.colSide === false ? 'nos' : ''}"><aside class="card cf-side">
-  <div class="cf-sh"><b>Автоматичні</b></div>${SMART.map(([k, n, ic, f]) => `<button class="cf-si ${sel === k ? 'on' : ''}" data-cfa="colSel" data-k="${k}"><span>${ic}</span>${n}<em>${vids.filter(f).length}</em></button>`).join('')}
+  <div class="cf-sh"><b>Автоматичні</b></div>${SMART.map(([k, n, ic, f]) => `<button class="cf-si ${sel === k ? 'on' : ''}" data-cfa="colSel" data-k="${k}"><span class="cf-sic">${ic}</span><span class="cf-snm">${n}</span><em>${vids.filter(f).length}</em></button>`).join('')}
   <div class="cf-sh"><b>Мої категорії</b><button class="ic" data-cfa="lm" data-k="col" aria-label="Нова категорія" title="Нова категорія">＋</button></div>
-  ${colTree().map(([x, d]) => `<div class="cf-si cf-drop ${sel === x.id ? 'on' : ''}" data-drop="${esc(x.id)}" style="--lc:${esc(x.color || '#999')};padding-left:${10 + d * 16}px"><button data-cfa="colSel" data-k="${esc(x.id)}"><i></i><span>${esc(x.icon || '')}</span>${esc(x.name)}</button><em>${cnt(x.id)}</em><button class="ic cf-ed" data-cfa="lm" data-k="col" data-id="${esc(x.id)}" aria-label="Змінити категорію">✎</button></div>`).join('') || '<p class="hint">Створи першу категорію кнопкою ＋. Потім додавай відео через ⋯ → «Категорії».</p>'}
+  ${colTree().map(([x, d]) => `<div class="cf-si cf-drop ${sel === x.id ? 'on' : ''}" data-drop="${esc(x.id)}" style="--lc:${esc(x.color || '#999')};padding-left:${10 + d * 16}px"><button data-cfa="colSel" data-k="${esc(x.id)}"><i></i><span class="cf-sic">${esc(x.icon || '')}</span><span class="cf-snm">${esc(x.name)}</span></button><em>${cnt(x.id)}</em><button class="ic cf-ed" data-cfa="lm" data-k="col" data-id="${esc(x.id)}" aria-label="Змінити категорію">✎</button></div>`).join('') || '<p class="hint">Створи першу категорію кнопкою ＋. Потім додавай відео через ⋯ → «Категорії».</p>'}
   </aside>
   <section class="card cf-cmain"><div class="cf-ch">${isSmart ? `<span class="cf-cic">${sm[2]}</span><div><h3>${sm[1]}</h3><small>Збирається автоматично${sel === 'attention' ? ': недоступні файли й «сирі» відео, додані понад 30 днів тому' : sel === 'recent' ? ' за останні 14 днів' : ''}</small></div>`
     : `<span class="cf-cic" style="background:${esc(col.color || '#999')}">${esc(col.icon || '📁')}</span><div><h3>${esc(col.name)}</h3>${col.description ? `<small>${esc(col.description)}</small>` : ''}</div><span class="sp"></span><button class="btn gh sm" data-cfa="lm" data-k="col" data-id="${esc(col.id)}">✎ Змінити</button><button class="btn gh sm" data-cfa="colLib" data-id="${esc(col.id)}">У відеотеці</button>`}</div>
@@ -1368,6 +1387,9 @@ const ACT = {
   bmApply: () => bmApply(),
   bmNew: async b => { const kk = b.dataset.kk, inp = document.getElementById('cf-bm-new'), n = inp.value.trim(); if (!n) return; const id = await saveLabel(kk, null, {name: n, color: COLC[(kk === 'col' ? C.cols.size : kk === 'cat' ? C.cats.size : C.tags.size) % COLC.length], ...(kk === 'col' ? {icon: '', description: '', parentCollectionId: null} : {})}); C.bm.v = id; setTimeout(drawBm, 60); },
   emoSet: b => { const i = document.getElementById(b.dataset.for); if (i) { i.value = b.dataset.v; i.dispatchEvent(new Event('input', {bubbles: true})); } b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); },
+  tbStop: () => { if (C.tb) C.tb.running = false; },
+  tbX: () => { C.tb = null; M.render(); },
+  tbGo: () => { const go = () => thumbsBuild().catch(() => {}); if (tokenValid()) go(); else requestToken('').then(go).catch(() => M.toast('Доступ не надано')); },
   pubNew: () => openPubNew(todayK(), ''),
   pubNewV: b => openPubNew(todayK(), '', b.dataset.id),
   pubClose: () => { C.pub = null; drawPub(); },
