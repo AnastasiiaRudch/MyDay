@@ -1140,3 +1140,10 @@ body.cf-noscroll{overflow:hidden}
 .cf-mcl>button.on{font-weight:800}
 .cf-mcl .cf-sic{min-width:1.2em;text-align:center}
 @media(max-width:600px){.cf-menu.cf-mcat{position:fixed;left:10px;right:10px;top:auto;bottom:90px;max-height:70vh;overflow:auto;z-index:120;max-width:none}}
+.cf-stl{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:6px}
+.cf-stl li{display:flex;align-items:center;gap:6px}
+.cf-stl .in{flex:1;min-width:0;padding:8px 12px}
+.cf-stl small{min-width:28px;text-align:right;color:var(--mut);font-weight:700}
+.cf-stl select{border-radius:12px;padding:6px 8px;background:var(--soft);border:0;color:var(--ink)}
+.cf-mct .cf-mx{width:26px;height:26px;font-size:16px}
+.cf-menu.cf-mcat>.cf-mct{align-items:center}

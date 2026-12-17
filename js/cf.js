@@ -16,7 +16,17 @@ const SHORTCUT = 'application/vnd.google-apps.shortcut';
 // поля, які належать Google Drive; синхронізація змінює тільки їх
 const DRIVE_KEYS = ['originalFileName','mimeType','sizeBytes','durationMs','width','height','driveFolderId','driveFolderName','rootFolderIds','md5Checksum','driveCreatedAt','driveModifiedAt','availabilityStatus'];
 const AV = {AVAILABLE:'доступне', OUTSIDE_CONNECTED_FOLDERS:'поза підключеними папками', TRASHED:'у кошику Drive', ACCESS_DENIED:'немає доступу', UNAVAILABLE:'недоступне', UNKNOWN:'невідомо'};
-const PREP = {RAW:'сире', IN_PROGRESS:'в роботі', EDITING:'монтаж', READY:'готове', ARCHIVED:'в архіві'};
+const PREP_DEF = [['RAW','сире'], ['IN_PROGRESS','в роботі'], ['EDITING','монтаж'], ['READY','готове'], ['ARCHIVED','в архіві']];
+const PREP = Object.fromEntries(PREP_DEF);   // перебудовується з налаштувань (свої назви, порядок, нові статуси)
+const PREP_FIXED = ['RAW', 'READY'];          // на них спираються автоматичні категорії — не видаляються
+function applyPrep() {
+  const list = Array.isArray(C.settings.statuses) && C.settings.statuses.length ? C.settings.statuses : PREP_DEF.map(([id, name]) => ({id, name}));
+  Object.keys(PREP).forEach(k => delete PREP[k]);
+  for (const x of list) if (x && x.id) PREP[x.id] = x.name || x.id;
+  for (const k of PREP_FIXED) if (!(k in PREP)) PREP[k] = Object.fromEntries(PREP_DEF)[k];
+}
+const prepList = () => Object.entries(PREP).map(([id, name]) => ({id, name}));
+const savePrep = list => { C.settings.statuses = list; applyPrep(); return saveSettings({statuses: list}); };
 // У кабінеті: «Категорії» = cfCollections (свої категорії, з вкладеністю); «Колекції» = папки Google Drive. cfCategories показуються як «мітки».
 const LBL = {col: ['cfCollections', 'collectionIds', 'категорія'], cat: ['cfCategories', 'categoryIds', 'мітка'], tag: ['cfTags', 'tagIds', 'тег']};
 const COLC = ['#386641','#a8c256','#c29979','#c33149','#a22522','#e8a0b4','#f3d9b1','#5b8cc9','#8e6cc2','#e89a3c','#4fa3a5','#6b6b6b'];
@@ -74,7 +84,7 @@ function ensureListen() {
     const map = k === 'col' ? C.cols : k === 'cat' ? C.cats : C.tags;
     C.unsub.push(ud.collection(coll).onSnapshot(s => { s.docChanges().forEach(ch => { if (ch.type === 'removed') map.delete(ch.doc.id); else map.set(ch.doc.id, {id: ch.doc.id, ...ch.doc.data()}); }); rerender(); }, () => {}));
   }
-  C.unsub.push(ud.collection('cfSettings').doc('main').onSnapshot(s => { C.settings = s.exists ? s.data() : {}; C.loaded.s = true; rerender(); maybeAutoSync(); }, () => {}));
+  C.unsub.push(ud.collection('cfSettings').doc('main').onSnapshot(s => { C.settings = s.exists ? s.data() : {}; applyPrep(); C.loaded.s = true; rerender(); maybeAutoSync(); }, () => {}));
 }
 function stopListen() { C.unsub.forEach(f => { try { f(); } catch {} }); C.unsub = []; C.listening = false; C.videos.clear(); C.folders.clear(); C.cols.clear(); C.cats.clear(); C.tags.clear(); C.settings = {}; C.loaded = {v:false, f:false, s:false}; }
 const saveSettings = patch => userDoc().collection('cfSettings').doc('main').set({...patch, updatedAt: now()}, {merge: true});
@@ -664,13 +674,16 @@ const labelsOf = (v, k) => (v[LBL[k][1]] || []).map(id => (k === 'col' ? C.cols 
 const D14 = 14 * 864e5, D30 = 30 * 864e5;
 const SMART = [
   ['all', 'Усі відео', '🎞️', v => !v.archived],
-  ['recent', 'Нещодавно додані', '🆕', v => !v.archived && Date.now() - Date.parse(v.importedAt || 0) < D14],
+  ['recent', 'Нещодавно додані', '🆕', v => !v.archived && Date.now() - Date.parse(v.importedAt || 0) < (+(C.settings.recentDays || 14)) * 864e5],
   ['fav', 'Обране', '★', v => !v.archived && v.favorite],
   ['ready', 'Готові до публікації', '✅', v => !v.archived && v.preparationStatus === 'READY'],
   ['attention', 'Потребують уваги', '⚠️', v => !v.archived && (v.availabilityStatus !== 'AVAILABLE' || (v.preparationStatus || 'RAW') === 'RAW' && Date.now() - Date.parse(v.importedAt || 0) > D30)],
   ['missing', 'Відсутні файли', '🚫', v => v.availabilityStatus && v.availabilityStatus !== 'AVAILABLE'],
   ['archived', 'Архів', '🗄', v => v.archived]
 ];
+// автоматичні категорії з урахуванням налаштувань: свої назви, приховані
+const smName = k => ((C.settings.smartNames || {})[k] || '').trim() || (SMART.find(x => x[0] === k) || [])[1] || k;
+const smartList = () => SMART.filter(x => x[0] === 'all' || !(C.settings.smartHide || []).includes(x[0])).map(([k, n, ic, fn]) => [k, smName(k), ic, fn]);
 const colTree = () => { const all = [...C.cols.values()].sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || String(a.name).localeCompare(b.name, 'uk')), out = [];
   const walk = (pid, d) => all.filter(x => (x.parentCollectionId || null) === pid).forEach(x => { out.push([x, d]); if (d < 3) walk(x.id, d + 1); });
   walk(null, 0); all.forEach(x => { if (!out.some(([y]) => y === x)) out.push([x, 0]); }); return out; };
@@ -714,7 +727,7 @@ function sortSel() {
 }
 function qfOpts(k, folders) {
   const f = C.f;
-  if (k === 'cat') return [...SMART.filter(x => x[0] !== 'all').map(([id, n, ic]) => ['smart', id, ic + ' ' + n, f.smart.includes(id)]), ...colTree().map(([x, d]) => ['col', x.id, '\u00a0'.repeat(d * 3) + (x.icon || '•') + ' ' + x.name, f.col.includes(x.id)])];
+  if (k === 'cat') return [...smartList().filter(x => x[0] !== 'all').map(([id, n, ic]) => ['smart', id, ic + ' ' + n, f.smart.includes(id)]), ...colTree().map(([x, d]) => ['col', x.id, '\u00a0'.repeat(d * 3) + (x.icon || '•') + ' ' + x.name, f.col.includes(x.id)])];
   if (k === 'folder') return folders.map(x => ['folder', x, '📁 ' + x, f.folder.includes(x)]);
   if (k === 'prep') return Object.entries(PREP).map(([id, n]) => ['prep', id, n, f.prep.includes(id)]);
   if (k === 'tag') return [...C.tags.values()].map(x => ['tag', x.id, '#' + x.name, f.tag.includes(x.id)]);
@@ -747,7 +760,7 @@ function libView() {
   ${bulkBar(vids)}
   ${C.fOpen ? `<div class="cf-filters">
    <div><span>Колекція</span>${folders.map(x => chip('folder', x, '📁 ' + esc(x), C.f.folder.includes(x))).join('')}</div>
-   <div><span>Категорія</span>${SMART.filter(x => x[0] !== 'all').map(([k, n, ic]) => chip('smart', k, ic + ' ' + n, C.f.smart.includes(k))).join('')}${colTree().map(([x]) => chip('col', x.id, esc((x.icon || '') + ' ' + x.name), C.f.col.includes(x.id))).join('')}</div>
+   <div><span>Категорія</span>${smartList().filter(x => x[0] !== 'all').map(([k, n, ic]) => chip('smart', k, ic + ' ' + n, C.f.smart.includes(k))).join('')}${colTree().map(([x]) => chip('col', x.id, esc((x.icon || '') + ' ' + x.name), C.f.col.includes(x.id))).join('')}</div>
    ${C.tags.size ? `<div><span>Теги</span>${[...C.tags.values()].map(x => chip('tag', x.id, '#' + esc(x.name), C.f.tag.includes(x.id))).join('')}</div>` : ''}
    <div><span>Статус</span>${Object.entries(PREP).map(([k, n]) => chip('prep', k, n, C.f.prep.includes(k))).join('')}</div>
    <div><span>Тип</span>${chip('fav', '1', '★ обране', C.f.fav)}${[['all','усі'],['v','вертикальні'],['h','горизонтальні']].map(([k, n]) => chip('ori', k, n, C.f.ori === k)).join('')}</div>
@@ -782,14 +795,14 @@ function menuHtml(v) {
   const on = new Set(v.collectionIds || []), cur = v.preparationStatus || 'RAW';
   const catBtn = x => `<button data-cfa="mLbl" data-id="${esc(x.id)}" data-v="${esc(v.id)}" role="menuitemcheckbox" aria-checked="${on.has(x.id)}" style="--lc:${esc(x.color || '#999')}"><i class="cf-ck ${on.has(x.id) ? 'on' : ''}">${on.has(x.id) ? '✓' : ''}</i><span class="cf-sic">${esc(x.icon || '')}</span>${esc(x.name)}</button>`;
   const stBtn = k => `<button data-cfa="mSt" data-k="${k}" data-v="${esc(v.id)}" role="menuitemradio" aria-checked="${cur === k}" class="${cur === k ? 'on' : ''}"><i class="cf-rd ${cur === k ? 'on' : ''}"></i>${esc(PREP[k])}</button>`;
-  if (C.menuSub === 'cat') return `<div class="cf-menu cf-mcat" role="menu"><div class="cf-mct"><button class="ic" data-cfa="menuSub" data-k="" data-id="${esc(v.id)}" aria-label="Назад">‹</button><b>Усі категорії</b></div>
+  if (C.menuSub === 'cat') return `<div class="cf-menu cf-mcat" role="menu"><div class="cf-mct"><button class="ic" data-cfa="menuSub" data-k="" data-id="${esc(v.id)}" aria-label="Назад">‹</button><b>Усі категорії</b><span class="sp"></span><button class="ic cf-mx" data-cfa="menuX" aria-label="Закрити">×</button></div>
     <div class="cf-mcl">${colTree().map(([x]) => catBtn(x)).join('') || '<p class="hint" style="padding:6px 10px;margin:0">Ще немає категорій — створи першу нижче.</p>'}</div>
     <input class="in cf-qadd" placeholder="＋ нова категорія" data-cfe="qadd" data-k="col" data-v="${esc(v.id)}" aria-label="Нова категорія"></div>`;
-  if (C.menuSub === 'st') return `<div class="cf-menu cf-mcat" role="menu"><div class="cf-mct"><button class="ic" data-cfa="menuSub" data-k="" data-id="${esc(v.id)}" aria-label="Назад">‹</button><b>Усі статуси</b></div>
+  if (C.menuSub === 'st') return `<div class="cf-menu cf-mcat" role="menu"><div class="cf-mct"><button class="ic" data-cfa="menuSub" data-k="" data-id="${esc(v.id)}" aria-label="Назад">‹</button><b>Усі статуси</b><span class="sp"></span><button class="ic cf-mx" data-cfa="menuX" aria-label="Закрити">×</button></div>
     <div class="cf-mcl">${Object.keys(PREP).map(stBtn).join('')}</div></div>`;
   const tc = topCats(v), ts = topStats(v);
   return `<div class="cf-menu cf-mcat cf-mq" role="menu">
-    <div class="cf-mct"><b>Категорії</b></div>
+    <div class="cf-mct"><b>Категорії</b><span class="sp"></span><button class="ic cf-mx" data-cfa="menuX" aria-label="Закрити">×</button></div>
     <div class="cf-mcl">${tc.map(catBtn).join('')}<button data-cfa="menuSub" data-k="cat" data-id="${esc(v.id)}" class="cf-more">${tc.length ? 'Інші категорії…' : '＋ Створити категорію'} ›</button></div>
     <div class="cf-mct"><b>Статус</b></div>
     <div class="cf-mcl">${ts.map(stBtn).join('')}${ts.length < Object.keys(PREP).length ? `<button data-cfa="menuSub" data-k="st" data-id="${esc(v.id)}" class="cf-more">Інші статуси… ›</button>` : ''}</div>
@@ -845,6 +858,21 @@ async function bmApply() {
   } catch { M.toast('Не вдалося зберегти — спробуй ще раз'); }
 }
 
+/* --- налаштування: статуси підготовки й автоматичні категорії --- */
+function stCard() {
+  const cnt = {}; for (const v of C.videos.values()) { const k = v.preparationStatus || 'RAW'; cnt[k] = (cnt[k] || 0) + 1; }
+  const L = prepList(), hide = C.settings.smartHide || [];
+  return `<div class="card"><div class="ch"><span class="eb"><i>(05)</i> Статуси й автоматичні категорії</span></div>
+  <p class="hint" style="margin-top:0">Статуси — це етап готовності відео. Назви можна змінити, порядок теж; можна додати свої. «${esc(PREP.RAW)}» і «${esc(PREP.READY)}» не видаляються: на них спираються автоматичні категорії.</p>
+  <ul class="cf-stl">${L.map((x, i) => `<li><input class="in" value="${esc(x.name)}" data-cfc="stName" data-k="${esc(x.id)}" aria-label="Назва статусу"><small>${cnt[x.id] || 0}</small>
+    <button class="ic" data-cfa="stMove" data-k="${esc(x.id)}" data-n="-1" ${i ? '' : 'disabled'} aria-label="Вище">↑</button><button class="ic" data-cfa="stMove" data-k="${esc(x.id)}" data-n="1" ${i < L.length - 1 ? '' : 'disabled'} aria-label="Нижче">↓</button>
+    ${PREP_FIXED.includes(x.id) ? '<span class="ic" title="Базовий статус" aria-label="Базовий статус">🔒</span>' : `<button class="ic" data-cfa="stDel" data-k="${esc(x.id)}" aria-label="Видалити статус" title="${cnt[x.id] ? `Видалити: ${cnt[x.id]} відео отримають статус «${esc(PREP.RAW)}»` : 'Видалити'}">${C.stDel === x.id ? '✓?' : '🗑'}</button>`}</li>`).join('')}</ul>
+  <div class="row"><input class="in" id="cf-st-new" placeholder="Новий статус, напр. «озвучка»" data-cfe="stAdd" style="flex:1"><button class="btn gh sm" data-cfa="stAdd">＋ Додати</button></div>
+  ${C.stDel ? '<p class="hint">Натисни ✓? ще раз, щоб видалити.</p>' : ''}
+  <p class="hint" style="margin-top:16px">Автоматичні категорії збираються самі. Можна сховати непотрібні й перейменувати.</p>
+  <ul class="cf-stl">${SMART.filter(x => x[0] !== 'all').map(([k, n, ic]) => `<li><label class="cf-chk" style="flex:none"><input type="checkbox" data-cfc="smShow" data-k="${k}" ${hide.includes(k) ? '' : 'checked'} aria-label="Показувати"></label><span class="cf-sic">${ic}</span>
+    <input class="in" value="${esc(smName(k))}" placeholder="${esc(n)}" data-cfc="smName" data-k="${k}" aria-label="Назва">${k === 'recent' ? `<select data-cfc="recentDays" aria-label="Скільки днів">${[3, 7, 14, 30].map(d => `<option value="${d}" ${(+(C.settings.recentDays || 14)) === d ? 'selected' : ''}>${d} дн.</option>`).join('')}</select>` : ''}</li>`).join('')}</ul></div>`;
+}
 /* ---------- етап 4: соцмережі й акаунти ---------- */
 // Вбудовані платформи — константи (не в базі). Свої платформи — cfPlatforms/{id}, акаунти — cfAccounts/{id}.
 const PLATS = [
@@ -868,7 +896,7 @@ function accCard() {
     <span class="sp"></span>${a.url ? `<a class="ic" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" aria-label="Відкрити профіль">↗</a>` : ''}
     <button class="ic" data-cfa="acc" data-id="${esc(a.id)}" aria-label="Змінити акаунт «${esc(a.name || '')}»">✎</button></li>`; };
   const customs = [...C.plats.values()];
-  return `<div class="card"><div class="ch"><span class="eb"><i>(05)</i> Соцмережі й акаунти</span><span class="sp"></span><button class="btn gh sm" data-cfa="plat">＋ Своя платформа</button><button class="btn sm" data-cfa="acc">＋ Акаунт</button></div>
+  return `<div class="card"><div class="ch"><span class="eb"><i>(06)</i> Соцмережі й акаунти</span><span class="sp"></span><button class="btn gh sm" data-cfa="plat">＋ Своя платформа</button><button class="btn sm" data-cfa="acc">＋ Акаунт</button></div>
   ${byP.length ? byP.map(([p, a]) => `<div class="cf-pg"><div class="cf-ph2" style="--lc:${esc(p.color)}"><span>${esc(p.icon)}</span>${esc(p.name)}<em>${a.length}</em></div><ul class="list cf-al">${a.map(row).join('')}</ul></div>`).join('')
     : '<p class="empty">Ще немає акаунтів. Додай свої сторінки в Instagram, YouTube, TikTok тощо — потім кожну публікацію в календарі можна буде привʼязати до потрібного акаунта.</p>'}
   ${customs.length ? `<div class="cf-chips" style="margin-top:10px"><span class="hint" style="margin:0">Свої платформи:</span>${customs.map(p => `<button class="cf-chip" data-cfa="plat" data-id="${esc(p.id)}">${esc(p.icon || '🌐')} ${esc(p.name)} ✎</button>`).join('')}</div>` : ''}
@@ -1264,7 +1292,7 @@ function foldView() {
   <p class="hint">Колекції — це папки на Google Drive. Щоб розкласти відео по своїх темах, використовуй <b>Категорії</b>: ⋯ під відео → «Категорії».</p>`;
 }
 function colView() {
-  const sel = C.colSel, isSmart = SMART.some(s => s[0] === sel), sm = SMART.find(s => s[0] === sel), col = !isSmart && C.cols.get(sel);
+  const sel = C.colSel, isSmart = smartList().some(s => s[0] === sel), sm = smartList().find(s => s[0] === sel), col = !isSmart && C.cols.get(sel);
   const vids = [...C.videos.values()];
   const list = isSmart ? vids.filter(sm[3]) : col ? (ids => vids.filter(v => !v.archived && (v.collectionIds || []).some(x => ids.has(x))))(colDesc(col.id)) : [];
   if (!isSmart && !col) C.colSel = 'all';
@@ -1272,11 +1300,11 @@ function colView() {
   const cnt = id => (ids => vids.filter(v => !v.archived && (v.collectionIds || []).some(x => ids.has(x))).length)(colDesc(id));
   const chips = (kind, map) => `<div class="cf-chips">${[...map.values()].sort((a, b) => String(a.name).localeCompare(b.name, 'uk')).map(x => { const n = vids.filter(v => (v[LBL[kind][1]] || []).includes(x.id)).length; return `<span class="cf-lc" style="--lc:${esc(x.color || '#999')}"><button data-cfa="lblF" data-k="${kind}" data-id="${esc(x.id)}" title="Показати у відеотеці"><i></i>${kind === 'tag' ? '#' : ''}${esc(x.name)} <small>${n}</small></button><button class="ic" data-cfa="lm" data-k="${kind}" data-id="${esc(x.id)}" aria-label="Змінити «${esc(x.name)}»">✎</button></span>`; }).join('') || '<span class="hint" style="margin:0">Ще порожньо</span>'}<button class="cf-chip" data-cfa="lm" data-k="${kind}">＋ ${kind === 'cat' ? 'категорія' : 'тег'}</button></div>`;
   return `<div class="cf-colw ${C.settings.colSide === false ? 'nos' : ''}"><aside class="card cf-side">
-  <div class="cf-sh"><b>Автоматичні</b></div>${SMART.map(([k, n, ic, f]) => `<button class="cf-si ${sel === k ? 'on' : ''}" data-cfa="colSel" data-k="${k}"><span class="cf-sic">${ic}</span><span class="cf-snm">${n}</span><em>${vids.filter(f).length}</em></button>`).join('')}
+  <div class="cf-sh"><b>Автоматичні</b></div>${smartList().map(([k, n, ic, f]) => `<button class="cf-si ${sel === k ? 'on' : ''}" data-cfa="colSel" data-k="${k}"><span class="cf-sic">${ic}</span><span class="cf-snm">${n}</span><em>${vids.filter(f).length}</em></button>`).join('')}
   <div class="cf-sh"><b>Мої категорії</b><button class="ic" data-cfa="lm" data-k="col" aria-label="Нова категорія" title="Нова категорія">＋</button></div>
   ${colTree().map(([x, d]) => `<div class="cf-si cf-drop ${sel === x.id ? 'on' : ''}" data-drop="${esc(x.id)}" style="--lc:${esc(x.color || '#999')};padding-left:${10 + d * 16}px"><button data-cfa="colSel" data-k="${esc(x.id)}"><i></i><span class="cf-sic">${esc(x.icon || '')}</span><span class="cf-snm">${esc(x.name)}</span></button><em>${cnt(x.id)}</em><button class="ic cf-ed" data-cfa="lm" data-k="col" data-id="${esc(x.id)}" aria-label="Змінити категорію">✎</button></div>`).join('') || '<p class="hint">Створи першу категорію кнопкою ＋. Потім додавай відео через ⋯ → «Категорії».</p>'}
   </aside>
-  <section class="card cf-cmain"><div class="cf-ch">${isSmart ? `<span class="cf-cic">${sm[2]}</span><div><h3>${sm[1]}</h3><small>Збирається автоматично${sel === 'attention' ? ': недоступні файли й «сирі» відео, додані понад 30 днів тому' : sel === 'recent' ? ' за останні 14 днів' : ''}</small></div>`
+  <section class="card cf-cmain"><div class="cf-ch">${isSmart ? `<span class="cf-cic">${sm[2]}</span><div><h3>${sm[1]}</h3><small>Збирається автоматично${sel === 'attention' ? ': недоступні файли й «сирі» відео, додані понад 30 днів тому' : sel === 'recent' ? ` за останні ${+(C.settings.recentDays || 14)} днів` : ''}</small></div>`
     : `<span class="cf-cic" style="background:${esc(col.color || '#999')}">${esc(col.icon || '📁')}</span><div><h3>${esc(col.name)}</h3>${col.description ? `<small>${esc(col.description)}</small>` : ''}</div><span class="sp"></span><button class="btn gh sm" data-cfa="lm" data-k="col" data-id="${esc(col.id)}">✎ Змінити</button><button class="btn gh sm" data-cfa="colLib" data-id="${esc(col.id)}">У відеотеці</button>`}</div>
   ${list.length ? `<div class="cf-grid">${list.slice(0, C.lim).map(card).join('')}</div>${list.length > C.lim ? `<div class="row" style="justify-content:center;margin-top:14px"><button class="btn gh" data-cfa="more">Показати ще</button></div>` : ''}` : `<p class="empty">${col ? 'Тут поки порожньо. Додай відео через ⋯ → «Категорії» під відео, перетягни сюди або скористайся Відеотека → «Вибрати».' : 'Немає відео'}</p>`}</section></div>
   <div class="g2" style="margin-top:18px"><div class="card"><div class="ch"><span class="eb"><i>(02)</i> Мітки</span><span class="sp"></span><small>додаткові позначки</small></div>${chips('cat', C.cats)}</div>
@@ -1380,6 +1408,7 @@ function setView() {
   <div class="cf-chips">${Object.entries(QF).map(([k, [ic, n]]) => `<button class="cf-chip ${libQuick().includes(k) ? 'on' : ''}" data-cfa="libQ" data-k="${k}" aria-pressed="${libQuick().includes(k)}">${ic} ${n}</button>`).join('')}</div>
   <p class="hint">Які варіанти сортування показувати. Якщо лишити два — буде перемикач, якщо один — кнопки сортування не буде взагалі.</p>
   <div class="cf-chips">${SORTS.map(([k, n]) => `<button class="cf-chip ${libSorts().some(x => x[0] === k) ? 'on' : ''}" data-cfa="libS" data-k="${k}">${n}</button>`).join('')}</div></div>
+  ${stCard()}
   ${accCard()}
   <details class="cf-adv"><summary>Діагностика</summary><pre class="cf-log">${esc(window.CF ? CF.dlogText() : '')}</pre><button class="btn gh sm" data-cfa="dlogClear">Очистити</button></details>
   ${s.clientId ? `<details class="cf-adv"><summary>Технічне: Client ID</summary><p class="hint">${esc(s.clientId)}</p><button class="btn gh sm" data-cfa="clientReset">Змінити Client ID</button></details>` : ''}`;
@@ -1515,6 +1544,13 @@ const ACT = {
   fClear: () => { C.f = {prep: [], fav: false, av: 'all', ori: 'all', folder: [], dur: 'all', added: 'all', arch: false, col: [], cat: '', tag: [], smart: []}; C.qf = null; C.q = ''; C.lim = 120; M.render(); },
   viewMode: b => { C.settings.libraryView = b.dataset.k; saveSettings({libraryView: b.dataset.k}); M.render(); },
   menu: b => { C.menu = C.menu === b.dataset.id ? null : b.dataset.id; C.menuSub = null; M.render(); },
+  menuX: () => { C.menu = null; C.menuSub = null; M.render(); },
+  stMove: b => { const L = prepList(), i = L.findIndex(x => x.id === b.dataset.k), j = i + +b.dataset.n; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; savePrep(L); M.render(); },
+  stAdd: () => { const el = document.getElementById('cf-st-new'), n = (el && el.value || '').trim(); if (!n) return M.toast('Впиши назву статусу'); if (prepList().some(x => x.name.toLowerCase() === n.toLowerCase())) return M.toast('Такий статус уже є'); savePrep([...prepList(), {id: 'S' + M.uid(), name: n}]); M.render(); },
+  stDel: async b => { const k = b.dataset.k; if (PREP_FIXED.includes(k)) return; if (C.stDel !== k) { C.stDel = k; return M.render(); } C.stDel = null;
+    const used = [...C.videos.values()].filter(v => v.preparationStatus === k);
+    try { for (let i = 0; i < used.length; i += 400) { const bt = M.FB.fs.batch(); used.slice(i, i + 400).forEach(v => { v.preparationStatus = 'RAW'; bt.set(userDoc().collection('cfVideos').doc(v.id), {preparationStatus: 'RAW', updatedAt: now()}, {merge: true}); }); await bt.commit(); } } catch { return M.toast('Не вдалося змінити статус у відео'); }
+    await savePrep(prepList().filter(x => x.id !== k)); M.toast('Статус видалено'); M.render(); },
   menuSub: b => { C.menuSub = b.dataset.k || null; C.menu = b.dataset.id; M.render(); },
   mSt: b => { const v = C.videos.get(b.dataset.v); if (!v) return; v.preparationStatus = b.dataset.k; userFields(v.id, {preparationStatus: b.dataset.k}); C.menuSub = null; M.render(); },
   mLbl: b => { const v = C.videos.get(b.dataset.v); if (!v) return; const a = new Set(v.collectionIds || []); a.has(b.dataset.id) ? a.delete(b.dataset.id) : a.add(b.dataset.id); v.collectionIds = [...a]; userFields(v.id, {collectionIds: [...a]}); M.render(); },
@@ -1569,6 +1605,10 @@ document.addEventListener('change', e => {
     if (a) { if (!P._time && a.defaultTime) P._time = a.defaultTime; if (!(P._hashtags || '').trim() && a.defaultHashtags) P._hashtags = a.defaultHashtags; if (!(P._caption || '').trim() && a.captionTemplate) P._caption = capFill(a.captionTemplate, (P._title || '').trim() || (v ? title(v) : ''), P._hashtags); }
     drawPub(); }
   if (k === 'calThumbs') { C.calThumbs = i.checked; try { localStorage.setItem('kab:cf:calth', i.checked ? '1' : ''); } catch {} if (FC) FC.refetchEvents(); M.render(); }
+  if (k === 'stName') { const n = i.value.trim(); if (!n) { i.value = PREP[i.dataset.k] || ''; return; } savePrep(prepList().map(x => x.id === i.dataset.k ? {...x, name: n} : x)); }
+  if (k === 'smShow') { const h = new Set(C.settings.smartHide || []); i.checked ? h.delete(i.dataset.k) : h.add(i.dataset.k); C.settings.smartHide = [...h]; saveSettings({smartHide: [...h]}); }
+  if (k === 'smName') { const m = {...(C.settings.smartNames || {}), [i.dataset.k]: i.value.trim()}; C.settings.smartNames = m; saveSettings({smartNames: m}); }
+  if (k === 'recentDays') { C.settings.recentDays = +i.value; saveSettings({recentDays: +i.value}); }
   if (k === 'calSel') { C.calSel = i.value; C.calLim = 150; M.render(); }
   if (k === 'calCancel') { C.calCancel = i.checked; if (FC) FC.refetchEvents(); }
   if (k === 'accColor' && C.acc) { keepAcc(); C.acc.color = i.value; drawAcc(); }
@@ -1580,7 +1620,7 @@ document.addEventListener('input', e => {
   C.q = i.value; clearTimeout(C.qT);
   C.qT = setTimeout(() => { const p = i.selectionStart; C.lim = 120; M.render(); const n = document.querySelector('[data-cfi=q]'); if (n) { n.focus(); n.setSelectionRange(p, p); } }, 250);
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.cfe === 'qadd') { quickAdd(e.target); return; }
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.cfe === 'qadd') { quickAdd(e.target); return; } if (e.key === 'Enter' && e.target.dataset && e.target.dataset.cfe === 'stAdd') { ACT.stAdd(); return; }
   if (e.key === 'Enter' && e.target.id === 'cf-bm-new') { ACT.bmNew({dataset: {kk: e.target.dataset.kk}}); return; }
   if (e.key !== 'Escape') return; if (C.calFull && !C.pub && !C.modal && !C.acc) { ACT.calFull(); } else if (document.getElementById('cfmodal') && C.modal) { C.modal = null; drawModal(); } else if (C.pub) { C.pub = null; drawPub(); } else if (C.acc) { C.acc = null; drawAcc(); } else if (C.lm) { C.lm = null; drawLm(); } else if (C.bm) { C.bm = null; drawBm(); } else if (C.modal) { C.modal = null; drawModal(); } else if (C.browse) { C.browse = null; drawBrowse(); } else if (C.menu) { C.menu = null; M.render(); } });
 // повернення на вкладку — тихо перевірити нові відео, якщо дані застаріли
