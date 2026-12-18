@@ -114,7 +114,7 @@ function silentRefresh() {
    У браузері доступ береться маленьким вікном Google; у застосунку з початкового екрана вікна не працюють,
    тому там — перехід на сторінку Google і назад (адреса повернення має бути додана в Google Cloud Console). */
 const homeApp = () => navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches);
-const redirUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
+const redirUri = () => location.origin + location.pathname.replace(/index\.html$/, '').replace(/([^/])$/, '$1/');
 function redirectAuth(videoId) {
   const cid = (C.settings.clientId || '').trim();
   if (!cid) return M.toast('Спершу підключи Google Drive на комп\'ютері');
