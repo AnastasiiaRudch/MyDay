@@ -2,7 +2,7 @@
    Обробляє ТІЛЬКИ адреси …/__cf/video/{id}; усі інші запити кабінету проходять повз без змін.
    Ключ доступу отримує від сторінки й тримає лише в памʼяті. */
 let TOKEN = null;
-const CHUNK = 4 * 1048576;
+const CHUNK = 4 * 1048576;  // для запасного шляху без кешу
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
@@ -33,7 +33,63 @@ async function getToken(clientId) {
   });
 }
 
+/* Відео ділиться на шматки по 1 МБ. Кожен шматок вантажиться з Drive один раз і лягає в кеш браузера,
+   тож повторний перегляд і перемотування назад — миттєві. Коли сторінка відкриває відео, вона просить
+   наперед узяти початок і кінець файлу (там службова частина MP4) — паралельно, щоб старт був швидшим. */
+const CH = 1048576, CN = 'cf-vid-v1', MAXC = 260, TYPE = {}, inflight = new Map();
+let puts = 0;
+async function dfetch(id, range, clientId) {
+  if (!(await getToken(clientId))) return new Response('', {status: 401});
+  const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`;
+  let r = await fetch(url, {headers: {Authorization: 'Bearer ' + TOKEN, Range: range}});
+  if (r.status === 401) { TOKEN = null; if (await getToken(clientId)) r = await fetch(url, {headers: {Authorization: 'Bearer ' + TOKEN, Range: range}}); }
+  return r;
+}
+async function chunk(id, k, size, clientId) {
+  const key = `/__cfc/${id}/${k}`, c = await caches.open(CN), hit = await c.match(key);
+  if (hit) { if (!TYPE[id]) TYPE[id] = hit.headers.get('x-type'); return new Uint8Array(await hit.arrayBuffer()); }
+  if (inflight.has(key)) return inflight.get(key);
+  const p = (async () => {
+    const s = k * CH, e = Math.min(size - 1, s + CH - 1), r = await dfetch(id, `bytes=${s}-${e}`, clientId);
+    if (!r.ok) throw r.status;
+    const b = new Uint8Array(await r.arrayBuffer()), t = r.headers.get('content-type') || 'video/mp4';
+    TYPE[id] = TYPE[id] || t;
+    await c.put(key, new Response(b, {headers: {'x-type': t}}));
+    if (++puts % 15 === 0) c.keys().then(ks => { for (let i = 0; i < ks.length - MAXC; i++) c.delete(ks[i]); });
+    return b;
+  })();
+  inflight.set(key, p);
+  try { return await p; } finally { inflight.delete(key); }
+}
+self.addEventListener('message', e => {
+  const d = e.data && e.data.cfPrefetch;
+  if (!d || !d.id || !d.size) return;
+  const last = Math.floor((d.size - 1) / CH), ks = [...new Set([0, Math.min(1, last), last])];
+  e.waitUntil(Promise.all(ks.map(k => chunk(d.id, k, d.size, e.source && e.source.id).catch(() => {}))));
+});
+
 async function stream(id, size, req, clientId) {
+  const range = req.headers.get('range');
+  if (size && range) {
+    const m = /bytes=(\d+)-(\d*)/.exec(range);
+    if (m) {
+      const start = Math.min(+m[1], size - 1);
+      let end = m[2] ? Math.min(+m[2], size - 1) : Math.min(size - 1, start + 2 * CH - 1);
+      if (end < start) end = start;
+      const k0 = Math.floor(start / CH), k1 = Math.floor(end / CH);
+      try {
+        const parts = await Promise.all(Array.from({length: k1 - k0 + 1}, (_, i) => chunk(id, k0 + i, size, clientId)));
+        const out = new Uint8Array(end - start + 1);
+        let o = 0;
+        parts.forEach((b, i) => { const base = (k0 + i) * CH, a = Math.max(0, start - base), z = Math.min(b.length, end - base + 1); out.set(b.subarray(a, z), o); o += z - a; });
+        return new Response(out, {status: 206, headers: {'Content-Type': TYPE[id] || 'video/mp4', 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': String(out.length), 'Cache-Control': 'no-store'}});
+      } catch (st) { if (st === 401 || st === 403 || st === 404) return new Response('', {status: st}); /* інакше — старий шлях нижче */ }
+    }
+  }
+  return passthrough(id, size, req, clientId);
+}
+
+async function passthrough(id, size, req, clientId) {
   if (!(await getToken(clientId))) return new Response('', {status: 401});
   const h = {Authorization: 'Bearer ' + TOKEN};
   const range = req.headers.get('range');

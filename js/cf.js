@@ -1412,7 +1412,7 @@ function drawModal() {
   }
   el.classList.toggle('cf-phone', isPhone() && m.type === 'play');
   el.innerHTML = `<div class="cf-mbox cf-vbox"><div class="cf-mh"><b>${esc(isPhone() ? shortT(title(v)) : title(v))}</b><span class="sp"></span><button class="ic" data-cfa="modalClose" aria-label="Закрити">×</button></div>${nav}<div class="cf-vbody">${body}</div></div>`;
-  const sv = el.querySelector('video[data-src]'); if (sv) { const vid = v.id; sv.addEventListener('error', () => { if (sv.isConnected && C.modal && C.modal.id === vid && !C.blob) playHere(vid); }, {once: true}); swToken().then(() => { if (sv.isConnected) { sv.src = sv.dataset.src; sv.play().catch(() => {}); } }); }
+  const sv = el.querySelector('video[data-src]'); if (sv) { const vid = v.id; if (thumbUrl[vid] && thumbUrl[vid] !== 'none') sv.poster = thumbUrl[vid]; swToken().then(() => { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c && v.sizeBytes) c.postMessage({cfPrefetch: {id: vid, size: +v.sizeBytes}}); }); sv.addEventListener('error', () => { if (sv.isConnected && C.modal && C.modal.id === vid && !C.blob) playHere(vid); }, {once: true}); swToken().then(() => { if (sv.isConnected) { sv.src = sv.dataset.src; sv.play().catch(() => {}); } }); }
 }
 const BCACHE = new Map();
 function freeBlob() { const b = C.blob; C.blob = null; if (!b) return; if (b.url) { BCACHE.set(b.id, b); while (BCACHE.size > 2) { const [k, o] = BCACHE.entries().next().value; URL.revokeObjectURL(o.url); BCACHE.delete(k); } } else if (b.ctrl) b.ctrl.abort(); }
