@@ -1370,10 +1370,10 @@ function drawModal() {
     if (isPhone() && !b && !m.drive && !useStream) {
       if (tokenValid()) setTimeout(() => { if (C.modal === m && !C.blob) playHere(v.id); });
       else if (!homeApp()) loadGis();
-      body = `<div class="cf-stage ${vert ? 'v' : 'h'} cf-poster"><div class="cf-th">${thumbHtml(v)}</div>
-      <button class="cf-bigplay" data-cfa="playPh" data-id="${esc(v.id)}" aria-label="Програти">${tokenValid() ? '<span class="cf-spin"></span>' : '▶'}</button></div>
-      <div class="cf-pact"><button class="btn sm" data-cfa="playPh" data-id="${esc(v.id)}">▶ Програти</button><button class="btn gh sm" data-cfa="playDrive" data-id="${esc(v.id)}">Плеєр Google</button><a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Drive</a></div>
-      <p class="hint" style="margin:4px 0 0;text-align:center">${tokenValid() ? 'Завантажую відео з твого Google Drive…' : homeApp() ? 'Перший раз відкриється сторінка Google — обери акаунт і дозволь доступ. Далі відео гратиме одразу (доступ діє годину).' : 'Перший раз Google попросить дозволу в маленькому вікні. Далі відео гратиме одразу (доступ діє годину).'}</p>`;
+      body = `<div class="cf-stw"><div class="cf-stage ${vert ? 'v' : 'h'} cf-poster"><div class="cf-th">${thumbHtml(v)}</div>
+      <button class="cf-bigplay" data-cfa="playPh" data-id="${esc(v.id)}" aria-label="Програти">${tokenValid() ? '<span class="cf-spin"></span>' : '▶'}</button></div></div>
+      <details class="cf-more"><summary aria-label="Інші способи перегляду"><span>⋯</span> інші плеєри</summary><div class="cf-pact"><button class="btn gh sm" data-cfa="playDrive" data-id="${esc(v.id)}">Плеєр Google</button><a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Відкрити в Google Drive</a></div></details>
+      <p class="hint" style="margin:6px 0 0;text-align:center;font-size:12.5px">${tokenValid() ? 'Завантажую відео з твого Google Drive…' : homeApp() ? 'Перший раз відкриється сторінка Google — обери акаунт і дозволь доступ. Далі відео гратиме одразу (доступ діє годину).' : 'Перший раз Google попросить дозволу в маленькому вікні. Далі відео гратиме одразу (доступ діє годину).'}</p>`;
     } else if (isPhone() && !b && m.drive) {
       body = `<div class="cf-pframe"><iframe src="https://drive.google.com/file/d/${encodeURIComponent(v.id)}/preview" allow="autoplay; fullscreen" allowfullscreen title="${esc(title(v))}"></iframe></div>
       <div class="cf-pact"><button class="btn sm" data-cfa="playPh" data-id="${esc(v.id)}">▶ Плеєр кабінету</button><a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Google Drive</a></div>
@@ -1389,12 +1389,12 @@ function drawModal() {
     const player = useStream && !(b && b.url) ? `<video data-src="${streamUrl(v)}" controls autoplay playsinline class="cf-vid"></video>` : b && b.url ? `<video src="${b.url}" controls autoplay playsinline class="cf-vid"></video>`
       : b && b.loading ? `<div class="cf-vload"><span class="cf-spin"></span><b>Завантажую відео…</b><span>${b.pct ? b.pct + '%' : ''}</span></div>`
       : `<iframe src="https://drive.google.com/file/d/${encodeURIComponent(v.id)}/preview" allow="autoplay; fullscreen" allowfullscreen title="${esc(title(v))}" class="cf-ifr"></iframe>`;
-    body = `<div class="cf-stage ${vert ? 'v' : 'h'}">${player}</div>
-    <div class="cf-pact">${useStream ? `<button class="btn gh sm" data-cfa="playDrive" data-id="${esc(v.id)}">Плеєр Google Drive</button>` : m.drive && swUsable() && tokenValid() ? `<button class="btn gh sm" data-cfa="open" data-id="${esc(v.id)}">Плеєр кабінету</button>` : b && b.url ? '' : tokenValid() && (v.sizeBytes || 0) < 300 * 1048576 ? `<button class="btn gh sm" data-cfa="playHere" data-id="${esc(v.id)}">Не відтворюється? Відтворити через кабінет</button>` : ''}
+    body = `<div class="cf-stw"><div class="cf-stage ${vert ? 'v' : 'h'}">${player}</div></div>
+    <details class="cf-more"><summary aria-label="Інші способи перегляду"><span>⋯</span> інші плеєри</summary><div class="cf-pact">${useStream ? `<button class="btn gh sm" data-cfa="playDrive" data-id="${esc(v.id)}">Плеєр Google Drive</button>` : m.drive && swUsable() && tokenValid() ? `<button class="btn gh sm" data-cfa="open" data-id="${esc(v.id)}">Плеєр кабінету</button>` : b && b.url ? '' : tokenValid() && (v.sizeBytes || 0) < 300 * 1048576 ? `<button class="btn gh sm" data-cfa="playHere" data-id="${esc(v.id)}">Не відтворюється? Відтворити через кабінет</button>` : ''}
     ${!tokenValid() && C.settings.clientId && swUsable() ? `<button class="btn gh sm" data-cfa="playKab" data-id="${esc(v.id)}" title="Один раз попросить доступ до Drive на годину">Плеєр кабінету</button>` : ''}
-    <a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Відкрити в Google Drive</a></div>
+    <a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Відкрити в Google Drive</a></div></details>
     ${b && b.err ? `<p class="cf-err">${esc(b.err)}</p>` : ''}
-    <p class="hint" style="margin:4px 0 0">${b && b.url ? 'Відео з твого Google Drive — грає в плеєрі кабінету.' : useStream ? 'Відео грає напряму з твого Google Drive і вантажиться частинами — не потрібно чекати повного завантаження.' : 'Плеєр Drive працює, коли в браузері виконано вхід у Google. Якщо видно лише сіре вікно — відкрий у Google Drive.'}</p>`;
+    ${!useStream && !(b && b.url) && !(b && b.loading) ? `<p class="hint" style="margin:6px 0 0;text-align:center;font-size:12.5px">Плеєр Drive працює, коли в браузері виконано вхід у Google. Якщо видно лише сіре вікно — відкрий у Google Drive.</p>` : ''}`;
     }
   } else {
     body = `<div class="cf-det"><div class="cf-th ${vert ? '' : 'wide'}">${thumbHtml(v)}</div><div class="cf-df">
@@ -1411,7 +1411,7 @@ function drawModal() {
     <a href="${driveUrl(v.id)}" target="_blank" rel="noopener" class="cf-link">↗ Відкрити в Google Drive</a></div></div>`;
   }
   el.classList.toggle('cf-phone', isPhone() && m.type === 'play');
-  el.innerHTML = `<div class="cf-mbox cf-vbox"><div class="cf-mh"><b>${esc(isPhone() ? shortT(title(v)) : title(v))}</b><span class="sp"></span><button class="ic" data-cfa="modalClose" aria-label="Закрити">×</button></div>${nav}<div class="cf-vbody">${body}</div></div>`;
+  el.innerHTML = `<div class="cf-mbox cf-vbox${m.type === 'play' ? ' cf-play' : ''}"><div class="cf-mh"><b>${esc(isPhone() ? shortT(title(v)) : title(v))}</b><span class="sp"></span><button class="ic" data-cfa="modalClose" aria-label="Закрити">×</button></div>${nav}<div class="cf-vbody">${body}</div></div>`;
   const sv = el.querySelector('video[data-src]'); if (sv) { const vid = v.id; if (thumbUrl[vid] && thumbUrl[vid] !== 'none') sv.poster = thumbUrl[vid]; swToken().then(() => { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c && v.sizeBytes) c.postMessage({cfPrefetch: {id: vid, size: +v.sizeBytes}}); }); sv.addEventListener('error', () => { if (sv.isConnected && C.modal && C.modal.id === vid && !C.blob) playHere(vid); }, {once: true}); swToken().then(() => { if (sv.isConnected) { sv.src = sv.dataset.src; sv.play().catch(() => {}); } }); }
 }
 const BCACHE = new Map();
