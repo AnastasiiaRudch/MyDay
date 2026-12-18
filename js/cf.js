@@ -1411,7 +1411,7 @@ function drawModal() {
     <a href="${driveUrl(v.id)}" target="_blank" rel="noopener" class="cf-link">↗ Відкрити в Google Drive</a></div></div>`;
   }
   el.classList.toggle('cf-phone', isPhone() && m.type === 'play');
-  el.innerHTML = `<div class="cf-mbox cf-vbox${m.type === 'play' ? ' cf-play' : ''}"><div class="cf-mh"><b>${esc(isPhone() ? shortT(title(v)) : title(v))}</b><span class="sp"></span><button class="ic" data-cfa="modalClose" aria-label="Закрити">×</button></div>${nav}<div class="cf-vbody">${body}</div></div>`;
+  el.innerHTML = `<div class="cf-mbox cf-vbox${m.type === 'play' ? ' cf-plm' : ''}"><div class="cf-mh"><b>${esc(isPhone() ? shortT(title(v)) : title(v))}</b><span class="sp"></span><button class="ic" data-cfa="modalClose" aria-label="Закрити">×</button></div>${nav}<div class="cf-vbody">${body}</div></div>`;
   const sv = el.querySelector('video[data-src]'); if (sv) { const vid = v.id; if (thumbUrl[vid] && thumbUrl[vid] !== 'none') sv.poster = thumbUrl[vid]; swToken().then(() => { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c && v.sizeBytes) c.postMessage({cfPrefetch: {id: vid, size: +v.sizeBytes}}); }); sv.addEventListener('error', () => { if (sv.isConnected && C.modal && C.modal.id === vid && !C.blob) playHere(vid); }, {once: true}); swToken().then(() => { if (sv.isConnected) { sv.src = sv.dataset.src; sv.play().catch(() => {}); } }); }
 }
 const BCACHE = new Map();

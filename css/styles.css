@@ -1183,16 +1183,16 @@ body.cf-noscroll{overflow:hidden}
 .rinl iframe,.rinl video{width:100%;height:100%;border:0;display:block}
 
 /* перегляд відео: відео займає всю доступну висоту, другорядні плеєри сховані під «⋯» */
-.cf-vbox.cf-play{height:min(94vh,1000px);display:flex!important;flex-direction:column}
-.cf-modal.cf-phone .cf-vbox.cf-play{height:100dvh}
-.cf-play .cf-vbody{flex:1;min-height:0;align-self:stretch;width:100%;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;padding-bottom:12px}
+.cf-vbox.cf-plm{height:min(94vh,1000px);display:flex!important;flex-direction:column}
+.cf-modal.cf-phone .cf-vbox.cf-plm{height:100dvh}
+.cf-plm .cf-vbody{flex:1;min-height:0;align-self:stretch;width:100%;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;padding-bottom:12px}
 .cf-stw{flex:1 1 auto;min-height:0;width:100%;align-self:stretch;container-type:size;display:grid;place-items:center}
-.cf-play .cf-stage.v{height:min(100cqh,177.78cqw);width:auto;max-width:100%;aspect-ratio:9/16}
-.cf-play .cf-stage.h{width:min(100cqw,177.78cqh);height:auto;aspect-ratio:16/9}
-.cf-play .cf-stage video,.cf-play .cf-stage iframe{width:100%;height:100%}
+.cf-plm .cf-stage.v{height:min(100cqh,177.78cqw);width:auto;max-width:100%;aspect-ratio:9/16}
+.cf-plm .cf-stage.h{width:min(100cqw,177.78cqh);height:auto;aspect-ratio:16/9}
+.cf-plm .cf-stage video,.cf-plm .cf-stage iframe{width:100%;height:100%}
 .cf-more{flex:none;margin-top:8px;text-align:center}
 .cf-more>summary{list-style:none;display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;font-weight:700;color:var(--mut);padding:6px 12px;border-radius:999px;min-height:32px}
 .cf-more>summary::-webkit-details-marker{display:none}.cf-more>summary span{font-size:18px;line-height:1}
 .cf-more>summary:hover{background:var(--soft)}.cf-more[open]>summary{color:var(--ink)}
 .cf-more .cf-pact{margin-top:6px}
-.cf-modal.cf-phone .cf-play .cf-mh{padding-top:max(14px,env(safe-area-inset-top))}
+.cf-modal.cf-phone .cf-plm .cf-mh{padding-top:max(14px,env(safe-area-inset-top))}
