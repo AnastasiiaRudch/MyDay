@@ -912,6 +912,18 @@ function resPlayer(r){const e=embSrc(r.url);if(!e)return;let el=document.getElem
  el.setAttribute('aria-label',r.t||'Відео');
  el.innerHTML=`<div class="rpbox ${e.v?'v':''}"><div class="rph"><b>${esc(r.t||'')}</b><button class="ic" data-rpclose aria-label="Закрити">×</button></div><div class="rpf">${e.k==='file'?`<video src="${esc(e.src)}" controls autoplay playsinline></video>`:`<iframe src="${esc(e.src)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(r.t||'Відео')}"></iframe>`}</div><div class="rpa"><a class="pill" href="${esc(r.url)}" target="_blank" rel="noopener">↗ Відкрити на сайті</a></div></div>`;
  el.classList.add('on');document.documentElement.style.overflow='hidden'}
+/* вбудований віджет: плеєр живе поза сторінкою, що перемальовується, і лише накладається на своє місце —
+   тому відео не перезапускається, коли додаєш незнайомі слова чи змінюєш статус */
+let RPI=null;
+function rInline(r){const e=embSrc(r.url);if(!e)return;rInlineClose();resPlayerClose();const el=document.createElement('div');el.className='rinl';
+ el.innerHTML=e.k==='file'?`<video src="${esc(e.src)}" controls autoplay playsinline></video>`:`<iframe src="${esc(e.src)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(r.t||'Відео')}"></iframe>`;
+ document.body.appendChild(el);RPI={id:r.id,el,v:!!e.v};render()}
+function rInlineClose(){if(RPI){RPI.el.remove();RPI=null}}
+function rInlineSync(){if(!RPI)return;const ph=document.querySelector(`[data-rslot="${RPI.id}"] .rslot-in`);if(!ph){rInlineClose();return}
+ const b=ph.getBoundingClientRect();Object.assign(RPI.el.style,{top:(b.top+scrollY)+'px',left:(b.left+scrollX)+'px',width:b.width+'px',height:b.height+'px'})}
+{const kick=()=>{rInlineSync();requestAnimationFrame(rInlineSync);[120,400,900].forEach(t=>setTimeout(rInlineSync,t))};
+ const go=()=>{const v=document.getElementById('view');if(v)new MutationObserver(()=>{if(RPI)kick()}).observe(v,{childList:true});addEventListener('resize',()=>RPI&&kick());new ResizeObserver(()=>RPI&&rInlineSync()).observe(document.body)};
+ if(document.readyState==='loading')addEventListener('DOMContentLoaded',go);else go()}
 function resPlayerClose(){const el=document.getElementById('rplayer');if(!el)return;el.classList.remove('on');el.innerHTML='';document.documentElement.style.overflow=''}
 document.addEventListener('click',e=>{const el=document.getElementById('rplayer');if(!el||!el.classList.contains('on'))return;if(e.target.closest('[data-rpclose]')||e.target===el)resPlayerClose()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')resPlayerClose()});
@@ -923,8 +935,9 @@ let ENR={};function resView(r){if(!ENR[r.id]){ENR[r.id]=1;setTimeout(()=>enrichR
    <div class="row" style="margin-top:8px"><label class="pill" style="cursor:pointer">🖼️ Своя обкладинка<input type="file" accept="image/*" data-c="reImg" data-id="${r.id}" style="display:none"></label><button class="btn sm" data-a="reSave" data-id="${r.id}">Зберегти</button><button class="btn gh sm" data-a="reCancel">Скасувати</button></div>`
   :`<h2 class="serif rtitle">${esc(r.t)}</h2>${r.a?`<p class="hint" style="margin:0 0 8px;font-size:15px">${esc(r.a)}</p>`:''}
    <div class="seg" style="margin:6px 0 10px">${st.map((s,i)=>`<button class="${r.st===i?'on':''}" data-a="resSt" data-id="${r.id}" data-n="${i}">${s}</button>`).join('')}</div>
-   <div class="row">${r.url&&embSrc(r.url)?`<button class="btn sm" data-a="resPlay" data-id="${r.id}">▶ Дивитися тут</button>`:''}${r.url?`<a class="pill" href="${esc(r.url)}" target="_blank" rel="noopener">↗ Відкрити</a>`:''}<button class="pill" data-a="reEdit" data-id="${r.id}">✎ Змінити</button>${DEL==='res:'+r.id?`<button class="btn acc sm" data-a="resDel" data-id="${r.id}">Видалити${ex?` разом з ${ex} ${pl(ex,['словом','словами','словами'])}`:''}?</button>`:`<button class="pill" data-a="resDel" data-id="${r.id}">Видалити</button>`}</div>`}
+   <div class="row">${r.url&&embSrc(r.url)?`<button class="btn sm" data-a="resPlay" data-id="${r.id}">▶ Дивитися тут</button><button class="pill" data-a="resPop" data-id="${r.id}">⤢ Великий екран</button>`:''}${r.url?`<a class="pill" href="${esc(r.url)}" target="_blank" rel="noopener">↗ Відкрити</a>`:''}<button class="pill" data-a="reEdit" data-id="${r.id}">✎ Змінити</button>${DEL==='res:'+r.id?`<button class="btn acc sm" data-a="resDel" data-id="${r.id}">Видалити${ex?` разом з ${ex} ${pl(ex,['словом','словами','словами'])}`:''}?</button>`:`<button class="pill" data-a="resDel" data-id="${r.id}">Видалити</button>`}</div>`}
   <textarea style="min-height:90px;margin-top:12px" data-i="rnote" data-id="${r.id}" placeholder="Нотатки, цитати, на якій сторінці зупинилась…">${esc(r.notes||'')}</textarea></div></div>
+  ${RPI&&RPI.id===r.id?`<div class="card rslot" data-rslot="${r.id}"><div class="ch"><span class="eb"><i>(▶)</i> Відео</span><span class="sp"></span><button class="pill" data-a="resPop" data-id="${r.id}">⤢ Великий екран</button><button class="ic" data-a="resInClose" aria-label="Закрити відео">×</button></div><div class="rslot-in ${RPI.v?'v':''}"></div><p class="hint" style="margin:8px 0 0">Дивись і додавай незнайомі слова нижче — відео не зупиниться.</p></div>`:''}
  <div class="card"><div class="ch"><span class="eb"><i>(02)</i> Незнайомі слова</span><span class="sp"></span><span class="cnt">${W.length}</span></div>
   <div class="row"><input class="in" id="rw-w" dir="${rtl}" placeholder="Слово"><input class="in" id="rw-t" placeholder="Переклад" data-enter="rwAdd" data-id="${r.id}"><input class="in" id="rw-p" placeholder="${r.k==='vid'?'Хвилина':'Стор.'}" style="flex:0 0 80px" data-enter="rwAdd" data-id="${r.id}"><button class="btn" data-a="rwAdd" data-id="${r.id}">Додати</button></div>
   <p class="hint">Емодзі${L==='he'?' і огласовки (нікуд)':''} підберуться самі. Слова йдуть у словник як додаткова категорія «${esc(r.t)}».</p>
@@ -1342,7 +1355,9 @@ resPick:b=>{const c=RD.cands[+b.dataset.n];RD.img=c.img;if(!RD.t)RD.t=c.t;if(!RD
 resSave:()=>{const t=v('rd-t').trim();if(!t)return toast('Потрібна назва');const r={id:uid(),k:RK,L:S.lang.cur,t,a:v('rd-a').trim(),url:v('rd-url').trim(),img:RD.img||'',st:+v('rd-st')||0,notes:'',added:today()};
  S.res.items.unshift(r);bookSec(r);save('res');RD=null;RB=null;RSEL=r.id;toast(r.k==='book'?'Книгу додано — і в розділ «Книги» теж':'Додано');render()},
 resOpen:b=>{RSEL=b.dataset.id;RD=null;RB=null;RQW=null;RQE=null;DEL=null;FC.show=false;render();scrollTo({top:document.querySelector('.ltabs')?.offsetTop||0,behavior:'smooth'})},
-resPlay:b=>{const r=S.res.items.find(x=>x.id===b.dataset.id);if(!r)return;resPlayer(r);if(!r.st){r.st=1;bookSec(r);save('res');render()}},
+resPlay:b=>{const r=S.res.items.find(x=>x.id===b.dataset.id);if(!r)return;if(!r.st){r.st=1;bookSec(r);save('res')}rInline(r);setTimeout(()=>{const s=document.querySelector('[data-rslot]');if(s)s.scrollIntoView({behavior:'smooth',block:'start'})},60)},
+resPop:b=>{const r=S.res.items.find(x=>x.id===b.dataset.id);if(!r)return;if(RPI){rInlineClose();render()}if(!r.st){r.st=1;bookSec(r);save('res');render()}resPlayer(r)},
+resInClose:()=>{rInlineClose();render()},
 resBack:()=>{RSEL=null;RD=null;RB=null;render()},
 resSt:b=>{const r=S.res.items.find(x=>x.id===b.dataset.id);r.st=+b.dataset.n;bookSec(r);save('res');render()},
 reEdit:b=>{RD={edit:b.dataset.id};render()},

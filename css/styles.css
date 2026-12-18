@@ -1176,3 +1176,8 @@ body.cf-noscroll{overflow:hidden}
 #rplayer .rpf iframe,#rplayer .rpf video{position:absolute;inset:0;width:100%;height:100%;border:0}
 #rplayer .rpa{display:flex;justify-content:center;padding-top:10px}
 @media (prefers-reduced-motion:reduce){#rplayer.on,#rplayer .rpbox{animation:none}}
+
+/* вбудований відеовіджет у ресурсах */
+.rslot-in{aspect-ratio:16/9;border-radius:16px;background:#000}.rslot-in.v{aspect-ratio:9/16;max-height:78vh;margin:0 auto}
+.rinl{position:absolute;z-index:6;border-radius:16px;overflow:hidden;background:#000;box-shadow:0 14px 30px -14px rgba(0,0,0,.5)}
+.rinl iframe,.rinl video{width:100%;height:100%;border:0;display:block}
