@@ -348,3 +348,4 @@
 :root[data-look=garden][data-mood=night] .hero .scr{color:var(--acct)}
 
 @media (prefers-reduced-motion:reduce){:root[data-look=garden] *,:root[data-look=garden] *::before,:root[data-look=garden] *::after{animation:none!important;transition:none!important}}
+:root[data-look=garden] #rplayer .rpbox{background:var(--g-pop);backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px)}

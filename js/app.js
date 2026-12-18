@@ -901,6 +901,20 @@ function resQs(r){const Q=r.qs||[],done=Q.filter(x=>x.said||x.a).length,dir=r.L=
  </div>`}).join('')||'<p class="empty">Додай питання до цього ресурсу — а потім відповідай на них вголос або письмово.</p>'}</div>
  ${Q.length&&done?`<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn gh sm" data-a="rqReset" data-id="${r.id}">↺ Пройти питання знову</button></div>`:''}</div>`}
 const fmtD=d=>{const[y,m,dd]=d.split('-');return `${+dd}.${m}`};
+/* відео з ресурсів грає прямо в кабінеті: YouTube, Vimeo, TED, прямі відеофайли */
+function embSrc(u){u=String(u||'').trim();let m;
+ if(m=u.match(/(?:youtube\.com\/(?:watch\?[^#]*?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/)){const t=(u.match(/[?&#](?:t|start)=(\d+)/)||[])[1];return{k:'yt',v:/shorts\//.test(u),src:`https://www.youtube-nocookie.com/embed/${m[1]}?playsinline=1&rel=0&modestbranding=1&autoplay=1${t?'&start='+t:''}`}}
+ if(m=u.match(/vimeo\.com\/(?:video\/)?(\d+)/))return{k:'vm',src:`https://player.vimeo.com/video/${m[1]}?autoplay=1&playsinline=1`};
+ if(m=u.match(/ted\.com\/talks\/([\w-]+)/))return{k:'ted',src:`https://embed.ted.com/talks/${m[1]}`};
+ if(/\.(mp4|webm|m4v|mov)(\?|$)/i.test(u))return{k:'file',src:u};
+ return null}
+function resPlayer(r){const e=embSrc(r.url);if(!e)return;let el=document.getElementById('rplayer');if(!el){el=document.createElement('div');el.id='rplayer';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.appendChild(el)}
+ el.setAttribute('aria-label',r.t||'Відео');
+ el.innerHTML=`<div class="rpbox ${e.v?'v':''}"><div class="rph"><b>${esc(r.t||'')}</b><button class="ic" data-rpclose aria-label="Закрити">×</button></div><div class="rpf">${e.k==='file'?`<video src="${esc(e.src)}" controls autoplay playsinline></video>`:`<iframe src="${esc(e.src)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(r.t||'Відео')}"></iframe>`}</div><div class="rpa"><a class="pill" href="${esc(r.url)}" target="_blank" rel="noopener">↗ Відкрити на сайті</a></div></div>`;
+ el.classList.add('on');document.documentElement.style.overflow='hidden'}
+function resPlayerClose(){const el=document.getElementById('rplayer');if(!el)return;el.classList.remove('on');el.innerHTML='';document.documentElement.style.overflow=''}
+document.addEventListener('click',e=>{const el=document.getElementById('rplayer');if(!el||!el.classList.contains('on'))return;if(e.target.closest('[data-rpclose]')||e.target===el)resPlayerClose()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')resPlayerClose()});
 let ENR={};function resView(r){if(!ENR[r.id]){ENR[r.id]=1;setTimeout(()=>enrichRes(r),0)}const L=r.L,st=rST(r.k),W=rWords(r),t0=today(),due=W.filter(w=>!MW(w)&&(w.next||'')<=t0),c=due[0],rtl=L==='he'?'rtl':'auto',ex=W.filter(w=>!MW(w)).length;
  return `<div class="row" style="margin-bottom:12px"><button class="pill" data-a="resBack">${svg('l')} ${esc(rKind(r.k).n)}</button></div>
  <div class="rview"><div class="rcol"><div class="card rhead">${resCover(r,'rbig')}
@@ -909,7 +923,7 @@ let ENR={};function resView(r){if(!ENR[r.id]){ENR[r.id]=1;setTimeout(()=>enrichR
    <div class="row" style="margin-top:8px"><label class="pill" style="cursor:pointer">🖼️ Своя обкладинка<input type="file" accept="image/*" data-c="reImg" data-id="${r.id}" style="display:none"></label><button class="btn sm" data-a="reSave" data-id="${r.id}">Зберегти</button><button class="btn gh sm" data-a="reCancel">Скасувати</button></div>`
   :`<h2 class="serif rtitle">${esc(r.t)}</h2>${r.a?`<p class="hint" style="margin:0 0 8px;font-size:15px">${esc(r.a)}</p>`:''}
    <div class="seg" style="margin:6px 0 10px">${st.map((s,i)=>`<button class="${r.st===i?'on':''}" data-a="resSt" data-id="${r.id}" data-n="${i}">${s}</button>`).join('')}</div>
-   <div class="row">${r.url?`<a class="pill" href="${esc(r.url)}" target="_blank" rel="noopener">↗ Відкрити</a>`:''}<button class="pill" data-a="reEdit" data-id="${r.id}">✎ Змінити</button>${DEL==='res:'+r.id?`<button class="btn acc sm" data-a="resDel" data-id="${r.id}">Видалити${ex?` разом з ${ex} ${pl(ex,['словом','словами','словами'])}`:''}?</button>`:`<button class="pill" data-a="resDel" data-id="${r.id}">Видалити</button>`}</div>`}
+   <div class="row">${r.url&&embSrc(r.url)?`<button class="btn sm" data-a="resPlay" data-id="${r.id}">▶ Дивитися тут</button>`:''}${r.url?`<a class="pill" href="${esc(r.url)}" target="_blank" rel="noopener">↗ Відкрити</a>`:''}<button class="pill" data-a="reEdit" data-id="${r.id}">✎ Змінити</button>${DEL==='res:'+r.id?`<button class="btn acc sm" data-a="resDel" data-id="${r.id}">Видалити${ex?` разом з ${ex} ${pl(ex,['словом','словами','словами'])}`:''}?</button>`:`<button class="pill" data-a="resDel" data-id="${r.id}">Видалити</button>`}</div>`}
   <textarea style="min-height:90px;margin-top:12px" data-i="rnote" data-id="${r.id}" placeholder="Нотатки, цитати, на якій сторінці зупинилась…">${esc(r.notes||'')}</textarea></div></div>
  <div class="card"><div class="ch"><span class="eb"><i>(02)</i> Незнайомі слова</span><span class="sp"></span><span class="cnt">${W.length}</span></div>
   <div class="row"><input class="in" id="rw-w" dir="${rtl}" placeholder="Слово"><input class="in" id="rw-t" placeholder="Переклад" data-enter="rwAdd" data-id="${r.id}"><input class="in" id="rw-p" placeholder="${r.k==='vid'?'Хвилина':'Стор.'}" style="flex:0 0 80px" data-enter="rwAdd" data-id="${r.id}"><button class="btn" data-a="rwAdd" data-id="${r.id}">Додати</button></div>
@@ -1067,7 +1081,7 @@ function applyLook(){const g=S.set.look==='garden',de=document.documentElement;d
  if(!g){delete de.dataset.mood;return}
  de.dataset.gm=S.set.gmood||'auto';
  if(!document.getElementById('gcss')){const f=document.createElement('link');f.rel='stylesheet';f.href='https://fonts.googleapis.com/css2?family=Prata&family=Nunito:wght@500;600;700;800;900&display=swap';document.head.appendChild(f);
-  const l=document.createElement('link');l.id='gcss';l.rel='stylesheet';l.href='css/garden.css?v=7';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='gcss';l.rel='stylesheet';l.href='css/garden.css?v=8';document.head.appendChild(l);
   const sc=document.createElement('script');sc.src='js/garden.js?v=6';sc.defer=true;document.body.appendChild(sc)}
  if(window.GARDEN)GARDEN.mood()}
 let SEL=null,REN=null;
@@ -1328,6 +1342,7 @@ resPick:b=>{const c=RD.cands[+b.dataset.n];RD.img=c.img;if(!RD.t)RD.t=c.t;if(!RD
 resSave:()=>{const t=v('rd-t').trim();if(!t)return toast('Потрібна назва');const r={id:uid(),k:RK,L:S.lang.cur,t,a:v('rd-a').trim(),url:v('rd-url').trim(),img:RD.img||'',st:+v('rd-st')||0,notes:'',added:today()};
  S.res.items.unshift(r);bookSec(r);save('res');RD=null;RB=null;RSEL=r.id;toast(r.k==='book'?'Книгу додано — і в розділ «Книги» теж':'Додано');render()},
 resOpen:b=>{RSEL=b.dataset.id;RD=null;RB=null;RQW=null;RQE=null;DEL=null;FC.show=false;render();scrollTo({top:document.querySelector('.ltabs')?.offsetTop||0,behavior:'smooth'})},
+resPlay:b=>{const r=S.res.items.find(x=>x.id===b.dataset.id);if(!r)return;resPlayer(r);if(!r.st){r.st=1;bookSec(r);save('res');render()}},
 resBack:()=>{RSEL=null;RD=null;RB=null;render()},
 resSt:b=>{const r=S.res.items.find(x=>x.id===b.dataset.id);r.st=+b.dataset.n;bookSec(r);save('res');render()},
 reEdit:b=>{RD={edit:b.dataset.id};render()},
