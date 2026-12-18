@@ -1,4 +1,6 @@
 (()=>{
+/* повернення зі сторінки Google (вхід для плеєра Content Factory на телефоні): забираємо доступ з адреси до того, як спрацює маршрутизація */
+(function(){const h=location.hash||'';if(!/state=cfplay/.test(h))return;const q=new URLSearchParams(h.slice(1)),t=q.get('access_token');try{if(t)sessionStorage.setItem('cf:tok',JSON.stringify({t,e:Date.now()+(+(q.get('expires_in')||3600)-60)*1000,u:'*'}));else sessionStorage.setItem('cf:autherr',q.get('error')||'x');localStorage.setItem('kab:bv','cf')}catch(e){}history.replaceState(null,'',location.pathname+location.search+'#blog')})();
 const $=s=>document.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9);
 const pad=n=>String(n).padStart(2,'0');
@@ -905,7 +907,8 @@ let BM=today().slice(0,7),BD=today();
 let BV=(()=>{try{return localStorage.getItem('kab:bv')||'blog'}catch{return 'blog'}})();
 // Захист від «вильоту»: поки відкритий Content Factory, стоїть позначка. Якщо сторінка впала (Safari: «Повторення проблеми»),
 // позначка лишається — і наступного разу відкриється звичайний Блог, а не Content Factory.
-let CF_CRASH=false;try{if(localStorage.getItem('kab:cf:boot')){localStorage.removeItem('kab:cf:boot');if(BV==='cf'){BV='blog';localStorage.setItem('kab:bv','blog');CF_CRASH=true}}}catch{}
+let CF_CRASH=false;try{if(localStorage.getItem('kab:cf:boot')){localStorage.removeItem('kab:cf:boot');const n=(+localStorage.getItem('kab:cf:crashes')||0)+1;localStorage.setItem('kab:cf:crashes',n);if(BV==='cf'&&n>=2){BV='blog';localStorage.setItem('kab:bv','blog');CF_CRASH=true;localStorage.setItem('kab:cf:crashes','0')}}}catch{}
+setTimeout(()=>{try{if(BV==='cf'&&route()==='blog'&&!document.hidden)localStorage.setItem('kab:cf:crashes','0')}catch{}},20000);
 const cfBoot=on=>{try{on?localStorage.setItem('kab:cf:boot','1'):localStorage.removeItem('kab:cf:boot')}catch{}};
 addEventListener('pagehide',()=>cfBoot(false));addEventListener('hashchange',()=>{if(route()!=='blog')cfBoot(false)});
 document.addEventListener('visibilitychange',()=>cfBoot(!document.hidden&&BV==='cf'&&route()==='blog'));
@@ -1035,7 +1038,7 @@ function applyLook(){const g=S.set.look==='garden',de=document.documentElement;d
  if(!g){delete de.dataset.mood;return}
  de.dataset.gm=S.set.gmood||'auto';
  if(!document.getElementById('gcss')){const f=document.createElement('link');f.rel='stylesheet';f.href='https://fonts.googleapis.com/css2?family=Prata&family=Nunito:wght@500;600;700;800;900&display=swap';document.head.appendChild(f);
-  const l=document.createElement('link');l.id='gcss';l.rel='stylesheet';l.href='css/garden.css?v=6';document.head.appendChild(l);
+  const l=document.createElement('link');l.id='gcss';l.rel='stylesheet';l.href='css/garden.css?v=7';document.head.appendChild(l);
   const sc=document.createElement('script');sc.src='js/garden.js?v=6';sc.defer=true;document.body.appendChild(sc)}
  if(window.GARDEN)GARDEN.mood()}
 let SEL=null,REN=null;

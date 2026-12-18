@@ -99,7 +99,7 @@ const tokenValid = () => C.token && Date.now() < C.exp - 60000;
 // (не localStorage і не Firestore): він зникає разом із вкладкою і привʼязаний до акаунта Firebase.
 const TK = 'cf:tok';
 function keepToken() { try { if (C.token) sessionStorage.setItem(TK, JSON.stringify({t: C.token, e: C.exp, u: M.FB.user && M.FB.user.uid})); else sessionStorage.removeItem(TK); } catch {} }
-function restoreToken() { try { const x = JSON.parse(sessionStorage.getItem(TK) || 'null'); if (x && x.t && x.e > Date.now() + 60000 && M.FB.user && x.u === M.FB.user.uid) { C.token = x.t; C.exp = x.e; } } catch {} }
+function restoreToken() { try { const x = JSON.parse(sessionStorage.getItem(TK) || 'null'); if (x && x.t && x.e > Date.now() + 60000 && M.FB.user && (x.u === M.FB.user.uid || x.u === '*')) { C.token = x.t; C.exp = x.e; if (x.u === '*') keepToken(); } } catch {} }
 // Тихе оновлення: Google дозволяє відкрити своє вікно лише у відповідь на дію людини,
 // тому, коли доступ закінчився або закінчується, оновлюємо його при першому ж натисканні в Content Factory.
 let silentBusy = false;
@@ -110,6 +110,37 @@ function silentRefresh() {
   silentBusy = true;
   requestToken('').then(() => { C.sync.err = ''; rerender(); maybeAutoSync(); }).catch(() => {}).finally(() => { silentBusy = false; });
 }
+/* --- телефон і планшет: відео грає в плеєрі кабінету (вбудований плеєр Google там не бачить вхід через обмеження cookie) ---
+   У браузері доступ береться маленьким вікном Google; у застосунку з початкового екрана вікна не працюють,
+   тому там — перехід на сторінку Google і назад (адреса повернення має бути додана в Google Cloud Console). */
+const homeApp = () => navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+const redirUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
+function redirectAuth(videoId) {
+  const cid = (C.settings.clientId || '').trim();
+  if (!cid) return M.toast('Спершу підключи Google Drive на комп\'ютері');
+  try { sessionStorage.setItem('cf:pend', videoId || ''); } catch {}
+  const q = new URLSearchParams({client_id: cid, redirect_uri: redirUri(), response_type: 'token', scope: SCOPE, include_granted_scopes: 'true', state: 'cfplay'});
+  if (M.FB.user && M.FB.user.email) q.set('login_hint', M.FB.user.email);
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q);
+}
+function playPhone(id) {
+  if (tokenValid()) return playHere(id);
+  if (homeApp()) return redirectAuth(id);
+  if (!(window.google && google.accounts && google.accounts.oauth2)) { loadGis(); return M.toast('Секунду — готую вхід Google. Натисни ще раз'); }
+  requestToken('').then(() => playHere(id)).catch(e => M.toast(/POPUP|popup/.test(e && e.message || '') ? 'Браузер не відкрив вікно Google — дозволь спливні вікна або спробуй ще раз' : 'Доступ не надано'));
+}
+// повернулись зі сторінки Google: відкриваємо відео, яке хотіли подивитися
+(function pendPlay() {
+  let n = 0;
+  const t = setInterval(() => {
+    let pend = '', err = '';
+    try { pend = sessionStorage.getItem('cf:pend') || ''; err = sessionStorage.getItem('cf:autherr') || ''; } catch {}
+    if (err) { try { sessionStorage.removeItem('cf:autherr'); sessionStorage.removeItem('cf:pend'); } catch {} clearInterval(t); M.toast(err === 'access_denied' ? 'Доступ не надано' : 'Google не дав доступ (' + err + ')'); return; }
+    if (!pend || ++n > 160) { clearInterval(t); return; }
+    if (!C.token && M.FB.user) restoreToken();
+    if (tokenValid() && C.videos.get(pend)) { clearInterval(t); try { sessionStorage.removeItem('cf:pend'); } catch {} C.modal = {type: 'play', id: pend}; playHere(pend); }
+  }, 250);
+})();
 // викликається одразу з натискання кнопки, без очікувань — інакше браузер (особливо Safari) блокує вікно Google
 function requestToken(prompt) {
   return new Promise((ok, no) => {
@@ -1335,10 +1366,17 @@ function drawModal() {
     const b = C.blob && C.blob.id === v.id ? C.blob : null;
     const useStream = !m.drive && swUsable() && tokenValid();
     // без доступу до Drive нічого не вантажимо самі: мініатюра + кнопки (на телефоні — відкрити в Google Drive)
-    if (isPhone() && !b) {
+    if (isPhone() && !b && !m.drive) {
+      if (tokenValid()) setTimeout(() => { if (C.modal === m && !C.blob) playHere(v.id); });
+      else if (!homeApp()) loadGis();
+      body = `<div class="cf-stage ${vert ? 'v' : 'h'} cf-poster"><div class="cf-th">${thumbHtml(v)}</div>
+      <button class="cf-bigplay" data-cfa="playPh" data-id="${esc(v.id)}" aria-label="Програти">${tokenValid() ? '<span class="cf-spin"></span>' : '▶'}</button></div>
+      <div class="cf-pact"><button class="btn sm" data-cfa="playPh" data-id="${esc(v.id)}">▶ Програти</button><button class="btn gh sm" data-cfa="playDrive" data-id="${esc(v.id)}">Плеєр Google</button><a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Drive</a></div>
+      <p class="hint" style="margin:4px 0 0;text-align:center">${tokenValid() ? 'Завантажую відео з твого Google Drive…' : homeApp() ? 'Перший раз відкриється сторінка Google — обери акаунт і дозволь доступ. Далі відео гратиме одразу (доступ діє годину).' : 'Перший раз Google попросить дозволу в маленькому вікні. Далі відео гратиме одразу (доступ діє годину).'}</p>`;
+    } else if (isPhone() && !b && m.drive) {
       body = `<div class="cf-pframe"><iframe src="https://drive.google.com/file/d/${encodeURIComponent(v.id)}/preview" allow="autoplay; fullscreen" allowfullscreen title="${esc(title(v))}"></iframe></div>
-      <div class="cf-pact"><a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Google Drive</a></div>
-      <p class="hint" style="margin:4px 0 0;text-align:center">Якщо замість відео Google просить «Дозволити файли cookie» — натисни цю кнопку й підтвердь. Якщо бачиш помилку Google — відкрий у Google Drive.</p>`;
+      <div class="cf-pact"><button class="btn sm" data-cfa="playPh" data-id="${esc(v.id)}">▶ Плеєр кабінету</button><a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Google Drive</a></div>
+      <p class="hint" style="margin:4px 0 0;text-align:center">Плеєр Google працює лише тоді, коли браузер дозволяє йому файли cookie. Якщо бачиш помилку — натисни «Плеєр кабінету».</p>`;
     } else if (false) {
       body = `<div class="cf-stage ${vert ? 'v' : 'h'} cf-poster"><div class="cf-th">${thumbHtml(v)}</div>
       <a class="cf-bigplay" href="${driveUrl(v.id)}" target="_blank" rel="noopener" aria-label="Відкрити відео в Google Drive">▶</a></div>
@@ -1355,7 +1393,7 @@ function drawModal() {
     ${!tokenValid() && C.settings.clientId && swUsable() ? `<button class="btn gh sm" data-cfa="playKab" data-id="${esc(v.id)}" title="Один раз попросить доступ до Drive на годину">Плеєр кабінету</button>` : ''}
     <a class="btn gh sm" href="${driveUrl(v.id)}" target="_blank" rel="noopener">↗ Відкрити в Google Drive</a></div>
     ${b && b.err ? `<p class="cf-err">${esc(b.err)}</p>` : ''}
-    <p class="hint" style="margin:4px 0 0">${useStream ? 'Відео грає напряму з твого Google Drive і вантажиться частинами — не потрібно чекати повного завантаження.' : 'Плеєр Drive працює, коли в браузері виконано вхід у Google. Якщо видно лише сіре вікно — відкрий у Google Drive.'}</p>`;
+    <p class="hint" style="margin:4px 0 0">${b && b.url ? 'Відео з твого Google Drive — грає в плеєрі кабінету.' : useStream ? 'Відео грає напряму з твого Google Drive і вантажиться частинами — не потрібно чекати повного завантаження.' : 'Плеєр Drive працює, коли в браузері виконано вхід у Google. Якщо видно лише сіре вікно — відкрий у Google Drive.'}</p>`;
     }
   } else {
     body = `<div class="cf-det"><div class="cf-th ${vert ? '' : 'wide'}">${thumbHtml(v)}</div><div class="cf-df">
@@ -1574,6 +1612,7 @@ const ACT = {
   details: b => { C.menu = null; C.modal = {type: 'det', id: b.dataset.id}; drawModal(); M.render(); },
   modalClose: () => { C.modal = null; drawModal(); },
   playHere: b => playHere(b.dataset.id),
+  playPh: b => playPhone(b.dataset.id),
   playKab: b => { const id = b.dataset.id; requestToken('').then(() => { C.modal = {type: 'play', id}; drawModal(); }).catch(() => M.toast('Доступ не надано')); },
   playDrive: b => { C.modal = {type: 'play', id: b.dataset.id, drive: true}; drawModal(); },
   fav: b => { const v = C.videos.get(b.dataset.id); C.menu = null; if (v) { userFields(v.id, {favorite: !v.favorite}); M.toast(v.favorite ? 'Прибрано з обраного' : 'Додано в обране'); } },

@@ -341,4 +341,10 @@
 :root[data-look=garden] .secg .bar{height:10px}
 :root[data-look=garden] .stabs button,:root[data-look=garden] .ktabs button{border-radius:999px;transition:transform .45s var(--spring),background .3s}
 
+/* ---------- підфарбовані шапки розділів: читабельно і вдень, і вночі ---------- */
+:root[data-look=garden] #view.tinted .tabs button.on{background:var(--pri2);color:var(--onpri)}
+:root[data-look=garden][data-mood=night] #view.tinted .hero h1{color:var(--ink)}
+:root[data-look=garden][data-mood=night] #view.tinted .stat b,:root[data-look=garden][data-mood=night] #view.tinted .hero .scr,:root[data-look=garden][data-mood=night] #view.tinted .lhero .scr{color:color-mix(in srgb,var(--sc) 40%,#fff)}
+:root[data-look=garden][data-mood=night] .hero .scr{color:var(--acct)}
+
 @media (prefers-reduced-motion:reduce){:root[data-look=garden] *,:root[data-look=garden] *::before,:root[data-look=garden] *::after{animation:none!important;transition:none!important}}
