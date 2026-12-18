@@ -124,10 +124,11 @@ function redirectAuth(videoId) {
   location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q);
 }
 function playPhone(id) {
-  if (tokenValid()) return playHere(id);
+  const go = () => { if (swUsable()) { C.modal = {type: 'play', id}; drawModal(); } else playHere(id); };
+  if (tokenValid()) return go();
   if (homeApp()) return redirectAuth(id);
   if (!(window.google && google.accounts && google.accounts.oauth2)) { loadGis(); return M.toast('Секунду — готую вхід Google. Натисни ще раз'); }
-  requestToken('').then(() => playHere(id)).catch(e => M.toast(/POPUP|popup/.test(e && e.message || '') ? 'Браузер не відкрив вікно Google — дозволь спливні вікна або спробуй ще раз' : 'Доступ не надано'));
+  requestToken('').then(go).catch(e => M.toast(/POPUP|popup/.test(e && e.message || '') ? 'Браузер не відкрив вікно Google — дозволь спливні вікна або спробуй ще раз' : 'Доступ не надано'));
 }
 // повернулись зі сторінки Google: відкриваємо відео, яке хотіли подивитися
 (function pendPlay() {
@@ -138,7 +139,7 @@ function playPhone(id) {
     if (err) { try { sessionStorage.removeItem('cf:autherr'); sessionStorage.removeItem('cf:pend'); } catch {} clearInterval(t); M.toast(err === 'access_denied' ? 'Доступ не надано' : 'Google не дав доступ (' + err + ')'); return; }
     if (!pend || ++n > 160) { clearInterval(t); return; }
     if (!C.token && M.FB.user) restoreToken();
-    if (tokenValid() && C.videos.get(pend)) { clearInterval(t); try { sessionStorage.removeItem('cf:pend'); } catch {} C.modal = {type: 'play', id: pend}; playHere(pend); }
+    if (tokenValid() && C.videos.get(pend)) { clearInterval(t); try { sessionStorage.removeItem('cf:pend'); } catch {} C.modal = {type: 'play', id: pend}; if (swUsable()) drawModal(); else playHere(pend); }
   }, 250);
 })();
 // викликається одразу з натискання кнопки, без очікувань — інакше браузер (особливо Safari) блокує вікно Google
@@ -215,7 +216,7 @@ const swUsable = () => !!(SWR && SWR !== 'off' && navigator.serviceWorker && nav
 function swInit() {
   if (SWR || !('serviceWorker' in navigator) || window.claude || !M.FBH) return;
   // на телефоні плеєр кабінету не потрібен — прибираємо фонового помічника, щоб не займав памʼять
-  if (isPhone()) { SWR = 'off'; navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => { if (/cf-sw\.js/.test((r.active || r.waiting || r.installing || {}).scriptURL || '')) r.unregister(); })).catch(() => {}); return; }
+  // на телефоні й планшеті помічник теж потрібен: через нього відео грає одразу, частинами, без очікування повного завантаження
   SWR = 'pending';
   navigator.serviceWorker.register('cf-sw.js', {scope: './'}).then(r => { SWR = r; navigator.serviceWorker.addEventListener('controllerchange', () => swToken()); swToken(); }).catch(() => { SWR = null; });
 }
@@ -1366,7 +1367,7 @@ function drawModal() {
     const b = C.blob && C.blob.id === v.id ? C.blob : null;
     const useStream = !m.drive && swUsable() && tokenValid();
     // без доступу до Drive нічого не вантажимо самі: мініатюра + кнопки (на телефоні — відкрити в Google Drive)
-    if (isPhone() && !b && !m.drive) {
+    if (isPhone() && !b && !m.drive && !useStream) {
       if (tokenValid()) setTimeout(() => { if (C.modal === m && !C.blob) playHere(v.id); });
       else if (!homeApp()) loadGis();
       body = `<div class="cf-stage ${vert ? 'v' : 'h'} cf-poster"><div class="cf-th">${thumbHtml(v)}</div>
@@ -1411,11 +1412,13 @@ function drawModal() {
   }
   el.classList.toggle('cf-phone', isPhone() && m.type === 'play');
   el.innerHTML = `<div class="cf-mbox cf-vbox"><div class="cf-mh"><b>${esc(isPhone() ? shortT(title(v)) : title(v))}</b><span class="sp"></span><button class="ic" data-cfa="modalClose" aria-label="Закрити">×</button></div>${nav}<div class="cf-vbody">${body}</div></div>`;
-  const sv = el.querySelector('video[data-src]'); if (sv) swToken().then(() => { if (sv.isConnected) { sv.src = sv.dataset.src; sv.play().catch(() => {}); } });
+  const sv = el.querySelector('video[data-src]'); if (sv) { const vid = v.id; sv.addEventListener('error', () => { if (sv.isConnected && C.modal && C.modal.id === vid && !C.blob) playHere(vid); }, {once: true}); swToken().then(() => { if (sv.isConnected) { sv.src = sv.dataset.src; sv.play().catch(() => {}); } }); }
 }
-function freeBlob() { if (C.blob && C.blob.url) URL.revokeObjectURL(C.blob.url); if (C.blob && C.blob.ctrl) C.blob.ctrl.abort(); C.blob = null; }
+const BCACHE = new Map();
+function freeBlob() { const b = C.blob; C.blob = null; if (!b) return; if (b.url) { BCACHE.set(b.id, b); while (BCACHE.size > 2) { const [k, o] = BCACHE.entries().next().value; URL.revokeObjectURL(o.url); BCACHE.delete(k); } } else if (b.ctrl) b.ctrl.abort(); }
 async function playHere(id) {
   freeBlob();
+  if (BCACHE.has(id)) { C.blob = BCACHE.get(id); BCACHE.delete(id); drawModal(); return; }
   const ctrl = new AbortController(), b = C.blob = {id, loading: true, pct: 0, ctrl};
   drawModal();
   try {
