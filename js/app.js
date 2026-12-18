@@ -224,6 +224,16 @@ const workOf=d=>{const w=S.health.work[monday(d)];return w&&w[diff(monday(d),d)]
 const postsOf=d=>{const a=S.blog.posts[d]||[],c=window.CF&&CF.postsOn?CF.postsOn(d):[];return c.length?a.concat(c):a};
 const MW=w=>!w.src||w.main;
 const dueWords=()=>S.lang.words.filter(w=>MW(w)&&(w.next||'')<=today());
+/* Нові слова (ще не позначені «знаю») приходять не більше N на день для кожної мови.
+   Невивчені лишаються й наступного дня, а нових додається рівно стільки, скільки вивчено: разом завжди N.
+   Решта нових чекає (переноситься на завтра). Повторення вже вивчених слів не обмежуємо. */
+const perDayOf=L=>Math.max(5,Math.min(50,+((S.lang.daily||{})[L])||20));
+function normNew(){const t0=today(),by={};let ch=false;
+ for(const w of S.lang.words){if(!MW(w)||(w.box||0)>0||!w.w||!w.tr)continue;if((w.next||'')<=t0)(by[w.lang]||(by[w.lang]=[])).push(w)}
+ for(const L in by){const per=perDayOf(L),a=by[L];if(a.length<=per)continue;
+  a.sort((x,y)=>(x.next||'').localeCompare(y.next||'')||((y.h||[]).length?1:0)-((x.h||[]).length?1:0));
+  const tm=addD(t0,1);for(const w of a.slice(per)){w.next=tm;ch=true}}
+ if(ch)save('lang');return ch}
 function earnedDay(d){const D=S.day.days[d];let p=0;if(D)p+=D.tasks.filter(x=>x.done).length+(D.rdone||[]).length+(D.mainDone?2:0);p+=(S.habits.log[d]||[]).length;p+=Math.floor(Object.values(S.day.focus[d]||{}).reduce((a,b)=>a+b,0)/1500);const w=workOf(d);if(w&&w.done&&w.t)p+=2;return p}
 function earned(){const ds=new Set([...Object.keys(S.day.days),...Object.keys(S.habits.log),...Object.keys(S.day.focus)]);for(const wk in S.health.work)for(let i=0;i<7;i++)ds.add(addD(wk,i));let p=0;for(const d of ds)p+=earnedDay(d);return p}
 const balance=()=>earned()-S.rew.items.filter(i=>i.kind==='thing').reduce((a,i)=>a+(i.saved||0),0)-(S.rew.spent||0);
@@ -749,6 +759,7 @@ function lessonView(L,cardsCard){const st=lessonState(L),t0=today(),LW=S.lang.wo
  else content=GS&&GS.id===LS?gameArea(L):`<div class="card" style="text-align:center;padding:30px"><div style="font-size:48px">${LACT[LS][0]}</div><h2 class="serif" style="font-size:30px;margin:8px 0">${LACT[LS][1].replace(/^Гра /,'')}</h2><p class="hint" style="margin:0 0 6px">${(GAMES.find(g=>g[0]===LS)||[])[2]||''}</p><p class="hint" style="margin:0 0 14px"><b>Слова:</b> тільки сьогоднішні з карток — ${todayWords(L).length} ${pl(todayWords(L).length,['слово','слова','слів'])}${todayWords(L).length<6?', плюс кілька з тих, що вчиш':''}</p><button class="btn" data-a="gstart" data-k="${LS}">${svg('play')} Почати</button></div>`;
  return `<div class="card lessonc"><div class="ch"><span class="eb"><i>(★)</i> Заняття на сьогодні</span><small>${WD[new Date().getDay()]}, ${dlong(t0)} · щодня новий набір</small><span class="sp"></span><span class="cnt">${st.n} з ${st.plan.length}</span></div>
  <div class="bar" style="height:8px;margin-bottom:14px"><i style="width:${st.n/st.plan.length*100}%"></i></div>
+ <div class="row" style="gap:8px;align-items:center;margin:-4px 0 14px;font-size:14px;flex-wrap:wrap"><span>Нових слів на день:</span><button class="pill" data-a="ldaily" data-n="-5" aria-label="Менше">−</button><b style="min-width:2ch;text-align:center">${perDayOf(L)}</b><button class="pill" data-a="ldaily" data-n="5" aria-label="Більше">+</button><small class="hint" style="flex-basis:100%">нові приходять, лише коли попередні позначено «знаю» — разом щодня не більше ${perDayOf(L)}</small></div>
  ${st.all?`<div class="lwin"><div style="font-size:44px">🎉</div><div><b>Ти молодець! Мінімум на сьогодні виконано.</b><span>Заняття дня зараховано${lstreak>1?` · ${lstreak} ${dni(lstreak)} поспіль`:''}. Можеш пограти ще або відпочити.</span></div></div>`:''}
  <div class="lsteps">${st.plan.map((k,i)=>{const[ic,nm,sub]=info(k);return `<button class="lstep ${st.done[i]?'done':''} ${LS===k?'on':''}" data-a="lstep" data-k="${k}"><span class="num">${st.done[i]?'✓':i+1}</span><span class="ic">${ic}</span><span><b>${nm}</b><small>${sub}</small></span></button>`}).join('')}</div></div>
  ${content}`}
@@ -1168,7 +1179,7 @@ function renderNav(){const r=route(),t0=today(),und=dayStat(t0).tot-dayStat(t0).
  $('#bot').innerHTML=[['home','Головна'],['week','Тиждень'],['lang','Мови'],['health',"Здоров'я"]].map(([k,n])=>`<a href="#${k}" class="${r===k?'on':''}">${svg(k)}${n}</a>`).join('')+`<button data-a="more" class="${main.includes(r)?'':'on'}">${svg('more')}Ще</button>`;
  $('#sheetin').innerHTML=[...GEN(),...PRJ()].map(([k,n,ic])=>`<a href="#${k}">${svg(ic)}${esc(n)}</a>`).join('');
  const n=new Date();$('#dpill').textContent=`${WD[n.getDay()]}, ${dlong(today())}`;document.body.dataset.r=r;$('.mtop').innerHTML=`${esc(S.set.name.logo)}<b>●</b>`}
-function render(){const r=route(),v=$('#view');
+function render(){try{normNew()}catch(e){}const r=route(),v=$('#view');
  v.innerHTML=r==='home'?pHome():r==='week'?pWeek():r==='habits'?pHabits():r==='settings'?pSet():r==='rewards'?pRew():r==='lang'?pLang():r==='blog'?pBlog():r==='health'?pHealth():r==='new'?pNew():r.startsWith('s-')?pSec(r.slice(2)):pHome();
  const sid=['lang','blog','health'].includes(r)?r:r.startsWith('s-')?r.slice(2):'',c=S.set.heroMode==='sec'&&sid&&secCol(sid);v.classList.toggle('tinted',!!c);if(c)v.style.setProperty('--sc',c.c);else v.style.removeProperty('--sc');
  $('#rail').innerHTML=rail();dialUpd();stkLayer()}
@@ -1528,6 +1539,7 @@ addWord:async()=>{await loadEmo();if(S.lang.cur==='he')await loadHeb();const w=v
  if(!w||!tr)return toast('Потрібні слово і переклад');S.lang.words.push({id:uid(),w,tr,emo,lang:S.lang.cur,box:0,next:today(),added:today()});if(S.lang.cur==='he')heEnrich();PRE.w='';save('lang');toast('Додано в словник');renderAll()},
 delWord:b=>{if(DEL!==b.dataset.key){DEL=b.dataset.key;return render()}DEL=null;S.lang.words=S.lang.words.filter(w=>w.id!==b.dataset.key.slice(2));save('lang');renderAll()},
 flip:()=>{FC.show=!FC.show;render()},
+ldaily:b=>{const L=S.lang.cur;S.lang.daily=S.lang.daily||{};S.lang.daily[L]=Math.max(5,Math.min(50,perDayOf(L)+(+b.dataset.n)));if(+b.dataset.n>0){const t0=today();for(const w of S.lang.words)if(w.lang===L&&MW(w)&&!(w.box>0)&&w.next===addD(t0,1))w.next=t0}save('lang');render()},
 fcAns:b=>{const w=S.lang.words.find(x=>x.id===b.dataset.id);if(!w)return;(w.h||(w.h=[])).push([today(),+b.dataset.n]);if(w.h.length>60)w.h.splice(0,w.h.length-60);if(+b.dataset.n){w.box=Math.min((w.box||0)+1,8);w.next=addD(today(),SRS[w.box])}else{w.box=0;w.next=today();const L=S.lang.words;L.push(L.splice(L.indexOf(w),1)[0])}FC.show=false;save('lang');renderAll()},
 bm:b=>{const[y,m]=BM.split('-').map(Number),d=new Date(y,m-1+ +b.dataset.n,1);BM=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;render()},
 bd:b=>{BD=b.dataset.d;render()},
