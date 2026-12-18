@@ -55,9 +55,7 @@ day:{routines:[{id:'r1',sec:'lang',t:'Картки: повторення слі�
 week:{goals:{[W0]:[{id:uid(),t:'3 тренування',done:false},{id:uid(),t:'Вивчити 50 слів',done:false},{id:uid(),t:'2 пости в Instagram',done:true}]}},
 habits:{list:[{id:'h1',name:'Спорт'},{id:'h2',name:'Інстаграм'},{id:'h3',name:'Мови 15 хв'}],log:habLog},
 lang:{cur:'en',texts:{en:'Every morning I drink a cup of tea and plan my day. Then I write code and learn new words. In the evening I go for a walk and read a good book.',he:'בבוקר אני שותה קפה. אני לומדת עברית כל יום. בערב אני קוראת ספר טוב.',uk:''},
- words:[['apple','яблуко','🍎','en'],['journey','подорож','🧭','en'],['brave','сміливий','🦁','en'],['morning','ранок','☀️','en'],['book','книга','📖','en'],
- ['שלום','привіт, мир','👋','he'],['ספר','книга','📖','he'],['מים','вода','💧','he'],['בוקר','ранок','☀️','he'],
- ['обрій','горизонт','🌅','uk'],['звитяга','перемога, доблесть','🏆','uk']].map(([w,tr,emo,lang])=>({id:uid(),w,tr,emo,lang,box:0,next:T0}))},
+ words:[]},
 blog:{mig:true,plan:{},ideas:[{id:uid(),t:'Мій робочий стіл: до/після',pl:'ig'},{id:uid(),t:'Як я вчу іврит з нуля',pl:'yt'},{id:uid(),t:'Підбірка книг на зиму',pl:'tg'}],
  posts:{[T0]:[{id:uid(),t:'Рілс: ранок програміста',pl:'ig',pub:false}],[addD(T0,1)]:[{id:uid(),t:'Карусель: 5 порад',pl:'ig',pub:false}],[addD(T0,-2)]:[{id:uid(),t:'Рілс про вишивку',pl:'ig',pub:true},{id:uid(),t:'Дайджест тижня',pl:'tg',pub:true}],[addD(T0,4)]:[{id:uid(),t:'Влог тижня',pl:'yt',pub:false}],[addD(T0,-6)]:[{id:uid(),t:'Сторіз-опитування',pl:'ig',pub:true}]}},
 health:{work:{[W0]:[{t:'Йога',done:true},{t:'Силове: ноги',done:false},{t:'',done:false},{t:'Біг 5 км',done:false},{t:'',done:false},{t:'Пілатес',done:false},{t:'Прогулянка',done:false}]},
@@ -128,11 +126,15 @@ async function initFB(){try{const v='10.14.1',b=`https://www.gstatic.com/firebas
  catch(e){FB.err='Не вдалося завантажити Firebase';setSync(0)}}
 function fbStop(){FB.unsub.forEach(f=>{try{f()}catch{}});FB.unsub=[];DB.ready=false;DB.col=null}
 const byKey=(arr,kf)=>{const m=new Map();(arr||[]).forEach(x=>m.set(kf(x),x));return m};
+const wKey=w=>w.lang+'|'+norm(w.w);
+function bury(ws){const g=S.lang.gone||(S.lang.gone={}),t=Date.now();for(const w of ws)g[wKey(w)]=t}
+const buried=(w,g)=>!!(g&&g[wKey(w)])&&!((w.ts||0)>g[wKey(w)]);
 function wScore(w){return (w.h||[]).length*100+(w.box||0)*10+(w.nq?2:0)+(w.emo?1:0)}
 function mergeData(k,a,b){// a — локальні, b — з хмари; об'єднання без втрат
  try{if(k==='lang'){const m=byKey(b.words,w=>w.lang+'|'+norm(w.w));for(const w of a.words||[]){const key=w.lang+'|'+norm(w.w),o=m.get(key);if(!o||wScore(w)>wScore(o))m.set(key,w)}
    const texts={...(a.texts||{})};for(const l in (b.texts||{}))if(b.texts[l])texts[l]=b.texts[l];const imp={...(a.imp||{})};for(const x in (b.imp||{}))imp[x]=imp[x]||b.imp[x];
-   return{...a,...b,words:[...m.values()],texts,imp}}
+   const gone={...(a.gone||{})};for(const x in (b.gone||{}))gone[x]=Math.max(gone[x]||0,b.gone[x]);
+   return{...a,...b,gone,words:[...m.values()].filter(w=>!buried(w,gone)),texts,imp}}
   if(k==='habits'){const list=[...byKey([...(b.list||[]),...(a.list||[])],h=>h.id).values()],log={...(b.log||{})};for(const d in (a.log||{}))log[d]=[...new Set([...(log[d]||[]),...a.log[d]])];return{...a,...b,list,log}}
   if(k==='day'){const days={...(b.days||{})};for(const d in (a.days||{})){const x=a.days[d],y=days[d];if(!y){days[d]=x;continue}
     const tm=byKey(y.tasks,t=>t.id);(x.tasks||[]).forEach(t=>{const o=tm.get(t.id);if(!o||(t.done&&!o.done))tm.set(t.id,t)});
@@ -228,7 +230,10 @@ const dueWords=()=>S.lang.words.filter(w=>MW(w)&&(w.next||'')<=today());
    Невивчені лишаються й наступного дня, а нових додається рівно стільки, скільки вивчено: разом завжди N.
    Решта нових чекає (переноситься на завтра). Повторення вже вивчених слів не обмежуємо. */
 const perDayOf=L=>Math.max(5,Math.min(50,+((S.lang.daily||{})[L])||20));
+const SEEDW=[['apple','en'],['journey','en'],['brave','en'],['morning','en'],['book','en'],['שלום','he'],['ספר','he'],['מים','he'],['בוקר','he'],['обрій','uk'],['звитяга','uk']];
 function normNew(){const t0=today(),by={};let ch=false;
+ if(!S.lang.seedOut){const ks=new Set(SEEDW.map(([w,l])=>l+'|'+norm(w))),rm=S.lang.words.filter(w=>ks.has(wKey(w)));bury(SEEDW.map(([w,lang])=>({w,lang})));S.lang.words=S.lang.words.filter(w=>!ks.has(wKey(w)));S.lang.seedOut=true;ch=true}
+ if(S.lang.gone){const n=S.lang.words.length;S.lang.words=S.lang.words.filter(w=>!buried(w,S.lang.gone));if(S.lang.words.length!==n)ch=true}
  for(const w of S.lang.words){if(!MW(w)||(w.box||0)>0||!w.w||!w.tr)continue;if((w.next||'')<=t0)(by[w.lang]||(by[w.lang]=[])).push(w)}
  for(const L in by){const per=perDayOf(L),a=by[L];if(a.length<=per)continue;
   a.sort((x,y)=>(x.next||'').localeCompare(y.next||'')||((y.h||[]).length?1:0)-((x.h||[]).length?1:0));
@@ -610,7 +615,7 @@ function parseLines(lines,lang,csv){let pg='';const map=new Map(),bad=[];
  return{rows:[...map.values()],bad}}
 function addWords(rows,lang,perDay,src){const t0=today(),have=new Map(S.lang.words.filter(w=>w.lang===lang).map(w=>[norm(w.w),w]));let n=0,m=0;
  for(const x of rows){const ex=have.get(norm(x.w));if(ex){for(const part of x.tr.split('; '))if(!norm(ex.tr).includes(norm(part)))ex.tr+='; '+part;if(!ex.emo)ex.emo=x.emo||pickEmo(ex.tr);if(x.nq)ex.nq=x.nq;if(x.pg)ex.pg=x.pg;if(src&&ex.src!==src&&!(ex.rs||[]).includes(src))(ex.rs||(ex.rs=[])).push(src);m++;continue}
-  const w={id:uid(),w:x.w,tr:x.tr,emo:x.emo||pickEmo(x.tr),lang,box:0,next:addD(t0,Math.floor(n/Math.max(1,perDay))),added:t0};if(src)w.src=src;if(x.pg)w.pg=x.pg;if(x.nq)w.nq=x.nq;S.lang.words.push(w);have.set(norm(x.w),w);n++}
+  const w={id:uid(),w:x.w,tr:x.tr,emo:x.emo||pickEmo(x.tr),lang,box:0,next:addD(t0,Math.floor(n/Math.max(1,perDay))),added:t0,ts:Date.now()};if(src)w.src=src;if(x.pg)w.pg=x.pg;if(x.nq)w.nq=x.nq;S.lang.words.push(w);have.set(norm(x.w),w);n++}
  return{n,m}}
 let HEBM=null,HEBL=false;
 async function loadHeb(){if(HEBM)return HEBM;try{const l=await (await fetch('data/hebrew.json')).json();HEBM=new Map(l.map(x=>[norm(x.w),x]))}catch{HEBM=new Map()}return HEBM}
@@ -1334,7 +1339,7 @@ resDel:b=>{const id=b.dataset.id;if(DEL!=='res:'+id){DEL='res:'+id;return render
 rwAdd:async b=>{const id=b.dataset.id,r=S.res.items.find(x=>x.id===id),w=v('rw-w').trim(),tr=v('rw-t').trim(),pg=v('rw-p').trim();if(!w||!tr)return toast('Потрібні слово і переклад');
  await loadEmo();if(r.L==='he')await loadHeb();const ex=S.lang.words.find(x=>x.lang===r.L&&norm(x.w)===norm(w));
  if(ex){if(ex.src!==id&&!(ex.rs||[]).includes(id))(ex.rs||(ex.rs=[])).push(id);if(!norm(ex.tr).includes(norm(tr)))ex.tr+='; '+tr;toast('Це слово вже є у словнику — привʼязала його до книги')}
- else{const o={id:uid(),w,tr,emo:pickEmo(tr),lang:r.L,box:0,next:today(),added:today(),src:id};if(pg)o.pg=pg;S.lang.words.push(o);if(r.L==='he')heEnrich();toast('Додано у слова з «'+r.t+'»')}
+ else{const o={id:uid(),w,tr,emo:pickEmo(tr),lang:r.L,box:0,next:today(),added:today(),src:id,ts:Date.now()};if(pg)o.pg=pg;S.lang.words.push(o);if(r.L==='he')heEnrich();toast('Додано у слова з «'+r.t+'»')}
  save('lang');render();ENR[id]=0;setTimeout(()=>document.getElementById('rw-w')?.focus(),30)},
 
 emoEd:async b=>{EED=EED===b.dataset.id?null:b.dataset.id;await loadEmo();await loadEKW();await stkIndex();render();setTimeout(()=>document.getElementById('emo-in')?.focus(),30)},
@@ -1435,7 +1440,7 @@ qaPost:b=>openQA('post',{d:b.dataset.d,p:b.dataset.p}),
 qaClose:closeQA,
 qaSave:()=>{const ty=QA&&QA.type;if(!ty)return;const q1=v('q1').trim();if(!q1)return toast('Заповни перше поле');
  if(ty==='task'){const[tx,min]=parseMin(q1),sec=v('q3'),rk=v('q5'),cat=undefined;if(rk){S.day.routines.push({id:uid(),sec:sec||'',t:tx,min,tag:'',since:v('q2')||today(),slot:v('q4'),cat,rep:{k:rk,n:1}})}else getDay(v('q2')||today()).tasks.push(t(tx,v('q4'),{sec:sec||undefined,min:min||undefined,cat}));save('day')}
- if(ty==='word'){const tr=v('q2').trim();if(!tr)return toast('Потрібен переклад');S.lang.words.push({id:uid(),w:q1,tr,emo:v('q3').trim(),lang:v('q4'),box:0,next:today(),added:today()});save('lang')}
+ if(ty==='word'){const tr=v('q2').trim();if(!tr)return toast('Потрібен переклад');S.lang.words.push({id:uid(),w:q1,tr,emo:v('q3').trim(),lang:v('q4'),box:0,next:today(),added:today(),ts:Date.now()});save('lang')}
  if(ty==='idea'){S.blog.ideas.unshift({id:uid(),t:q1,pl:v('q2')});save('blog')}
  if(ty==='post'){const d=v('q2')||today();(S.blog.posts[d]||(S.blog.posts[d]=[])).push({id:uid(),t:q1,pl:v('q3'),pub:false});save('blog')}
  if(ty==='work'){const d=v('q2')||today(),wk=monday(d),w=S.health.work[wk]||(S.health.work[wk]=[...Array(7)].map(()=>({t:'',done:false})));w[diff(wk,d)].t=q1;save('health')}
@@ -1542,15 +1547,15 @@ gas:()=>{GS.round++;gaNext();render()},
 gan:()=>{GS.round++;gaNext();render()},
 selMode:()=>{SELM=!SELM;SELW.clear();DEL=null;render()},
 selAll:()=>{const L=S.lang.cur,dq=norm(DQ);S.lang.words.filter(w=>w.lang===L&&(!dq||norm(w.w).includes(dq)||norm(w.tr).includes(dq))).forEach(w=>SELW.add(w.id));render()},
-selDel:b=>{if(!SELW.size)return;if(DEL!=='wsel'){DEL='wsel';return render()}DEL=null;const n=SELW.size;S.lang.words=S.lang.words.filter(w=>!SELW.has(w.id));SELW.clear();SELM=false;save('lang');toast(`Видалено ${n} ${pl(n,['слово','слова','слів'])}`);renderAll()},
-allDel:()=>{const L=S.lang.cur;if(DEL!=='wall'){DEL='wall';return render()}DEL=null;const n=S.lang.words.filter(w=>w.lang===L).length;S.lang.words=S.lang.words.filter(w=>w.lang!==L);if(L==='he')S.lang.imp={...(S.lang.imp||{}),he1:false,he2:false};save('lang');toast(`Словник «${LN[L]}» очищено: ${n} ${pl(n,['слово','слова','слів'])}`);renderAll()},
+selDel:b=>{if(!SELW.size)return;if(DEL!=='wsel'){DEL='wsel';return render()}DEL=null;const n=SELW.size;bury(S.lang.words.filter(w=>SELW.has(w.id)));S.lang.words=S.lang.words.filter(w=>!SELW.has(w.id));SELW.clear();SELM=false;save('lang');toast(`Видалено ${n} ${pl(n,['слово','слова','слів'])}`);renderAll()},
+allDel:()=>{const L=S.lang.cur;if(DEL!=='wall'){DEL='wall';return render()}DEL=null;const n=S.lang.words.filter(w=>w.lang===L).length;bury(S.lang.words.filter(w=>w.lang===L));S.lang.words=S.lang.words.filter(w=>w.lang!==L);if(L==='he')S.lang.imp={...(S.lang.imp||{}),he1:false,he2:false};save('lang');toast(`Словник «${LN[L]}» очищено: ${n} ${pl(n,['слово','слова','слів'])}`);renderAll()},
 wedit:b=>{EDW=b.dataset.id;render();setTimeout(()=>document.getElementById('ew-e')?.focus(),30)},
 wsave:()=>{const w=S.lang.words.find(x=>x.id===EDW);if(w){const nw=v('ew-w').trim(),nt=v('ew-t').trim();if(nw)w.w=nw;if(nt)w.tr=nt;w.emo=v('ew-e').trim();if(w.lang==='he'){const q=v('ew-q').trim();if(q)w.nq=q;else delete w.nq}save('lang')}EDW=null;render()},
 wcancel:()=>{EDW=null;render()},
 dmore:()=>{DLIM+=300;render()},
 addWord:async()=>{await loadEmo();if(S.lang.cur==='he')await loadHeb();const w=v('nw').trim(),tr=v('ntr').trim(),emo=v('nem').trim()||pickEmo(tr);
- if(!w||!tr)return toast('Потрібні слово і переклад');S.lang.words.push({id:uid(),w,tr,emo,lang:S.lang.cur,box:0,next:today(),added:today()});if(S.lang.cur==='he')heEnrich();PRE.w='';save('lang');toast('Додано в словник');renderAll()},
-delWord:b=>{if(DEL!==b.dataset.key){DEL=b.dataset.key;return render()}DEL=null;S.lang.words=S.lang.words.filter(w=>w.id!==b.dataset.key.slice(2));save('lang');renderAll()},
+ if(!w||!tr)return toast('Потрібні слово і переклад');S.lang.words.push({id:uid(),w,tr,emo,lang:S.lang.cur,box:0,next:today(),added:today(),ts:Date.now()});if(S.lang.cur==='he')heEnrich();PRE.w='';save('lang');toast('Додано в словник');renderAll()},
+delWord:b=>{if(DEL!==b.dataset.key){DEL=b.dataset.key;return render()}DEL=null;bury(S.lang.words.filter(w=>w.id===b.dataset.key.slice(2)));S.lang.words=S.lang.words.filter(w=>w.id!==b.dataset.key.slice(2));save('lang');renderAll()},
 flip:()=>{if(FC.drag){FC.drag=false;return}FC.show=!FC.show;render()},
 fcNav:b=>{FC.i=(FC.i||0)+(+b.dataset.n);FC.show=false;render()},
 fcSw:b=>{S.set.fcSwipe=b.dataset.k;save('set');render()},
