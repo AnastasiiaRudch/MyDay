@@ -329,6 +329,11 @@ ol.ex{padding-left:1.3em;margin:0;display:grid;gap:12px;line-height:2.1}
 .fc .e{font-size:58px;line-height:1}
 .fc b{display:block;font-size:32px;font-weight:800;margin-top:8px}
 .fc p{margin:8px 0 0;font-size:20px;font-weight:700;color:var(--prit)}
+.fc p.fch{font-size:12.5px;font-weight:600;color:var(--mut);opacity:.75;letter-spacing:.02em;margin-top:14px}
+.fc{touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .3s}
+.fcbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px 2px 10px;font-size:14px;color:var(--mut)}.fcbar b{color:var(--ink)}
+.fcnav{font-size:26px;line-height:1;width:44px;height:44px;flex:none}.fcnav:disabled{opacity:.3}
+.fcsw{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin-top:10px;font-size:12.5px;color:var(--mut)}.fcsw .chip{font-size:12.5px;padding:5px 10px}
 .lbl{font-size:13px;font-weight:700;color:var(--mut);margin:14px 0 6px}
 .note{font-size:13px;color:var(--mut);margin:8px 0 0}
 .mini{border:0;background:var(--soft);color:var(--mut);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;min-height:32px}

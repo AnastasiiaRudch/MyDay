@@ -540,7 +540,18 @@ function pRew(){const b=balance(),th=S.rew.items.filter(i=>i.kind==='thing'),sf=
  <p class="hint">Вже витрачено на радощі: ${S.rew.spent||0} ${pl(S.rew.spent||0,['бал','бали','балів'])}</p></div>`}
 
 /* ---------- МОВИ ---------- */
-let EX=null,FC={show:false},PRE={w:''},DQ='',DLIM=200;const HE_PER_DAY=20;
+let EX=null,FC={show:false,i:0,undo:null};
+/* свайп по картці: залежно від налаштування — гортати слова або відповідати «знаю» / «ще раз» */
+{let sx=null,sy=0,el=null;
+ document.addEventListener('pointerdown',e=>{const c=e.target.closest('[data-fcswipe]');if(!c||e.button>0)return;el=c;sx=e.clientX;sy=e.clientY;FC.drag=false},true);
+ document.addEventListener('pointermove',e=>{if(!el||sx===null)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(!FC.drag&&Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy))FC.drag=true;if(FC.drag){el.style.transition='none';el.style.transform=`translateX(${dx}px) rotate(${dx/22}deg)`;e.preventDefault()}},{passive:false,capture:true});
+ const end=e=>{if(!el)return;const c=el,dx=(e.clientX??sx)-sx;el=null;sx=null;if(!FC.drag){c.style.transform='';return}
+  c.style.transition='transform .3s cubic-bezier(.2,.8,.2,1),opacity .3s';const m=S.set.fcSwipe||'nav';
+  if(Math.abs(dx)<70){c.style.transform='';setTimeout(()=>FC.drag=false,0);return}
+  c.style.transform=`translateX(${dx>0?120:-120}%) rotate(${dx>0?12:-12}deg)`;c.style.opacity='0';
+  setTimeout(()=>{FC.drag=false;if(m==='nav'){FC.i=(FC.i||0)+(dx<0?1:-1);FC.show=false;render()}else{const know=m==='rk'?dx>0:dx<0;A.fcAns({dataset:{id:c.dataset.fcswipe,n:know?'1':'0'}})}},220)};
+ document.addEventListener('pointerup',end,true);document.addEventListener('pointercancel',e=>{if(el){el.style.transform='';el=null;sx=null;FC.drag=false}},true)}
+let PRE={w:''},DQ='',DLIM=200;const HE_PER_DAY=20;
 const WRX=/(\p{L}[\p{L}\p{M}'’-]*)/u;
 const norm=s=>String(s||'').toLowerCase().replace(/[֑-ׇ]/g,'').replace(/[’']/g,"'");
 const ww=w=>w.nq||w.w;
@@ -768,7 +779,7 @@ function pLang(){if(S.lang.words.some(w=>/\*|`|^\s*[-•·]\s/.test(w.w)||/\*|`/
  const fresh=LW.filter(w=>(w.added||'')>=addD(t0,-6)).length;
  if(EX&&EX.lang!==L)EX=null;const txt=S.lang.texts[L]||'';
  const hl=txt.split(WRX).map((p,i)=>i%2?`<span class="w ${K.has(norm(p))?'kn':'new'}" ${K.has(norm(p))?'':`data-a="pick" data-w="${esc(p)}"`}>${esc(p)}</span>`:esc(p)).join('');
- const noE=LW.filter(w=>!w.emo).length;const card=due[0];const dq=norm(DQ);const DSRC=LWA.filter(w=>DF==='all'||(DF==='main'?MW(w):!MW(w))),nExtra=LWA.length-LW.length;const found=DSRC.filter(w=>!dq||norm(w.w).includes(dq)||norm(w.tr).includes(dq)||(w.pg&&('стор. '+w.pg).includes(dq))).slice().reverse(),shown=found.slice(0,DLIM);
+ const noE=LW.filter(w=>!w.emo).length;const fcI=due.length?((FC.i||0)%due.length+due.length)%due.length:0,card=due[fcI],fcDone=LW.filter(w=>(w.h||[]).some(([d,n])=>d===t0&&n)&&(w.next||'')>t0).length;const dq=norm(DQ);const DSRC=LWA.filter(w=>DF==='all'||(DF==='main'?MW(w):!MW(w))),nExtra=LWA.length-LW.length;const found=DSRC.filter(w=>!dq||norm(w.w).includes(dq)||norm(w.tr).includes(dq)||(w.pg&&('стор. '+w.pg).includes(dq))).slice().reverse(),shown=found.slice(0,DLIM);
  const tabs=[['today','Сьогодні'],['words','Слова'],['texts','Тексти'],['games','Ігри'],['res','Ресурси'],['progress','Прогрес']],subs=[['dict','Словник'],['cards','Картки'],['import','Додати словник']];
  const dset=new Set();LW.forEach(w=>(w.h||[]).forEach(([d])=>dset.add(d)));(S.lang.act||[]).filter(x=>x.L===L).forEach(x=>dset.add(x.d));let sd=dset.has(t0)?t0:addD(t0,-1),streakD=0;while(dset.has(sd)){streakD++;sd=addD(sd,-1)}
  const longN=LW.filter(w=>['long','done'].includes(stageOf(w))).length,wkR=LW.reduce((s,w)=>s+(w.h||[]).filter(([d])=>d>=addD(t0,-6)).length,0);
@@ -789,8 +800,10 @@ function pLang(){if(S.lang.words.some(w=>/\*|`|^\s*[-•·]\s/.test(w.w)||/\*|`/
   <div class="dict">${shown.map(w=>EDW===w.id?`<div class="dw ed"><input class="in" id="ew-e" value="${esc(w.emo||'')}" placeholder="🙂" style="width:62px;text-align:center;font-size:20px" aria-label="Емодзі"><div style="flex:1;display:grid;gap:6px"><input class="in" id="ew-w" dir="auto" value="${esc(w.w)}" aria-label="Слово">${w.lang==='he'?`<input class="in" id="ew-q" dir="rtl" value="${esc(w.nq||'')}" placeholder="з огласовками" aria-label="З огласовками">`:''}<input class="in" id="ew-t" value="${esc(w.tr)}" aria-label="Переклад"><div class="row"><button class="btn sm" data-a="wsave">Зберегти</button><button class="pill" data-a="wcancel">Скасувати</button></div></div></div>`:
   `<div class="dw">${SELM?`<input type="checkbox" data-c="wsel" data-id="${w.id}" ${SELW.has(w.id)?'checked':''} aria-label="Вибрати">`:''}<div class="e">${esc(w.emo||'·')}</div><div style="flex:1"><b dir="auto">${esc(ww(w))}</b>${!MW(w)?`<span class="rtag" title="Додаткове слово з ресурсу — не йде в щоденні картки">${esc(resName(w.src))}</span>`:''}${w.nq&&w.nq!==w.w?`<small dir="rtl" style="display:block;color:var(--mut);font-size:12.5px">${esc(w.w)}</small>`:''}<span>${esc(w.tr)}${w.pg?` · <small style="opacity:.75">стор. ${esc(w.pg)}</small>`:''}</span></div><button class="spk" data-a="say" data-w="${esc(ww(w))}" data-l="${w.lang}" aria-label="Озвучити">${SPK}</button><button class="ic" data-a="wedit" data-id="${w.id}" aria-label="Змінити">✎</button>${delBtn('w:'+w.id,'delWord')}</div>`).join('')||'<p class="empty">Слів поки немає</p>'}</div></div>`;
  const cardsCard=` <div class="card"><div class="ch"><span class="eb"><i>(01)</i> Картки на повторення</span><span class="sp"></span><span class="cnt">${due.length} сьогодні</span></div>
-  ${card?`<div class="fc" data-a="flip"><div><div class="e">${esc(card.emo||'✨')}</div><b dir="auto">${esc(ww(card))}</b>${FC.show?`<p>${esc(card.tr)}</p>`:'<p class="hint">натисни, щоб побачити переклад</p>'}</div></div>
-  <div class="row" style="margin-top:12px;justify-content:center"><button class="spk" data-a="say" data-w="${esc(ww(card))}" data-l="${card.lang}" aria-label="Озвучити">${SPK}</button><button class="btn acc" data-a="fcAns" data-n="0" data-id="${card.id}">Ще раз</button><button class="btn" data-a="fcAns" data-n="1" data-id="${card.id}">Знаю</button></div>
+  ${card?`<div class="fcbar"><span>Картка <b>${fcDone+fcI+1}</b> з <b>${fcDone+due.length}</b></span>${FC.undo?`<button class="mini" data-a="fcUndo">↶ Повернути «${esc(FC.undo.w)}»</button>`:''}</div>
+  <div class="fc" data-a="flip" data-fcswipe="${card.id}"><div><div class="e">${esc(card.emo||'✨')}</div><b dir="auto">${esc(ww(card))}</b>${FC.show?`<p>${esc(card.tr)}</p>`:'<p class="fch">натисни, щоб побачити переклад</p>'}</div></div>
+  <div class="row" style="margin-top:12px;justify-content:center;flex-wrap:nowrap;gap:6px"><button class="ic fcnav" data-a="fcNav" data-n="-1" aria-label="Попереднє слово" ${due.length<2?'disabled':''}>‹</button><button class="spk" data-a="say" data-w="${esc(ww(card))}" data-l="${card.lang}" aria-label="Озвучити">${SPK}</button><button class="btn acc" data-a="fcAns" data-n="0" data-id="${card.id}">Ще раз</button><button class="btn" data-a="fcAns" data-n="1" data-id="${card.id}">Знаю</button><button class="ic fcnav" data-a="fcNav" data-n="1" aria-label="Наступне слово" ${due.length<2?'disabled':''}>›</button></div>
+  <div class="fcsw"><span>Свайп по картці:</span>${[['nav','← → гортати'],['rk','вправо — знаю'],['lk','вліво — знаю']].map(([k,t])=>`<button class="chip ${(S.set.fcSwipe||'nav')===k?'on':''}" data-a="fcSw" data-k="${k}">${t}</button>`).join('')}</div>
   <p class="hint" style="text-align:center">«Знаю» — наступний повтор через ${SRS[Math.min((card.box||0)+1,8)]} ${dni(SRS[Math.min((card.box||0)+1,8)])}. Далі: 1, 2, 4, 8, 16, 30 днів, 3 і 6 місяців</p>`:`<p class="empty">На сьогодні все повторено.</p>${LT==='today'?`<button class="btn" data-a="lnext">До наступного завдання →</button>`:''}`}</div>`;
  let body=hePlaque();
  if(LT==='today')body+=secToday('lang')+lessonView(L,cardsCard);
@@ -910,7 +923,7 @@ let ENR={};function resView(r){if(!ENR[r.id]){ENR[r.id]=1;setTimeout(()=>enrichR
    ${MW(w)?'<span class="rtag on">в основних</span>':`<button class="pill" data-a="rwMain" data-id="${w.id}" title="Додати в щоденні картки">→ в основні</button>`}
    ${w.src===r.id?(DEL==='rw:'+w.id?`<button class="btn acc sm" data-a="rwDel" data-id="${w.id}">Видалити?</button>`:`<button class="ic" data-a="rwDel" data-id="${w.id}" aria-label="Видалити">×</button>`):''}</div>`).join('')||'<p class="empty">Поки порожньо</p>'}</div></div></div>
  <div class="rcol"><div class="card"><div class="ch"><span class="eb"><i>(01)</i> Картки з ${r.k==='book'?'книги':'ресурсу'}</span><span class="sp"></span><span class="cnt">${due.length} сьогодні</span></div>
-  ${c?`<div class="fc" data-a="flip"><div><div class="e">${esc(c.emo||'✨')}</div><b dir="auto">${esc(ww(c))}</b>${FC.show?`<p>${esc(c.tr)}</p>`:'<p class="hint">натисни, щоб побачити переклад</p>'}</div></div>
+  ${c?`<div class="fc" data-a="flip"><div><div class="e">${esc(c.emo||'✨')}</div><b dir="auto">${esc(ww(c))}</b>${FC.show?`<p>${esc(c.tr)}</p>`:'<p class="fch">натисни, щоб побачити переклад</p>'}</div></div>
   <div class="row" style="margin-top:12px;justify-content:center"><button class="spk" data-a="say" data-w="${esc(ww(c))}" data-l="${c.lang}" aria-label="Озвучити">${SPK}</button><button class="btn acc" data-a="fcAns" data-n="0" data-id="${c.id}">Не знаю</button><button class="btn" data-a="fcAns" data-n="1" data-id="${c.id}">Знаю</button></div>
   <p class="hint" style="text-align:center">Окремий набір: ці слова не потрапляють у щоденні картки, поки не перенесеш їх в основні.</p>`:`<p class="empty">${ex?'На сьогодні все повторено ✓':'Додай незнайомі слова — тут зʼявляться картки саме з них.'}</p>`}</div>${resQs(r)}</div></div>`}
 /* ---------- БЛОГ ---------- */
@@ -1538,9 +1551,12 @@ dmore:()=>{DLIM+=300;render()},
 addWord:async()=>{await loadEmo();if(S.lang.cur==='he')await loadHeb();const w=v('nw').trim(),tr=v('ntr').trim(),emo=v('nem').trim()||pickEmo(tr);
  if(!w||!tr)return toast('Потрібні слово і переклад');S.lang.words.push({id:uid(),w,tr,emo,lang:S.lang.cur,box:0,next:today(),added:today()});if(S.lang.cur==='he')heEnrich();PRE.w='';save('lang');toast('Додано в словник');renderAll()},
 delWord:b=>{if(DEL!==b.dataset.key){DEL=b.dataset.key;return render()}DEL=null;S.lang.words=S.lang.words.filter(w=>w.id!==b.dataset.key.slice(2));save('lang');renderAll()},
-flip:()=>{FC.show=!FC.show;render()},
+flip:()=>{if(FC.drag){FC.drag=false;return}FC.show=!FC.show;render()},
+fcNav:b=>{FC.i=(FC.i||0)+(+b.dataset.n);FC.show=false;render()},
+fcSw:b=>{S.set.fcSwipe=b.dataset.k;save('set');render()},
+fcUndo:()=>{const u=FC.undo,L=S.lang.words,w=u&&L.find(x=>x.id===u.id);FC.undo=null;if(!w)return render();w.box=u.box;w.next=u.next;if(w.h)w.h.length=Math.min(w.h.length,u.hl);const k=L.indexOf(w);if(k!==u.pos){L.splice(k,1);L.splice(Math.min(u.pos,L.length),0,w)}FC.i=u.i;FC.show=false;save('lang');renderAll()},
 ldaily:b=>{const L=S.lang.cur;S.lang.daily=S.lang.daily||{};S.lang.daily[L]=Math.max(5,Math.min(50,perDayOf(L)+(+b.dataset.n)));if(+b.dataset.n>0){const t0=today();for(const w of S.lang.words)if(w.lang===L&&MW(w)&&!(w.box>0)&&w.next===addD(t0,1))w.next=t0}save('lang');render()},
-fcAns:b=>{const w=S.lang.words.find(x=>x.id===b.dataset.id);if(!w)return;(w.h||(w.h=[])).push([today(),+b.dataset.n]);if(w.h.length>60)w.h.splice(0,w.h.length-60);if(+b.dataset.n){w.box=Math.min((w.box||0)+1,8);w.next=addD(today(),SRS[w.box])}else{w.box=0;w.next=today();const L=S.lang.words;L.push(L.splice(L.indexOf(w),1)[0])}FC.show=false;save('lang');renderAll()},
+fcAns:b=>{const w=S.lang.words.find(x=>x.id===b.dataset.id);if(!w)return;FC.undo={id:w.id,w:ww(w),box:w.box||0,next:w.next,hl:(w.h||[]).length,pos:S.lang.words.indexOf(w),i:FC.i||0};(w.h||(w.h=[])).push([today(),+b.dataset.n]);if(w.h.length>60)w.h.splice(0,w.h.length-60);if(+b.dataset.n){w.box=Math.min((w.box||0)+1,8);w.next=addD(today(),SRS[w.box])}else{w.box=0;w.next=today();const L=S.lang.words;L.push(L.splice(L.indexOf(w),1)[0])}FC.show=false;save('lang');renderAll()},
 bm:b=>{const[y,m]=BM.split('-').map(Number),d=new Date(y,m-1+ +b.dataset.n,1);BM=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;render()},
 bd:b=>{BD=b.dataset.d;render()},
 addIdea:i=>{const val=i.value.trim();if(!val)return;S.blog.ideas.unshift({id:uid(),t:val,pl:v('ipl')});save('blog');render()},
