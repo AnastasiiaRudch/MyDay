@@ -810,9 +810,15 @@ function libView() {
 const badges = v => { const av = v.availabilityStatus || 'UNKNOWN'; return `<div class="cf-badges"><em class="cf-st ${v.preparationStatus || 'RAW'}">${PREP[v.preparationStatus] || 'сире'}</em>${av !== 'AVAILABLE' ? `<em class="cf-av">${AV[av] || av}</em>` : ''}</div>`; };
 const menuBtn = v => `<button class="cf-dots" data-cfa="menu" data-id="${esc(v.id)}" aria-label="Дії з відео" aria-haspopup="menu">⋯</button>${C.menu === v.id ? menuHtml(v) : ''}`;
 // часто вживані категорії й статуси — для швидкого вибору з меню ⋯
+// останні використані категорії (новіші — першими); зберігається лише на цьому пристрої
+const RCK = 'cf:rcat';
+function recentCats() { try { return JSON.parse(localStorage.getItem(RCK)) || []; } catch (e) { return []; } }
+function useCat(id) { if (!id) return; try { const a = [id, ...recentCats().filter(x => x !== id)].slice(0, 20); localStorage.setItem(RCK, JSON.stringify(a)); } catch (e) {} }
 function topCats(v, n = 3) {
   const cnt = new Map(); for (const x of C.videos.values()) for (const id of x.collectionIds || []) cnt.set(id, (cnt.get(id) || 0) + 1);
-  const all = [...C.cols.values()].sort((a, b) => (cnt.get(b.id) || 0) - (cnt.get(a.id) || 0) || (a.sortOrder || 0) - (b.sortOrder || 0));
+  const rec = recentCats().map(id => C.cols.get(id)).filter(Boolean);
+  const rest = [...C.cols.values()].filter(x => !rec.includes(x)).sort((a, b) => (cnt.get(b.id) || 0) - (cnt.get(a.id) || 0) || (a.sortOrder || 0) - (b.sortOrder || 0));
+  const all = [...rec, ...rest];   // спершу останні вибрані, потім (якщо ще мало) — найчастіші
   const mine = new Set(v.collectionIds || []), top = all.slice(0, n);
   for (const x of all) if (mine.has(x.id) && !top.includes(x)) top.push(x);   // відмічені для цього відео — завжди видно
   return top;
@@ -889,6 +895,7 @@ function drawBm() {
 }
 async function bmApply() {
   const k = C.bm.k, v = C.bm.v, ids = [...(C.sel || [])], ud = userDoc();
+  if (k === 'addCol') useCat(v);
   const patchOf = x => {
     const tog = (field, add) => { const a = new Set(x[field] || []); add ? a.add(v) : a.delete(v); return {[field]: [...a]}; };
     return k === 'addCol' ? tog('collectionIds', 1) : k === 'remCol' ? tog('collectionIds', 0) : k === 'addTag' ? tog('tagIds', 1) : k === 'addCat' ? tog('categoryIds', 1)
@@ -1487,7 +1494,7 @@ async function quickAdd(inp) {
   const n = inp.value.trim(), k = inp.dataset.k, v = C.videos.get(inp.dataset.v); if (!n || !v) return;
   const map = k === 'col' ? C.cols : k === 'cat' ? C.cats : C.tags, ex = [...map.values()].find(x => String(x.name).toLowerCase() === n.toLowerCase());
   const id = ex ? ex.id : await saveLabel(k, null, {name: n, color: COLC[map.size % COLC.length], ...(k === 'col' ? {icon: '', description: '', parentCollectionId: null} : {})});
-  const f = LBL[k][1], a = new Set(v[f] || []); a.add(id); v[f] = [...a]; await userFields(v.id, {[f]: [...a]});
+  const f = LBL[k][1], a = new Set(v[f] || []); a.add(id); if (k === 'col') useCat(id); v[f] = [...a]; await userFields(v.id, {[f]: [...a]});
   if (C.menu && !C.modal) { inp.value = ''; M.render(); return; }
   setTimeout(() => { drawModal(); const q = document.querySelector(`#cfmodal [data-cfe=qadd][data-k=${k}]`); if (q) q.focus(); }, 80);
 }
@@ -1497,7 +1504,7 @@ document.addEventListener('dragend', () => { document.body.classList.remove('cf-
 document.addEventListener('dragover', e => { const t = e.target.closest && e.target.closest('[data-drop]'); if (!t || ![...e.dataTransfer.types].includes('text/cf-video')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; t.classList.add('over'); });
 document.addEventListener('dragleave', e => { const t = e.target.closest && e.target.closest('[data-drop]'); if (t && !t.contains(e.relatedTarget)) t.classList.remove('over'); });
 document.addEventListener('drop', e => { const t = e.target.closest && e.target.closest('[data-drop]'); if (!t) return; const id = e.dataTransfer.getData('text/cf-video'); if (!id) return; e.preventDefault(); t.classList.remove('over');
-  const v = C.videos.get(id), col = C.cols.get(t.dataset.drop); if (!v || !col) return; const ids = C.sel && C.sel.has(id) ? [...C.sel] : [id];
+  const v = C.videos.get(id), col = C.cols.get(t.dataset.drop); if (!v || !col) return; useCat(col.id); const ids = C.sel && C.sel.has(id) ? [...C.sel] : [id];
   const b = M.FB.fs.batch(); ids.forEach(x => { const vv = C.videos.get(x); if (vv && !(vv.collectionIds || []).includes(col.id)) b.set(userDoc().collection('cfVideos').doc(x), {collectionIds: [...(vv.collectionIds || []), col.id], updatedAt: now()}, {merge: true}); });
   b.commit().then(() => M.toast(`Додано в «${col.name}»: ${ids.length} ${pl(ids.length, ['відео','відео','відео'])}`)).catch(() => M.toast('Не вдалося додати')); });
 
@@ -1582,7 +1589,7 @@ const ACT = {
   colSel: b => { C.colSel = b.dataset.k; C.lim = 120; M.render(); },
   colLib: b => { C.f.col = [b.dataset.id]; C.fOpen = true; C.tab = 'lib'; M.render(); },
   lblF: b => { C.f[b.dataset.k] = b.dataset.k === 'cat' ? b.dataset.id : [b.dataset.id]; C.fOpen = true; C.tab = 'lib'; C.lim = 120; M.render(); },
-  vLbl: b => { const v = C.videos.get(b.dataset.v), f = LBL[b.dataset.k][1]; if (!v) return; const a = new Set(v[f] || []); a.has(b.dataset.id) ? a.delete(b.dataset.id) : a.add(b.dataset.id); v[f] = [...a]; userFields(v.id, {[f]: [...a]}); drawModal(); },
+  vLbl: b => { const v = C.videos.get(b.dataset.v), f = LBL[b.dataset.k][1]; if (!v) return; const a = new Set(v[f] || []); a.has(b.dataset.id) ? a.delete(b.dataset.id) : (a.add(b.dataset.id), useCat(b.dataset.id)); v[f] = [...a]; userFields(v.id, {[f]: [...a]}); drawModal(); },
   more: () => { C.lim += 120; M.render(); },
   qClear: () => { C.q = ''; M.render(); },
   fToggle: () => { C.fOpen = !C.fOpen; M.render(); },
@@ -1609,7 +1616,7 @@ const ACT = {
     await savePrep(prepList().filter(x => x.id !== k)); M.toast('Статус видалено'); M.render(); },
   menuSub: b => { C.menuSub = b.dataset.k || null; C.menu = b.dataset.id; M.render(); },
   mSt: b => { const v = C.videos.get(b.dataset.v); if (!v) return; v.preparationStatus = b.dataset.k; userFields(v.id, {preparationStatus: b.dataset.k}); C.menuSub = null; M.render(); },
-  mLbl: b => { const v = C.videos.get(b.dataset.v); if (!v) return; const a = new Set(v.collectionIds || []); a.has(b.dataset.id) ? a.delete(b.dataset.id) : a.add(b.dataset.id); v.collectionIds = [...a]; userFields(v.id, {collectionIds: [...a]}); M.render(); },
+  mLbl: b => { const v = C.videos.get(b.dataset.v); if (!v) return; const a = new Set(v.collectionIds || []); a.has(b.dataset.id) ? a.delete(b.dataset.id) : (a.add(b.dataset.id), useCat(b.dataset.id)); v.collectionIds = [...a]; userFields(v.id, {collectionIds: [...a]}); M.render(); },
   foldOpen: b => { C.f.folder = [b.dataset.k]; C.f.smart = []; C.tab = 'lib'; try { localStorage.setItem('kab:cf:tab', 'lib'); } catch {} C.lim = 120; M.render(); scrollTo({top: 0}); },
   open: b => { C.menu = null; if (!C.blob || C.blob.id !== b.dataset.id) freeBlob(); C.modal = {type: 'play', id: b.dataset.id}; drawModal(); M.render(); },
   details: b => { C.menu = null; C.modal = {type: 'det', id: b.dataset.id}; drawModal(); M.render(); },
